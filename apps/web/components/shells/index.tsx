@@ -1,4 +1,7 @@
+﻿"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { HTMLAttributes, ReactNode } from "react";
 import { Badge } from "../ui";
 
@@ -12,8 +15,9 @@ type AppShellProps = ShellProps & {
 };
 
 type NavItem = {
-  href: string;
+  href?: string;
   label: string;
+  disabled?: boolean;
 };
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -21,25 +25,25 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 const coachNavItems: NavItem[] = [
-  { href: "/coach", label: "\u0627\u0645\u0631\u0648\u0632" },
-  { href: "/coach/athletes", label: "\u0648\u0631\u0632\u0634\u06a9\u0627\u0631\u0627\u0646" },
-  { href: "/coach/sessions", label: "\u062c\u0644\u0633\u0627\u062a" },
-  { href: "/coach/messages", label: "\u067e\u06cc\u0627\u0645\u200c\u0647\u0627" },
-  { href: "/coach/more", label: "\u0628\u06cc\u0634\u062a\u0631" }
+  { href: "/coach/dashboard", label: "امروز" },
+  { href: "/coach/athletes", label: "ورزشکاران" },
+  { label: "جلسات", disabled: true },
+  { label: "پیام‌ها", disabled: true },
+  { href: "/coach/verification", label: "بیشتر" }
 ];
 
 const athleteNavItems: NavItem[] = [
-  { href: "/athlete", label: "\u062e\u0627\u0646\u0647" },
-  { href: "/athlete/sessions", label: "\u062c\u0644\u0633\u0627\u062a" },
-  { href: "/athlete/payments", label: "\u067e\u0631\u062f\u0627\u062e\u062a\u200c\u0647\u0627" },
-  { href: "/athlete/messages", label: "\u067e\u06cc\u0627\u0645\u200c\u0647\u0627" },
-  { href: "/athlete/more", label: "\u0628\u06cc\u0634\u062a\u0631" }
+  { href: "/athlete", label: "خانه" },
+  { href: "/athlete/sessions", label: "جلسات" },
+  { href: "/athlete/payments", label: "پرداخت‌ها" },
+  { href: "/athlete/messages", label: "پیام‌ها" },
+  { href: "/athlete/more", label: "بیشتر" }
 ];
 
 const adminNavItems: NavItem[] = [
-  { href: "/admin", label: "\u0645\u0631\u0648\u0631" },
-  { href: "/admin/reviews", label: "\u0628\u0631\u0631\u0633\u06cc\u200c\u0647\u0627" },
-  { href: "/admin/users", label: "\u06a9\u0627\u0631\u0628\u0631\u0627\u0646" }
+  { href: "/admin", label: "مرور" },
+  { href: "/admin/reviews", label: "بررسی‌ها" },
+  { href: "/admin/users", label: "کاربران" }
 ];
 
 export function PublicShell({ children, className, ...props }: ShellProps) {
@@ -59,9 +63,7 @@ export function PublicShell({ children, className, ...props }: ShellProps) {
 export function AuthShell({ children, className, ...props }: ShellProps) {
   return (
     <main
-      className={cn(
-        "flex min-h-dvh w-full px-4 py-6 sm:px-6 md:grid md:place-items-center md:py-section"
-      )}
+      className="flex min-h-dvh w-full px-4 py-6 sm:px-6 md:grid md:place-items-center md:py-section"
       {...props}
     >
       <div
@@ -77,47 +79,48 @@ export function AuthShell({ children, className, ...props }: ShellProps) {
 }
 
 function MobileBottomNav({ items }: { items: NavItem[] }) {
+  const pathname = usePathname();
+
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 shadow-surface md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 shadow-surface backdrop-blur">
       <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
-        {items.map((item) => (
-          <Link
-            className="flex min-h-12 items-center justify-center rounded-control px-1 text-center text-ql-meta font-semibold text-secondary"
-            href={item.href}
-            key={item.href}
-          >
-            {item.label}
-          </Link>
-        ))}
+        {items.map((item) => {
+          const isActive =
+            Boolean(item.href) &&
+            (pathname === item.href ||
+              (item.href === "/coach/athletes" &&
+                pathname.startsWith("/coach/athletes/")));
+
+          if (item.disabled) {
+            return (
+              <button
+                className="flex min-h-12 cursor-not-allowed flex-col items-center justify-center rounded-control px-1 text-center text-ql-meta font-semibold text-muted opacity-70"
+                disabled
+                key={item.label}
+                type="button"
+              >
+                <span>{item.label}</span>
+                <span className="mt-0.5 text-[10px] leading-none">به‌زودی</span>
+              </button>
+            );
+          }
+
+          return (
+            <Link
+              aria-current={isActive ? "page" : undefined}
+              className={cn(
+                "flex min-h-12 flex-col items-center justify-center rounded-control px-1 text-center text-ql-meta font-semibold text-secondary transition-colors",
+                isActive && "bg-surface-soft text-action"
+              )}
+              href={item.href ?? "#"}
+              key={item.label}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
       </div>
     </nav>
-  );
-}
-
-function DesktopSidebar({
-  items,
-  title
-}: {
-  items: NavItem[];
-  title: ReactNode;
-}) {
-  return (
-    <aside className="hidden min-h-dvh w-64 border-l border-border bg-shell p-page md:block">
-      <div className="mb-section">
-        <p className="font-heading text-ql-card-title text-foreground">{title}</p>
-      </div>
-      <nav className="grid gap-2">
-        {items.map((item) => (
-          <Link
-            className="rounded-control px-3 py-2 text-ql-body font-medium text-secondary hover:bg-surface-soft hover:text-foreground"
-            href={item.href}
-            key={item.href}
-          >
-            {item.label}
-          </Link>
-        ))}
-      </nav>
-    </aside>
   );
 }
 
@@ -130,34 +133,31 @@ function RoleAppShell({
   ...props
 }: AppShellProps & { items: NavItem[] }) {
   return (
-    <div className="min-h-dvh bg-background md:flex" {...props}>
-      <DesktopSidebar items={items} title={title} />
-      <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-page py-3">
-          <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-            <p className="font-heading text-ql-card-title text-foreground">
-              {title}
-            </p>
-            {status ? <div className="shrink-0">{status}</div> : null}
-          </div>
-        </header>
-        <main
-          className={cn(
-            "mx-auto min-h-dvh max-w-5xl px-page py-section pb-24 md:pb-section",
-            className
-          )}
-        >
-          {children}
-        </main>
-      </div>
+    <div className="min-h-dvh bg-background" dir="rtl" {...props}>
+      <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
+          <p className="font-heading text-ql-card-title text-foreground">
+            {title}
+          </p>
+          {status ? <div className="shrink-0">{status}</div> : null}
+        </div>
+      </header>
+      <main
+        className={cn(
+          "mx-auto flex min-h-[calc(100dvh-57px)] max-w-3xl flex-col px-4 py-4 pb-28 sm:px-6",
+          className
+        )}
+      >
+        {children}
+      </main>
       <MobileBottomNav items={items} />
     </div>
   );
 }
 
 export function CoachAppShell({
-  title = "\u0645\u0631\u0628\u06cc",
-  status = <Badge tone="warning">{"\u0646\u0645\u0627\u06cc \u067e\u0627\u06cc\u0647"}</Badge>,
+  title = "مربی",
+  status,
   ...props
 }: AppShellProps) {
   return (
@@ -171,8 +171,8 @@ export function CoachAppShell({
 }
 
 export function AthleteAppShell({
-  title = "\u0648\u0631\u0632\u0634\u06a9\u0627\u0631",
-  status = <Badge tone="warning">{"\u0646\u0645\u0627\u06cc \u067e\u0627\u06cc\u0647"}</Badge>,
+  title = "ورزشکار",
+  status = <Badge tone="warning">نمای پایه</Badge>,
   ...props
 }: AppShellProps) {
   return (
@@ -189,11 +189,11 @@ export function AdminShell({
   children,
   className,
   status = <Badge tone="neutral">Admin</Badge>,
-  title = "\u0645\u062f\u06cc\u0631\u06cc\u062a",
+  title = "مدیریت",
   ...props
 }: AppShellProps) {
   return (
-    <div className="min-h-dvh bg-background md:grid md:grid-cols-[16rem_1fr]" {...props}>
+    <div className="min-h-dvh bg-background md:grid md:grid-cols-[16rem_1fr]" dir="rtl" {...props}>
       <aside className="border-b border-border bg-shell p-page md:min-h-dvh md:border-b-0 md:border-l">
         <div className="flex items-center justify-between gap-3 md:block">
           <p className="font-heading text-ql-card-title text-foreground">
@@ -205,8 +205,8 @@ export function AdminShell({
           {adminNavItems.map((item) => (
             <Link
               className="min-h-10 shrink-0 rounded-control px-3 py-2 text-ql-body font-medium text-secondary hover:bg-surface-soft hover:text-foreground"
-              href={item.href}
-              key={item.href}
+              href={item.href ?? "#"}
+              key={item.label}
             >
               {item.label}
             </Link>
@@ -219,3 +219,4 @@ export function AdminShell({
     </div>
   );
 }
+

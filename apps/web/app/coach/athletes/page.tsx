@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { RequireRole } from "../../../components/auth";
-import { AuthShell } from "../../../components/shells";
+import { CoachAppShell } from "../../../components/shells";
 import {
   Badge,
   Button,
@@ -68,11 +68,11 @@ const initialForm: FormState = {
 
 export default function CoachAthletesPage() {
   return (
-    <AuthShell className="max-w-3xl">
+    <CoachAppShell title="ورزشکاران">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => <CoachAthletesContent accessToken={accessToken} />}
       </RequireRole>
-    </AuthShell>
+    </CoachAppShell>
   );
 }
 
@@ -110,7 +110,6 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
         }),
         getSportDisciplines()
       ]);
-
       const approvedDisciplineIds = new Set(
         verificationResult.selectedDisciplines
           .filter((discipline) => discipline.status === "APPROVED")
@@ -181,7 +180,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <div className="flex flex-col gap-section">
       <PageHeader
         kicker="مرکز مربی"
         title="ورزشکاران"

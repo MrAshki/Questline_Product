@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { RequireRole } from "../../../../components/auth";
-import { AuthShell } from "../../../../components/shells";
+import { CoachAppShell } from "../../../../components/shells";
 import {
   Badge,
   Button,
@@ -71,13 +71,13 @@ const placeholderCards = [
 
 export default function CoachAthleteDetailPage() {
   return (
-    <AuthShell className="max-w-3xl">
+    <CoachAppShell title="جزئیات ورزشکار">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachAthleteDetailContent accessToken={accessToken} />
         )}
       </RequireRole>
-    </AuthShell>
+    </CoachAppShell>
   );
 }
 
@@ -195,7 +195,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <div className="flex flex-col gap-section">
       <PageHeader
         kicker="ورزشکاران"
         title={athlete?.localDisplayName || "جزئیات ورزشکار"}

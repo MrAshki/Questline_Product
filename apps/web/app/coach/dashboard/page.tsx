@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { RequireRole } from "../../../components/auth";
-import { AuthShell } from "../../../components/shells";
+import { CoachAppShell } from "../../../components/shells";
 import {
   Badge,
   Button,
@@ -111,13 +111,13 @@ const workspaceCards: DashboardCard[] = [
 
 export default function CoachDashboardPage() {
   return (
-    <AuthShell className="max-w-3xl">
+    <CoachAppShell title="مرکز مربی">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachDashboardContent accessToken={accessToken} />
         )}
       </RequireRole>
-    </AuthShell>
+    </CoachAppShell>
   );
 }
 
@@ -151,7 +151,7 @@ function CoachDashboardContent({ accessToken }: { accessToken: string }) {
   }, [accessToken]);
 
   return (
-    <div className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <div className="flex flex-col gap-section">
       {isLoading ? (
         <div className="grid gap-3">
           <LoadingSkeleton />
