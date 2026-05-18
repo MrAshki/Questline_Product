@@ -23,6 +23,11 @@ type VerificationActionStatus = Extract<
   "DRAFT" | "NEEDS_MORE_INFO" | "REJECTED" | "PENDING_REVIEW"
 >;
 
+type DashboardCard = {
+  title: string;
+  description: string;
+};
+
 const statusLabels: Record<
   CoachVerificationStatusResponse["verification"]["status"],
   string
@@ -69,11 +74,37 @@ const pendingCopy: Record<
   }
 };
 
-const homeCards = [
-  "ورزشکاران",
-  "جلسات",
-  "حضور و غیاب",
-  "پیام‌ها"
+const quickActions = [
+  "افزودن ورزشکار",
+  "ساخت جلسه",
+  "ثبت حضور",
+  "ارسال پیام"
+];
+
+const todayOverview = [
+  "جلسات امروز",
+  "ورزشکاران فعال",
+  "پیام‌های خوانده‌نشده",
+  "نیازمند پیگیری"
+];
+
+const workspaceCards: DashboardCard[] = [
+  {
+    title: "ورزشکاران",
+    description: "مدیریت فهرست ورزشکاران، اطلاعات پایه و وضعیت ارتباط در این بخش اضافه می‌شود."
+  },
+  {
+    title: "جلسات",
+    description: "ساخت، زمان‌بندی و مرور جلسه‌های تمرینی بعدا از اینجا انجام می‌شود."
+  },
+  {
+    title: "حضور و غیاب",
+    description: "ثبت حضور، غیبت و پیگیری جلسه‌ها در مرحله بعد فعال می‌شود."
+  },
+  {
+    title: "پیام‌ها",
+    description: "ارتباط ساده با ورزشکاران و اعلان‌های کاری بعدا اینجا قرار می‌گیرد."
+  }
 ];
 
 export default function CoachDashboardPage() {
@@ -169,20 +200,61 @@ function ApprovedCoachHome({
         action={<StatusBadge status={status} />}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        {homeCards.map((title) => (
-          <Card key={title}>
-            <p className="text-ql-card-title text-foreground">{title}</p>
-            <p className="mt-2 text-ql-body text-secondary">
-              در مرحله بعد فعال می‌شود.
-            </p>
-          </Card>
-        ))}
-      </div>
-
       <LinkButton href="/coach/verification">
         مشاهده وضعیت تایید مربی
       </LinkButton>
+
+      <DashboardSection title="اقدام‌های سریع">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {quickActions.map((title) => (
+            <button
+              className="min-h-20 rounded-card border border-border bg-surface-soft p-card text-right opacity-75"
+              disabled
+              key={title}
+              type="button"
+            >
+              <span className="block text-ql-card-title text-foreground">
+                {title}
+              </span>
+              <span className="mt-2 inline-flex rounded-badge border border-border bg-surface px-2 text-ql-badge text-secondary">
+                به‌زودی
+              </span>
+            </button>
+          ))}
+        </div>
+      </DashboardSection>
+
+      <DashboardSection title="نمای امروز">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {todayOverview.map((title) => (
+            <Card key={title}>
+              <p className="text-ql-card-title text-foreground">{title}</p>
+              <p className="mt-2 text-ql-body text-secondary">
+                بعدا فعال می‌شود.
+              </p>
+            </Card>
+          ))}
+        </div>
+      </DashboardSection>
+
+      <DashboardSection title="فضای کاری">
+        <div className="grid gap-3 sm:grid-cols-2">
+          {workspaceCards.map((card) => (
+            <Card key={card.title}>
+              <p className="text-ql-card-title text-foreground">{card.title}</p>
+              <p className="mt-2 text-ql-body text-secondary">
+                {card.description}
+              </p>
+            </Card>
+          ))}
+        </div>
+      </DashboardSection>
+
+      <Card className="border-accent/20 bg-accent/10">
+        <p className="text-ql-body text-secondary">
+          بعد از ساخت ماژول ورزشکاران و جلسات، این صفحه به مرکز عملیاتی مربی تبدیل می‌شود.
+        </p>
+      </Card>
     </>
   );
 }
@@ -245,6 +317,21 @@ function SuspendedState({
         ) : null}
       </Card>
     </>
+  );
+}
+
+function DashboardSection({
+  children,
+  title
+}: {
+  children: ReactNode;
+  title: string;
+}) {
+  return (
+    <section className="grid gap-3">
+      <h2 className="text-ql-card-title text-foreground">{title}</h2>
+      {children}
+    </section>
   );
 }
 
