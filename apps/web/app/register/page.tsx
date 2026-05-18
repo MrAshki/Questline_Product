@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+import Link from "next/link";
+import { AuthShell } from "../../components/shells";
 
 const copy = {
   kicker: "\u062b\u0628\u062a\u200c\u0646\u0627\u0645",
@@ -11,7 +12,7 @@ const copy = {
 
 export default function RegisterPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section">
+    <AuthShell>
       <div className="flex flex-1 flex-col justify-center gap-section">
         <div className="space-y-2">
           <p className="text-ql-body font-medium text-accent">{copy.kicker}</p>
@@ -43,6 +44,6 @@ export default function RegisterPage() {
           {copy.back}
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }

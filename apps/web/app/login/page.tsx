@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AuthShell } from "../../components/shells";
 import { Button, Input, PageHeader } from "../../components/ui";
 
 const copy = {
@@ -12,7 +13,7 @@ const copy = {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section">
+    <AuthShell>
       <div className="flex flex-1 flex-col justify-center gap-section">
         <PageHeader
           description={copy.subtitle}
@@ -32,6 +33,6 @@ export default function LoginPage() {
           {copy.back}
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }

@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+import Link from "next/link";
+import { AuthShell } from "../../components/shells";
 
 const copy = {
   kicker: "\u0627\u0646\u062a\u062e\u0627\u0628 \u0646\u0642\u0634",
@@ -20,7 +21,7 @@ const roles = [
 
 export default function RoleSelectionPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section">
+    <AuthShell>
       <div className="flex flex-1 flex-col justify-center gap-section">
         <div className="space-y-2">
           <p className="text-ql-body font-medium text-accent">{copy.kicker}</p>
@@ -51,6 +52,6 @@ export default function RoleSelectionPage() {
           {copy.back}
         </Link>
       </div>
-    </main>
+    </AuthShell>
   );
 }

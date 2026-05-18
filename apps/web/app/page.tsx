@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PublicShell } from "../components/shells";
 import { PageHeader } from "../components/ui";
 
 const copy = {
@@ -11,7 +12,7 @@ const copy = {
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section sm:max-w-2xl">
+    <PublicShell>
       <section className="flex flex-1 flex-col justify-center gap-section">
         <PageHeader
           description={copy.subtitle}
@@ -34,6 +35,6 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
-    </main>
+    </PublicShell>
   );
 }
