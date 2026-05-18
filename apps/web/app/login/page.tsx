@@ -1,37 +1,116 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { FormEvent, useState } from "react";
 import { AuthShell } from "../../components/shells";
-import { Button, Input, PageHeader } from "../../components/ui";
+import { Button, Card, Input, PageHeader, Toast } from "../../components/ui";
+import { login } from "../../lib/auth-client";
+import { saveAuthSession } from "../../lib/auth-storage";
 
 const copy = {
-  kicker: "\u0648\u0631\u0648\u062f",
-  title: "\u0648\u0631\u0648\u062f \u0628\u0647 QuestLine",
-  subtitle: "\u0641\u0639\u0644\u0627 \u0641\u0642\u0637 \u0646\u0645\u0627\u06cc \u067e\u0627\u06cc\u0647 \u0635\u0641\u062d\u0647 \u0648\u0631\u0648\u062f \u0646\u0645\u0627\u06cc\u0634 \u062f\u0627\u062f\u0647 \u0645\u06cc\u200c\u0634\u0648\u062f.",
-  mobile: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06cc\u0644",
-  continue: "\u0627\u062f\u0627\u0645\u0647",
-  back: "\u0628\u0627\u0632\u06af\u0634\u062a \u0628\u0647 \u062e\u0627\u0646\u0647"
+  kicker: "ورود",
+  title: "ورود به QuestLine",
+  subtitle: "با شماره موبایل و رمز عبور وارد حساب شو.",
+  mobile: "شماره موبایل",
+  password: "رمز عبور",
+  submit: "ورود",
+  loading: "در حال ورود...",
+  nextStepTitle: "ورود موفق بود",
+  nextStepText: "مسیر بعدی بعد از تکمیل صفحات نقش فعال می‌شود.",
+  register: "حساب نداری؟ ثبت‌نام",
+  back: "بازگشت به خانه"
 };
 
 export default function LoginPage() {
+  const router = useRouter();
+  const [mobile, setMobile] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [nextStep, setNextStep] = useState("");
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError("");
+    setNextStep("");
+    setIsSubmitting(true);
+
+    try {
+      const session = await login({
+        mobile: mobile.trim(),
+        password
+      });
+
+      saveAuthSession(session);
+
+      if (!session.user.role) {
+        router.push("/role-selection");
+        return;
+      }
+
+      setNextStep(copy.nextStepText);
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error ? loginError.message : "ورود انجام نشد."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section">
+      <div className="flex flex-1 flex-col justify-center gap-section py-4">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
           title={copy.title}
         />
 
-        <form className="space-y-4 rounded-card border border-border bg-surface p-card shadow-surface">
-          <label className="grid gap-2 text-ql-body font-medium text-foreground">
-            {copy.mobile}
-            <Input inputMode="tel" placeholder="09xxxxxxxxx" type="tel" />
-          </label>
-          <Button className="w-full">{copy.continue}</Button>
-        </form>
+        {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
+        {nextStep ? (
+          <Toast description={nextStep} title={copy.nextStepTitle} tone="success" />
+        ) : null}
 
-        <Link className="text-ql-body font-medium text-secondary" href="/">
-          {copy.back}
-        </Link>
+        <Card>
+          <form className="space-y-4" onSubmit={handleSubmit}>
+            <label className="grid gap-2 text-ql-body font-medium text-foreground">
+              {copy.mobile}
+              <Input
+                autoComplete="tel"
+                disabled={isSubmitting}
+                inputMode="tel"
+                onChange={(event) => setMobile(event.target.value)}
+                placeholder="09xxxxxxxxx"
+                required
+                type="tel"
+                value={mobile}
+              />
+            </label>
+            <label className="grid gap-2 text-ql-body font-medium text-foreground">
+              {copy.password}
+              <Input
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                minLength={8}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="رمز عبور"
+                required
+                type="password"
+                value={password}
+              />
+            </label>
+            <Button className="w-full" disabled={isSubmitting} type="submit">
+              {isSubmitting ? copy.loading : copy.submit}
+            </Button>
+          </form>
+        </Card>
+
+        <div className="flex items-center justify-between gap-3 text-ql-body font-medium text-secondary">
+          <Link href="/register">{copy.register}</Link>
+          <Link href="/">{copy.back}</Link>
+        </div>
       </div>
     </AuthShell>
   );

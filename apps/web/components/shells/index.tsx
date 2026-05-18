@@ -60,12 +60,18 @@ export function AuthShell({ children, className, ...props }: ShellProps) {
   return (
     <main
       className={cn(
-        "mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section",
-        className
+        "flex min-h-dvh w-full px-4 py-6 sm:px-6 md:grid md:place-items-center md:py-section"
       )}
       {...props}
     >
-      {children}
+      <div
+        className={cn(
+          "mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-[420px] flex-col md:min-h-0",
+          className
+        )}
+      >
+        {children}
+      </div>
     </main>
   );
 }
