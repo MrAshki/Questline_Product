@@ -53,29 +53,37 @@ type DocumentDraft = {
 const copy = {
   kicker: "تایید مربی",
   title: "تکمیل اطلاعات مربی",
-  description: "اطلاعات لازم برای بررسی اولیه حساب مربی را وارد کن.",
+  description: "اطلاعات لازم برای بررسی حساب مربی را وارد کن.",
   errorTitle: "خطا",
   retry: "تلاش دوباره",
   submit: "ارسال برای بررسی",
+  resubmit: "ارسال دوباره برای بررسی",
   submitting: "در حال ارسال...",
   pendingTitle: "در انتظار بررسی",
-  pendingText: "درخواست تو ثبت شده و باید توسط ادمین بررسی شود.",
-  approvedTitle: "تایید شد",
-  approvedText: "حساب مربی تایید شده است. داشبورد مربی در مرحله بعدی فعال می‌شود.",
+  pendingText: "درخواست تو ثبت شده و در حال بررسی ادمین است. تا پایان بررسی امکان ویرایش ندارد.",
+  approvedTitle: "تایید شده",
+  approvedText: "حساب مربی تایید شده است. در این وضعیت فرم ارسال دوباره نمایش داده نمی‌شود.",
+  suspendedTitle: "حساب مربی مسدود است",
+  suspendedText: "دسترسی مربی فعلا تعلیق شده است. برای پیگیری از مسیرهای رسمی QuestLine با پشتیبانی هماهنگ شو.",
   needsInfoTitle: "نیاز به اطلاعات بیشتر",
-  rejectedTitle: "درخواست رد شد",
-  rejectedText: "می‌توانی اطلاعات را اصلاح کنی یا با پشتیبانی هماهنگ شوی.",
+  needsInfoText: "دلیل بررسی را بخوان، اطلاعات را اصلاح کن و دوباره برای بررسی بفرست.",
+  rejectedTitle: "درخواست رد شده",
+  rejectedText: "می‌توانی اطلاعات را اصلاح کنی و دوباره برای بررسی بفرستی، یا با پشتیبانی هماهنگ شوی.",
   statusReason: "دلیل بررسی",
   selectedDisciplines: "رشته‌های انتخاب‌شده",
   documents: "مدارک",
   submittedAt: "زمان ارسال",
+  reviewedAt: "زمان بررسی",
   noItems: "هنوز موردی ثبت نشده است.",
   noDisciplines: "رشته فعالی برای انتخاب دریافت نشد.",
   validationRequired: "فیلدهای ضروری را کامل کن.",
   validationDiscipline: "حداقل یک رشته ورزشی لازم است.",
   validationNationalId: "مدرک کارت ملی لازم است.",
   validationCredential: "مدرک مربیگری یا گواهی ورزشی لازم است.",
-  supportHint: "برای پیگیری، پیام پشتیبانی را از مسیرهای رسمی QuestLine ارسال کن."
+  supportHint: "برای پیگیری، پیام پشتیبانی را از مسیرهای رسمی QuestLine ارسال کن.",
+  summaryTitle: "خلاصه پرونده",
+  noFile: "فایلی انتخاب نشده است.",
+  notSet: "ثبت نشده"
 };
 
 const steps: Array<{ id: StepId; label: string }> = [
@@ -254,6 +262,16 @@ function VerificationState({
     );
   }
 
+  if (status.verification.status === "SUSPENDED") {
+    return (
+      <ReadOnlyStatusCard
+        description={copy.suspendedText}
+        status={status}
+        title={copy.suspendedTitle}
+      />
+    );
+  }
+
   return (
     <VerificationForm
       accessToken={accessToken}
@@ -292,6 +310,9 @@ function VerificationForm({
   );
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isResubmission =
+    status.verification.status === "NEEDS_MORE_INFO" ||
+    status.verification.status === "REJECTED";
 
   const selectedDisciplineOptions = useMemo(
     () =>
@@ -366,7 +387,8 @@ function VerificationForm({
     setIsSubmitting(true);
 
     try {
-      onStatusChange(await submitCoachVerification(accessToken, payload));
+      const nextStatus = await submitCoachVerification(accessToken, payload);
+      onStatusChange(nextStatus);
     } catch (submitError) {
       setFormError(
         submitError instanceof Error
@@ -381,7 +403,11 @@ function VerificationForm({
   return (
     <div className="grid gap-4">
       {status.verification.status === "NEEDS_MORE_INFO" ? (
-        <ReviewReasonCard title={copy.needsInfoTitle} status={status} />
+        <ReviewReasonCard
+          description={copy.needsInfoText}
+          title={copy.needsInfoTitle}
+          status={status}
+        />
       ) : null}
 
       {status.verification.status === "REJECTED" ? (
@@ -500,7 +526,11 @@ function VerificationForm({
         </Button>
         {activeStep === "review" ? (
           <Button disabled={isSubmitting} onClick={() => void handleSubmit()}>
-            {isSubmitting ? copy.submitting : copy.submit}
+            {isSubmitting
+              ? copy.submitting
+              : isResubmission
+                ? copy.resubmit
+                : copy.submit}
           </Button>
         ) : (
           <Button onClick={() => setActiveStep(readNextStep(activeStep))}>
@@ -662,7 +692,7 @@ function DocumentEditor({
           type="file"
         />
         <p className="text-ql-body text-secondary">
-          {document.fileName || "فایلی انتخاب نشده است."}
+          {document.fileName || copy.noFile}
         </p>
       </div>
       <Field label="رشته مرتبط اختیاری">
@@ -724,7 +754,7 @@ function ReviewLine({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <p className="font-medium text-foreground">{label}</p>
-      <p className="mt-1 break-words">{value || "ثبت نشده"}</p>
+      <p className="mt-1 break-words">{value || copy.notSet}</p>
     </div>
   );
 }
@@ -746,9 +776,10 @@ function ReadOnlyStatusCard({
         </Badge>
         <p className="mt-3 text-ql-card-title text-foreground">{title}</p>
         <p className="mt-2 text-ql-body text-secondary">{description}</p>
-        {status.verification.submittedAt ? (
-          <p className="mt-3 text-ql-meta text-muted">
-            {copy.submittedAt}: {formatDate(status.verification.submittedAt)}
+        <StatusDates status={status} />
+        {status.verification.reviewReason ? (
+          <p className="mt-3 text-ql-body text-secondary">
+            {copy.statusReason}: {status.verification.reviewReason}
           </p>
         ) : null}
       </Card>
@@ -762,19 +793,19 @@ function ReviewReasonCard({
   status,
   title
 }: {
-  description?: string;
+  description: string;
   status: CoachVerificationStatusResponse;
   title: string;
 }) {
+  const tone = status.verification.status === "REJECTED" ? "danger" : "warning";
+
   return (
-    <Card className="border-warning/30 bg-warning/10">
-      <Badge tone="warning">{statusLabels[status.verification.status]}</Badge>
+    <Card className={tone === "danger" ? "border-danger/30 bg-danger/10" : "border-warning/30 bg-warning/10"}>
+      <Badge tone={tone}>{statusLabels[status.verification.status]}</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">{title}</p>
-      {description ? (
-        <p className="mt-2 text-ql-body text-secondary">{description}</p>
-      ) : null}
+      <p className="mt-2 text-ql-body text-secondary">{description}</p>
       <p className="mt-3 text-ql-body text-secondary">
-        {copy.statusReason}: {status.verification.reviewReason ?? "ثبت نشده"}
+        {copy.statusReason}: {status.verification.reviewReason ?? copy.notSet}
       </p>
       {status.verification.status === "REJECTED" ? (
         <p className="mt-2 text-ql-body text-secondary">{copy.supportHint}</p>
@@ -783,10 +814,27 @@ function ReviewReasonCard({
   );
 }
 
+function StatusDates({ status }: { status: CoachVerificationStatusResponse }) {
+  return (
+    <div className="mt-3 grid gap-1 text-ql-meta text-muted">
+      {status.verification.submittedAt ? (
+        <p>
+          {copy.submittedAt}: {formatDate(status.verification.submittedAt)}
+        </p>
+      ) : null}
+      {status.verification.reviewedAt ? (
+        <p>
+          {copy.reviewedAt}: {formatDate(status.verification.reviewedAt)}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function SummaryCard({ status }: { status: CoachVerificationStatusResponse }) {
   return (
     <Card>
-      <p className="text-ql-card-title text-foreground">خلاصه پرونده</p>
+      <p className="text-ql-card-title text-foreground">{copy.summaryTitle}</p>
       <div className="mt-4 grid gap-4 text-ql-body text-secondary">
         <div>
           <p className="font-medium text-foreground">{copy.selectedDisciplines}</p>

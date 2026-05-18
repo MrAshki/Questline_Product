@@ -42,10 +42,10 @@ type DisciplineDecisionState = {
 };
 
 const reviewStatuses: Array<{ value: ReviewStatus; label: string }> = [
-  { value: "APPROVED", label: "تایید" },
-  { value: "REJECTED", label: "رد" },
-  { value: "NEEDS_MORE_INFO", label: "نیاز به اطلاعات" },
-  { value: "SUSPENDED", label: "تعلیق" }
+  { value: "APPROVED", label: "تایید شده" },
+  { value: "REJECTED", label: "رد شده" },
+  { value: "NEEDS_MORE_INFO", label: "نیاز به اطلاعات بیشتر" },
+  { value: "SUSPENDED", label: "تعلیق شده" }
 ];
 
 const disciplineStatuses: Array<{
@@ -56,7 +56,7 @@ const disciplineStatuses: Array<{
 const statusLabels: Record<CoachVerificationStatus, string> = {
   DRAFT: "پیش‌نویس",
   PENDING_REVIEW: "در انتظار بررسی",
-  NEEDS_MORE_INFO: "نیاز به اطلاعات",
+  NEEDS_MORE_INFO: "نیاز به اطلاعات بیشتر",
   APPROVED: "تایید شده",
   REJECTED: "رد شده",
   SUSPENDED: "تعلیق شده"
@@ -116,6 +116,7 @@ function AdminCoachVerificationDetailContent({
   async function loadDetail() {
     setIsLoading(true);
     setError("");
+    setSuccess("");
 
     try {
       const result = await getAdminCoachVerification(accessToken, id);
@@ -203,10 +204,12 @@ function AdminCoachVerificationDetailContent({
     setSuccess("");
 
     try {
-      setVerification(
-        await reviewAdminCoachVerification(accessToken, id, payload)
-      );
-      setSuccess("نتیجه بررسی ثبت شد.");
+      const result = await reviewAdminCoachVerification(accessToken, id, payload);
+      setVerification(result);
+      setStatus(readDefaultReviewStatus(result.status));
+      setReviewReason(result.reviewReason ?? "");
+      setDisciplineDecisions(readInitialDisciplineDecisions(result));
+      setSuccess(`نتیجه بررسی ثبت شد. وضعیت فعلی: ${statusLabels[result.status]}`);
     } catch (submitError) {
       setError(
         submitError instanceof Error
@@ -225,8 +228,11 @@ function AdminCoachVerificationDetailContent({
         title={coachName || "جزئیات درخواست"}
         description="اطلاعات پرونده را بررسی و نتیجه را ثبت کن."
         action={
-          <Link className="text-ql-body font-medium text-secondary" href="/admin/coach-verifications">
-            بازگشت
+          <Link
+            className="inline-flex min-h-control items-center justify-center rounded-control border border-border bg-surface px-card text-ql-body font-semibold text-foreground shadow-surface"
+            href="/admin/coach-verifications"
+          >
+            بازگشت به فهرست
           </Link>
         }
       />
@@ -522,4 +528,3 @@ function formatDate(value: string): string {
     timeStyle: "short"
   }).format(new Date(value));
 }
-

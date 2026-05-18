@@ -23,7 +23,7 @@ import {
 const statusOptions: Array<{ value: CoachVerificationStatus | ""; label: string }> = [
   { value: "", label: "همه" },
   { value: "PENDING_REVIEW", label: "در انتظار بررسی" },
-  { value: "NEEDS_MORE_INFO", label: "نیاز به اطلاعات" },
+  { value: "NEEDS_MORE_INFO", label: "نیاز به اطلاعات بیشتر" },
   { value: "APPROVED", label: "تایید شده" },
   { value: "REJECTED", label: "رد شده" },
   { value: "SUSPENDED", label: "تعلیق شده" },
@@ -33,7 +33,7 @@ const statusOptions: Array<{ value: CoachVerificationStatus | ""; label: string 
 const statusLabels: Record<CoachVerificationStatus, string> = {
   DRAFT: "پیش‌نویس",
   PENDING_REVIEW: "در انتظار بررسی",
-  NEEDS_MORE_INFO: "نیاز به اطلاعات",
+  NEEDS_MORE_INFO: "نیاز به اطلاعات بیشتر",
   APPROVED: "تایید شده",
   REJECTED: "رد شده",
   SUSPENDED: "تعلیق شده"
@@ -157,7 +157,7 @@ function AdminCoachVerificationsContent({
 
       {!isLoading && error ? (
         <ErrorState
-          action={<Button onClick={() => void loadList()}>{ "تلاش دوباره" }</Button>}
+          action={<Button onClick={() => void loadList()}>تلاش دوباره</Button>}
           description={error}
           title="خطا"
         />
