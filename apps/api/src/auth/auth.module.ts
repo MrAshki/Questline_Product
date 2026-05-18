@@ -1,4 +1,4 @@
-import { Module } from "@nestjs/common";
+﻿import { Module } from "@nestjs/common";
 import { PrismaModule } from "../prisma/prisma.module";
 import { UsersModule } from "../users/users.module";
 import { AuthController } from "./auth.controller";
@@ -10,6 +10,7 @@ import { AuthTokenService } from "./auth-token.service";
   imports: [PrismaModule, UsersModule],
   controllers: [AuthController],
   providers: [AuthService, AuthTokenService, AuthGuard],
-  exports: [AuthGuard]
+  exports: [AuthGuard, AuthTokenService]
 })
 export class AuthModule {}
+
