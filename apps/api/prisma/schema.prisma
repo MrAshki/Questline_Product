@@ -1,0 +1,238 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ATHLETE
+  COACH
+  CLUB_ADMIN
+  PARENT
+  SUPER_ADMIN
+  MODERATOR
+}
+
+enum UserStatus {
+  PENDING_ROLE_SELECTION
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+  DELETED
+}
+
+enum UserSessionStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum CoachVerificationStatus {
+  NOT_STARTED
+  DRAFT
+  PENDING_REVIEW
+  NEEDS_MORE_INFO
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum CoachVerificationDocumentType {
+  IDENTITY
+  CERTIFICATE
+  BUSINESS_LICENSE
+  ADDRESS_PROOF
+  OTHER
+}
+
+enum CoachSportDisciplineApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+model User {
+  id             String          @id @default(uuid()) @db.Uuid
+  mobile         String          @unique
+  email          String?         @unique
+  role           UserRole?
+  status         UserStatus      @default(PENDING_ROLE_SELECTION)
+  displayName    String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  coachProfile   CoachProfile?
+  athleteProfile AthleteProfile?
+  sessions       UserSession[]
+  refreshTokens  RefreshToken[]
+  auditLogs      AuditLog[]      @relation("AuditActor")
+
+  @@index([role, status])
+  @@index([deletedAt])
+}
+
+model UserSession {
+  id         String            @id @default(uuid()) @db.Uuid
+  userId     String            @db.Uuid
+  status     UserSessionStatus @default(ACTIVE)
+  deviceName String?
+  userAgent  String?
+  ipAddress  String?
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  deletedAt  DateTime?
+  user       User              @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@index([expiresAt])
+  @@index([deletedAt])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([deletedAt])
+}
+
+model CoachProfile {
+  id                  String                         @id @default(uuid()) @db.Uuid
+  userId              String                         @unique @db.Uuid
+  publicName          String?
+  legalFirstName      String?
+  legalLastName       String?
+  nationalId          String?
+  bio                 String?
+  phone               String?
+  city                String?
+  address             String?
+  shebaNumber         String?
+  createdAt           DateTime                       @default(now())
+  updatedAt           DateTime                       @updatedAt
+  deletedAt           DateTime?
+  user                User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  verification        CoachVerification?
+  disciplineApprovals CoachSportDisciplineApproval[]
+
+  @@index([nationalId])
+  @@index([deletedAt])
+}
+
+model AthleteProfile {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @unique @db.Uuid
+  publicName     String?
+  phone          String?
+  city           String?
+  birthDate      DateTime?
+  guardianName   String?
+  guardianMobile String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt      DateTime?
+  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([deletedAt])
+}
+
+model SportDiscipline {
+  id             String                         @id @default(uuid()) @db.Uuid
+  code           String                         @unique
+  nameFa         String
+  nameEn         String?
+  isActive       Boolean                        @default(true)
+  createdAt      DateTime                       @default(now())
+  updatedAt      DateTime                       @updatedAt
+  deletedAt      DateTime?
+  coachApprovals CoachSportDisciplineApproval[]
+
+  @@index([isActive])
+  @@index([deletedAt])
+}
+
+model CoachVerification {
+  id             String                      @id @default(uuid()) @db.Uuid
+  coachProfileId String                      @unique @db.Uuid
+  status         CoachVerificationStatus     @default(NOT_STARTED)
+  submittedAt    DateTime?
+  reviewedAt     DateTime?
+  reviewedById   String?                     @db.Uuid
+  reviewNote     String?
+  createdAt      DateTime                    @default(now())
+  updatedAt      DateTime                    @updatedAt
+  deletedAt      DateTime?
+  coachProfile   CoachProfile                @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  documents      CoachVerificationDocument[]
+
+  @@index([status])
+  @@index([reviewedById])
+  @@index([deletedAt])
+}
+
+model CoachVerificationDocument {
+  id             String                        @id @default(uuid()) @db.Uuid
+  verificationId String                        @db.Uuid
+  type           CoachVerificationDocumentType
+  storageKey     String
+  fileName       String?
+  mimeType       String?
+  uploadedAt     DateTime                      @default(now())
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+  deletedAt      DateTime?
+  verification   CoachVerification             @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+
+  @@index([verificationId, type])
+  @@index([deletedAt])
+}
+
+model CoachSportDisciplineApproval {
+  id                String                             @id @default(uuid()) @db.Uuid
+  coachProfileId    String                             @db.Uuid
+  sportDisciplineId String                             @db.Uuid
+  status            CoachSportDisciplineApprovalStatus @default(PENDING)
+  reviewedAt        DateTime?
+  reviewedById      String?                            @db.Uuid
+  reviewNote        String?
+  createdAt         DateTime                           @default(now())
+  updatedAt         DateTime                           @updatedAt
+  deletedAt         DateTime?
+  coachProfile      CoachProfile                       @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  sportDiscipline   SportDiscipline                    @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+
+  @@unique([coachProfileId, sportDisciplineId])
+  @@index([status])
+  @@index([reviewedById])
+  @@index([deletedAt])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String
+  targetType  String
+  targetId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+  actorUser   User?    @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId])
+  @@index([action])
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
