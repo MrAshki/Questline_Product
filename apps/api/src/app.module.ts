@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { AdminCoachVerificationsModule } from "./admin-coach-verifications/admin-coach-verifications.module";
 import { HealthController } from "./health.controller";
 import { AuthModule } from "./auth/auth.module";
 import { CoachVerificationModule } from "./coach-verification/coach-verification.module";
@@ -12,6 +13,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     PrismaModule,
     AuthModule,
     CoachVerificationModule,
+    AdminCoachVerificationsModule,
     SportDisciplinesModule
   ],
   controllers: [HealthController]
