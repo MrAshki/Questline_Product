@@ -9,6 +9,7 @@ import { AuthTokenService } from "./auth-token.service";
 @Module({
   imports: [PrismaModule, UsersModule],
   controllers: [AuthController],
-  providers: [AuthService, AuthTokenService, AuthGuard]
+  providers: [AuthService, AuthTokenService, AuthGuard],
+  exports: [AuthGuard]
 })
 export class AuthModule {}
