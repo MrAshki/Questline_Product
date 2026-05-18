@@ -25,10 +25,25 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
+    const email = dto.email.trim().toLowerCase();
+    const mobile = dto.mobile.trim();
+    const [existingMobile, existingEmail] = await Promise.all([
+      this.usersService.findByMobile(mobile),
+      this.usersService.findByEmail(email)
+    ]);
+
+    if (existingEmail) {
+      throw new ConflictException("Email already exists");
+    }
+
+    if (existingMobile) {
+      throw new ConflictException("Mobile already exists");
+    }
+
     try {
       const user = await this.usersService.create({
-        mobile: dto.mobile,
-        email: dto.email,
+        mobile,
+        email,
         displayName: dto.displayName,
         passwordHash: await hashPassword(dto.password)
       });
@@ -49,16 +64,17 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.usersService.findByMobile(dto.mobile);
+    const identifier = readLoginIdentifier(dto);
+    const user = await this.usersService.findByIdentifier(identifier);
 
     if (!user?.passwordHash || !isUserAllowedToAuthenticate(user)) {
-      throw new UnauthorizedException("Invalid mobile or password");
+      throw new UnauthorizedException("Invalid email, mobile, or password");
     }
 
     const isPasswordValid = await verifyPassword(dto.password, user.passwordHash);
 
     if (!isPasswordValid) {
-      throw new UnauthorizedException("Invalid mobile or password");
+      throw new UnauthorizedException("Invalid email, mobile, or password");
     }
 
     const expiresAt = this.authTokenService.getRefreshTokenExpiresAt();
@@ -225,4 +241,14 @@ export class AuthService {
       user: this.usersService.toSafeUser(updatedUser)
     };
   }
+}
+
+function readLoginIdentifier(dto: LoginDto): string {
+  const identifier = (dto.identifier ?? dto.emailOrMobile ?? dto.mobile)?.trim();
+
+  if (!identifier) {
+    throw new UnauthorizedException("Email or mobile is required");
+  }
+
+  return identifier.includes("@") ? identifier.toLowerCase() : identifier;
 }

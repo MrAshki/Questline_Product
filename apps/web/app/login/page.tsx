@@ -11,20 +11,22 @@ import { saveAuthSession } from "../../lib/auth-storage";
 const copy = {
   kicker: "ورود",
   title: "ورود به QuestLine",
-  subtitle: "با شماره موبایل و رمز عبور وارد حساب شو.",
-  mobile: "شماره موبایل",
+  subtitle: "با ایمیل یا شماره موبایل و رمز عبور وارد حساب شو.",
+  identifier: "ایمیل یا شماره موبایل",
   password: "رمز عبور",
   submit: "ورود",
   loading: "در حال ورود...",
   nextStepTitle: "ورود موفق بود",
   nextStepText: "مسیر بعدی بعد از تکمیل صفحات نقش فعال می‌شود.",
   register: "حساب نداری؟ ثبت‌نام",
-  back: "بازگشت به خانه"
+  back: "بازگشت به خانه",
+  errorTitle: "خطا",
+  loginError: "ورود انجام نشد."
 };
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mobile, setMobile] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -38,7 +40,7 @@ export default function LoginPage() {
 
     try {
       const session = await login({
-        mobile: mobile.trim(),
+        identifier: identifier.trim(),
         password
       });
 
@@ -51,9 +53,7 @@ export default function LoginPage() {
 
       setNextStep(copy.nextStepText);
     } catch (loginError) {
-      setError(
-        loginError instanceof Error ? loginError.message : "ورود انجام نشد."
-      );
+      setError(loginError instanceof Error ? loginError.message : copy.loginError);
     } finally {
       setIsSubmitting(false);
     }
@@ -61,14 +61,16 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section py-4">
+      <div className="flex flex-1 flex-col justify-center gap-section py-4" dir="rtl">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
           title={copy.title}
         />
 
-        {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
+        {error ? (
+          <Toast description={error} title={copy.errorTitle} tone="danger" />
+        ) : null}
         {nextStep ? (
           <Toast description={nextStep} title={copy.nextStepTitle} tone="success" />
         ) : null}
@@ -76,16 +78,16 @@ export default function LoginPage() {
         <Card>
           <form className="space-y-4" onSubmit={handleSubmit}>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.mobile}
+              {copy.identifier}
               <Input
-                autoComplete="tel"
+                autoComplete="username"
                 disabled={isSubmitting}
-                inputMode="tel"
-                onChange={(event) => setMobile(event.target.value)}
-                placeholder="09xxxxxxxxx"
+                inputMode="email"
+                onChange={(event) => setIdentifier(event.target.value)}
+                placeholder="name@example.com یا 09xxxxxxxxx"
                 required
-                type="tel"
-                value={mobile}
+                type="text"
+                value={identifier}
               />
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">

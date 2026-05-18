@@ -11,17 +11,20 @@ import { clearAuthSession } from "../../lib/auth-storage";
 const copy = {
   kicker: "ثبت‌نام",
   title: "ساخت حساب اولیه",
-  subtitle: "با شماره موبایل ثبت‌نام کن. تایید موبایل در مرحله بعدی MVP اضافه می‌شود.",
+  subtitle: "ایمیل برای ورود لازم است. شماره موبایل هم برای هویت حساب و تاییدهای بعدی نگه داشته می‌شود.",
+  email: "ایمیل",
   mobile: "شماره موبایل",
+  mobileHint: "فعلا برای هویت حساب و تاییدهای آینده ثبت می‌شود.",
   password: "رمز عبور",
-  email: "ایمیل اختیاری",
   displayName: "نام نمایشی اختیاری",
   submit: "ساخت حساب",
   loading: "در حال ثبت‌نام...",
   successTitle: "حساب ساخته شد",
   successText: "برای ادامه وارد حساب شو.",
   hasAccount: "حساب داری؟ ورود",
-  back: "بازگشت به خانه"
+  back: "بازگشت به خانه",
+  errorTitle: "خطا",
+  registerError: "ثبت‌نام انجام نشد."
 };
 
 export default function RegisterPage() {
@@ -43,7 +46,7 @@ export default function RegisterPage() {
       await register({
         mobile: mobile.trim(),
         password,
-        email: email.trim() || undefined,
+        email: email.trim(),
         displayName: displayName.trim() || undefined
       });
       clearAuthSession();
@@ -52,8 +55,8 @@ export default function RegisterPage() {
     } catch (registerError) {
       setError(
         registerError instanceof Error
-          ? registerError.message
-          : "ثبت‌نام انجام نشد."
+          ? readFriendlyRegisterError(registerError.message)
+          : copy.registerError
       );
     } finally {
       setIsSubmitting(false);
@@ -62,7 +65,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section py-4">
+      <div className="flex flex-1 flex-col justify-center gap-section py-4" dir="rtl">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
@@ -77,10 +80,25 @@ export default function RegisterPage() {
           />
         ) : null}
 
-        {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
+        {error ? (
+          <Toast description={error} title={copy.errorTitle} tone="danger" />
+        ) : null}
 
         <Card>
           <form className="space-y-4" onSubmit={handleSubmit}>
+            <label className="grid gap-2 text-ql-body font-medium text-foreground">
+              {copy.email}
+              <Input
+                autoComplete="email"
+                disabled={isSubmitting}
+                inputMode="email"
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="name@example.com"
+                required
+                type="email"
+                value={email}
+              />
+            </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
               {copy.mobile}
               <Input
@@ -93,6 +111,7 @@ export default function RegisterPage() {
                 type="tel"
                 value={mobile}
               />
+              <span className="text-ql-meta text-muted">{copy.mobileHint}</span>
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
               {copy.password}
@@ -105,18 +124,6 @@ export default function RegisterPage() {
                 required
                 type="password"
                 value={password}
-              />
-            </label>
-            <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.email}
-              <Input
-                autoComplete="email"
-                disabled={isSubmitting}
-                inputMode="email"
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="name@example.com"
-                type="email"
-                value={email}
               />
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
@@ -143,4 +150,16 @@ export default function RegisterPage() {
       </div>
     </AuthShell>
   );
+}
+
+function readFriendlyRegisterError(message: string) {
+  if (message.includes("Email already exists")) {
+    return "این ایمیل قبلا ثبت شده است.";
+  }
+
+  if (message.includes("Mobile already exists")) {
+    return "این شماره موبایل قبلا ثبت شده است.";
+  }
+
+  return message;
 }

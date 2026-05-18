@@ -10,8 +10,8 @@ export class RegisterDto {
   password!: string;
 
   @IsEmail()
-  @IsOptional()
-  email?: string;
+  @IsNotEmpty()
+  email!: string;
 
   @IsString()
   @IsOptional()

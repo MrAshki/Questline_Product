@@ -265,12 +265,14 @@ const apiBaseUrl =
 export type RegisterPayload = {
   mobile: string;
   password: string;
-  email?: string;
+  email: string;
   displayName?: string;
 };
 
 export type LoginPayload = {
-  mobile: string;
+  identifier: string;
+  mobile?: string;
+  emailOrMobile?: string;
   password: string;
 };
 
