@@ -75,3 +75,52 @@ Database:
 Quality gates:
 - Run lint/typecheck/build checks when available.
 - If checks cannot run, explain why.
+
+## QuestLine UI Foundation Rules
+
+These rules are mandatory for all frontend work in `apps/web`.
+
+### Mobile-first layout
+- QuestLine is a mobile-first web app.
+- Mobile pages must have safe horizontal padding: minimum `16px`.
+- Cards, forms, borders, and panels must never touch viewport edges.
+- Desktop layouts may expand, but content must not stretch like a magnet unless the page is intentionally a dashboard workspace.
+
+### Auth layout
+- Auth pages must use `AuthShell`.
+- Auth pages must not use sidebar, bottom nav, or full app shell.
+- Auth content should be centered and constrained.
+- Preferred auth content max width: around `420px` to `448px`.
+- Register routes to `/login` after success because backend register is tokenless.
+- Login routes users without role to `/role-selection`.
+- Role selection only offers `COACH` and `ATHLETE`.
+- If target role routes do not exist yet, show a clean Persian success/next-step state.
+
+### Components
+- Prefer shared components from `apps/web/components/ui`.
+- Prefer central fixes in shared components/shells over page-specific hacks.
+- Use shared `Card`, `Button`, `Input`, `Toast`, `PageHeader`, and shell components where possible.
+- Cards should use soft rounded corners, subtle borders, and proper internal padding.
+- Buttons and inputs must stay inside cards with proper spacing.
+
+### CSS and Tailwind
+- Prefer existing tokens/classes from Tailwind config and `globals.css`.
+- Do not add dangerous universal overrides like:
+  - `* { border-radius: ... }`
+  - forced width/margin rules on all `div`
+- Do not create random one-off spacing hacks only for one page.
+- If shared classes are added, ensure Tailwind scans their folder.
+
+### Persian / RTL
+- Persian UI must be readable UTF-8.
+- Avoid mojibake/corrupted Persian text.
+- Persian UI must be RTL and right-aligned by default.
+- English technical text and numbers may remain LTR where needed.
+
+### Scope discipline
+- Do not touch `apps/api` during frontend-only tasks.
+- Do not touch `asset/` unless the task is explicitly about assets.
+- Do not touch Product Book docs during app implementation tasks.
+- Do not create future routes/features unless the current task explicitly asks for them.
+- Always summarize changed files, commands run, failures, and do not commit unless asked.
+
