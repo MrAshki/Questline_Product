@@ -6,7 +6,12 @@ import { useState } from "react";
 import { RoleSelectionGuard } from "../../components/auth";
 import { AuthShell } from "../../components/shells";
 import { Badge, Button, Card, PageHeader, Toast } from "../../components/ui";
-import { selectRole, type SafeUser, type UserRole } from "../../lib/auth-client";
+import {
+  getCoachVerificationStatus,
+  selectRole,
+  type SafeUser,
+  type UserRole
+} from "../../lib/auth-client";
 import { updateStoredUser } from "../../lib/auth-storage";
 
 type SelectableRole = Extract<UserRole, "COACH" | "ATHLETE">;
@@ -17,12 +22,12 @@ const copy = {
   subtitle: "این انتخاب مسیر اولیه حساب تو را مشخص می‌کند.",
   submitLoading: "در حال ثبت نقش...",
   successTitle: "نقش ثبت شد",
-  coachSuccess: "مسیر تایید مربی آماده است.",
+  coachSuccess: "مسیر مربی آماده است.",
   athleteSuccess: "داشبورد ورزشکار در مرحله بعدی فعال می‌شود.",
-  coachAction: "رفتن به تایید مربی",
+  coachAction: "رفتن به مسیر مربی",
   login: "رفتن به ورود",
   back: "بازگشت به خانه",
-  holdingText: "فعلاً می‌توانی همین صفحه را نگه داری تا مسیر بعدی ساخته شود.",
+  holdingText: "فعلا می‌توانی همین صفحه را نگه داری تا مسیر بعدی ساخته شود.",
   errorTitle: "خطا",
   roleError: "ثبت نقش انجام نشد."
 };
@@ -47,7 +52,7 @@ const roles: Array<{
 export default function RoleSelectionPage() {
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section py-4">
+      <div className="flex flex-1 flex-col justify-center gap-section py-4" dir="rtl">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
@@ -95,8 +100,21 @@ function RoleSelectionContent({
       setSuccessRole(result.user.role);
 
       if (result.user.role === "COACH") {
-        router.replace("/coach/verification");
+        await routeCoachByVerification(accessToken, router.replace);
       }
+    } catch (roleError) {
+      setError(roleError instanceof Error ? roleError.message : copy.roleError);
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function handleCoachAction() {
+    setError("");
+    setIsSubmitting(true);
+
+    try {
+      await routeCoachByVerification(accessToken, router.push);
     } catch (roleError) {
       setError(roleError instanceof Error ? roleError.message : copy.roleError);
     } finally {
@@ -120,9 +138,10 @@ function RoleSelectionContent({
             <div className="mt-4">
               <Button
                 className="w-full"
-                onClick={() => router.push("/coach/verification")}
+                disabled={isSubmitting}
+                onClick={() => void handleCoachAction()}
               >
-                {copy.coachAction}
+                {isSubmitting ? copy.submitLoading : copy.coachAction}
               </Button>
             </div>
           ) : (
@@ -161,6 +180,19 @@ function RoleSelectionContent({
         </div>
       ) : null}
     </>
+  );
+}
+
+async function routeCoachByVerification(
+  accessToken: string,
+  navigate: (href: string) => void
+) {
+  const status = await getCoachVerificationStatus(accessToken);
+
+  navigate(
+    status.verification.status === "APPROVED"
+      ? "/coach/dashboard"
+      : "/coach/verification"
   );
 }
 
