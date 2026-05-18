@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:validate": "prisma validate",
+    "prisma:db-push": "prisma db push",
     "prisma:format": "prisma format",
     "prisma:studio": "prisma studio"
   },
