@@ -3,9 +3,12 @@
 export type HealthStatus = "ok";
 
 export const USER_ROLES = {
-  COACH: "COACH",
   ATHLETE: "ATHLETE",
-  ADMIN: "ADMIN"
+  COACH: "COACH",
+  CLUB_ADMIN: "CLUB_ADMIN",
+  PARENT: "PARENT",
+  SUPER_ADMIN: "SUPER_ADMIN",
+  MODERATOR: "MODERATOR"
 } as const;
 
 export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES];
@@ -55,16 +58,23 @@ export type CoachSportDisciplineApprovalStatus =
   (typeof COACH_SPORT_DISCIPLINE_APPROVAL_STATUSES)[keyof typeof COACH_SPORT_DISCIPLINE_APPROVAL_STATUSES];
 
 export const RELATIONSHIP_STATUSES = {
+  DRAFT: "DRAFT",
   INVITED: "INVITED",
+  PENDING_ACCEPTANCE: "PENDING_ACCEPTANCE",
   PENDING_SETUP: "PENDING_SETUP",
   ACTIVE: "ACTIVE",
   PAUSED: "PAUSED",
   ENDED: "ENDED",
-  REJECTED: "REJECTED"
+  REJECTED: "REJECTED",
+  CANCELLED: "CANCELLED"
 } as const;
 
 export type RelationshipStatus =
   (typeof RELATIONSHIP_STATUSES)[keyof typeof RELATIONSHIP_STATUSES];
+
+export const COACH_ATHLETE_CONNECTION_STATUSES = RELATIONSHIP_STATUSES;
+
+export type CoachAthleteConnectionStatus = RelationshipStatus;
 
 export const INVITE_STATUSES = {
   SENT: "SENT",

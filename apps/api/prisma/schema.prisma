@@ -55,6 +55,18 @@ enum CoachSportDisciplineApprovalStatus {
   SUSPENDED
 }
 
+enum CoachAthleteConnectionStatus {
+  DRAFT
+  INVITED
+  PENDING_ACCEPTANCE
+  PENDING_SETUP
+  ACTIVE
+  PAUSED
+  ENDED
+  REJECTED
+  CANCELLED
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -73,6 +85,7 @@ model User {
   auditLogs                        AuditLog[]                     @relation("AuditActor")
   reviewedCoachVerifications       CoachVerification[]            @relation("CoachVerificationReviewer")
   reviewedCoachDisciplineApprovals CoachSportDisciplineApproval[] @relation("CoachDisciplineApprovalReviewer")
+  athleteConnections               CoachAthleteConnection[]       @relation("AthleteConnectionUser")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -131,39 +144,42 @@ model CoachProfile {
   user                User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
   verification        CoachVerification?
   disciplineApprovals CoachSportDisciplineApproval[]
+  athleteConnections  CoachAthleteConnection[]
 
   @@index([nationalId])
   @@index([deletedAt])
 }
 
 model AthleteProfile {
-  id             String    @id @default(uuid()) @db.Uuid
-  userId         String    @unique @db.Uuid
-  publicName     String?
-  phone          String?
-  city           String?
-  birthDate      DateTime?
-  guardianName   String?
-  guardianMobile String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  deletedAt      DateTime?
-  user           User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+  id               String                   @id @default(uuid()) @db.Uuid
+  userId           String                   @unique @db.Uuid
+  publicName       String?
+  phone            String?
+  city             String?
+  birthDate        DateTime?
+  guardianName     String?
+  guardianMobile   String?
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  deletedAt        DateTime?
+  user             User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  coachConnections CoachAthleteConnection[]
 
   @@index([deletedAt])
 }
 
 model SportDiscipline {
-  id             String                         @id @default(uuid()) @db.Uuid
-  code           String                         @unique
-  nameFa         String
-  nameEn         String?
-  isActive       Boolean                        @default(true)
-  createdAt      DateTime                       @default(now())
-  updatedAt      DateTime                       @updatedAt
-  deletedAt      DateTime?
-  coachApprovals CoachSportDisciplineApproval[]
-  documents      CoachVerificationDocument[]
+  id                 String                         @id @default(uuid()) @db.Uuid
+  code               String                         @unique
+  nameFa             String
+  nameEn             String?
+  isActive           Boolean                        @default(true)
+  createdAt          DateTime                       @default(now())
+  updatedAt          DateTime                       @updatedAt
+  deletedAt          DateTime?
+  coachApprovals     CoachSportDisciplineApproval[]
+  documents          CoachVerificationDocument[]
+  athleteConnections CoachAthleteConnection[]
 
   @@index([isActive])
   @@index([deletedAt])
@@ -227,6 +243,38 @@ model CoachSportDisciplineApproval {
   @@unique([coachProfileId, sportDisciplineId])
   @@index([status])
   @@index([reviewedById])
+  @@index([deletedAt])
+}
+
+model CoachAthleteConnection {
+  id                String                       @id @default(uuid()) @db.Uuid
+  coachProfileId    String                       @db.Uuid
+  athleteUserId     String?                      @db.Uuid
+  athleteProfileId  String?                      @db.Uuid
+  localDisplayName  String
+  phone             String
+  sportDisciplineId String                       @db.Uuid
+  status            CoachAthleteConnectionStatus @default(DRAFT)
+  invitedAt         DateTime?
+  acceptedAt        DateTime?
+  activatedAt       DateTime?
+  endedAt           DateTime?
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
+  deletedAt         DateTime?
+  coachProfile      CoachProfile                 @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  athleteUser       User?                        @relation("AthleteConnectionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
+  athleteProfile    AthleteProfile?              @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  sportDiscipline   SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+
+  @@index([coachProfileId])
+  @@index([coachProfileId, status])
+  @@index([coachProfileId, phone])
+  @@index([athleteUserId])
+  @@index([athleteProfileId])
+  @@index([phone])
+  @@index([sportDisciplineId])
+  @@index([status])
   @@index([deletedAt])
 }
 
