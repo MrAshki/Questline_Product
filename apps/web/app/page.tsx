@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+import Link from "next/link";
+import { PageHeader } from "../components/ui";
 
 const copy = {
   kicker: "\u0051\u0075\u0065\u0073\u0074\u004c\u0069\u006e\u0065\u0020\u004d\u0056\u0050",
@@ -12,15 +13,11 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section sm:max-w-2xl">
       <section className="flex flex-1 flex-col justify-center gap-section">
-        <div className="space-y-3">
-          <p className="font-latin text-ql-body font-medium text-accent">
-            {copy.kicker}
-          </p>
-          <h1 className="font-heading text-ql-title text-foreground">
-            {copy.title}
-          </h1>
-          <p className="text-ql-body text-secondary">{copy.subtitle}</p>
-        </div>
+        <PageHeader
+          description={copy.subtitle}
+          kicker={copy.kicker}
+          title={copy.title}
+        />
 
         <div className="grid gap-3">
           <Link
