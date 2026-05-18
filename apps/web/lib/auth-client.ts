@@ -116,6 +116,74 @@ export type CoachVerificationStatusResponse = {
   }>;
 };
 
+export type AdminCoachVerification = {
+  id: string;
+  status: CoachVerificationStatus;
+  submittedAt: string | null;
+  reviewedAt: string | null;
+  reviewedById: string | null;
+  reviewReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coachProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+    legalFirstName: string | null;
+    legalLastName: string | null;
+    nationalId: string | null;
+    bio: string | null;
+    phone: string | null;
+    city: string | null;
+    address: string | null;
+    shebaNumber: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  user: SafeUser;
+  selectedDisciplines: Array<{
+    id: string;
+    sportDisciplineId: string;
+    status: CoachSportDisciplineApprovalStatus;
+    reviewedAt: string | null;
+    reviewedById: string | null;
+    reviewReason: string | null;
+    sportDiscipline: SportDisciplineOption;
+  }>;
+  documents: Array<{
+    id: string;
+    type: CoachVerificationDocumentType;
+    storageKey: string;
+    fileName: string | null;
+    mimeType: string | null;
+    sportDisciplineId: string | null;
+    uploadedAt: string;
+  }>;
+};
+
+export type AdminCoachVerificationsListResponse = {
+  items: AdminCoachVerification[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type ReviewAdminCoachVerificationPayload = {
+  status: Extract<
+    CoachVerificationStatus,
+    "APPROVED" | "REJECTED" | "NEEDS_MORE_INFO" | "SUSPENDED"
+  >;
+  reviewReason?: string;
+  disciplineDecisions?: Array<{
+    sportDisciplineId: string;
+    status: Extract<
+      CoachSportDisciplineApprovalStatus,
+      "APPROVED" | "REJECTED" | "NEEDS_MORE_INFO" | "SUSPENDED"
+    >;
+    reviewReason?: string;
+  }>;
+};
+
 type ApiSuccess<T> = {
   success: true;
   data: T;
@@ -210,6 +278,60 @@ export async function submitCoachVerification(
     accessToken,
     body: payload
   });
+}
+
+export async function listAdminCoachVerifications(
+  accessToken: string,
+  query: {
+    status?: CoachVerificationStatus | "";
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<AdminCoachVerificationsListResponse>(
+    `/admin/coach-verifications${suffix}`,
+    { accessToken }
+  );
+}
+
+export async function getAdminCoachVerification(
+  accessToken: string,
+  id: string
+) {
+  return request<AdminCoachVerification>(`/admin/coach-verifications/${id}`, {
+    accessToken
+  });
+}
+
+export async function reviewAdminCoachVerification(
+  accessToken: string,
+  id: string,
+  payload: ReviewAdminCoachVerificationPayload
+) {
+  return request<AdminCoachVerification>(
+    `/admin/coach-verifications/${id}/review`,
+    {
+      method: "POST",
+      accessToken,
+      body: payload
+    }
+  );
 }
 
 async function request<T>(
