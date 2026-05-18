@@ -1,13 +1,20 @@
 ﻿# QuestLine Codex Instructions
 
 Project: QuestLine Product
+Repository purpose: clean app implementation repo for QuestLine MVP.
+
+Important references:
+- Questline_information/ contains product/project documentation.
+- Read only the relevant docs for the current task.
+- Do not rewrite Product Book or documentation unless explicitly requested.
 
 Work style:
-- Work on one small task at a time.
-- Do not implement future features unless explicitly requested.
-- Always keep the MVP lean and mobile-first.
-- Do not write or modify Product Book documents unless requested.
-- Do not commit automatically unless the user asks.
+- Work on one small MVP task at a time.
+- First explain the plan briefly.
+- Then make minimal focused changes.
+- Do not implement unrelated future features.
+- Do not commit automatically unless the user explicitly asks.
+- Before finishing, summarize changed files, commands run, and failures if any.
 
 MVP scope:
 - Auth
@@ -40,6 +47,7 @@ Out of MVP:
 - Public social feed
 
 Stack:
+- pnpm workspace
 - Next.js App Router
 - TypeScript
 - TailwindCSS
@@ -47,7 +55,6 @@ Stack:
 - NestJS
 - Prisma
 - PostgreSQL
-- pnpm workspace
 
 UI rules:
 - Persian-first UI
@@ -56,13 +63,15 @@ UI rules:
 - Premium, clean, operational, trustworthy
 - No neon gaming style
 - No childish gamification
+- Keep microcopy short and practical
 
 Database:
-- Use PostgreSQL.
+- PostgreSQL database name: Questline-Prudoct
+- Local database user: postgres
+- Local database password: 123
 - Do not commit real .env files.
-- Use .env.example only for placeholders.
+- Commit only .env.example with placeholders.
 
-Before finishing a task:
-- Summarize changed files.
-- Mention commands/tests run.
-- Mention if anything failed.
+Quality gates:
+- Run lint/typecheck/build checks when available.
+- If checks cannot run, explain why.
