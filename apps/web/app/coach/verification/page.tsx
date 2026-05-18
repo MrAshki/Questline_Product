@@ -604,6 +604,18 @@ function DocumentEditor({
   onUpdate: (field: keyof Omit<DocumentDraft, "id">, value: string) => void;
   selectedOptions: SportDisciplineOption[];
 }) {
+  function handleFileSelected(file: File | null) {
+    if (!file) {
+      return;
+    }
+
+    const storageKey = `dev/coach-verification/${Date.now()}-${file.name}`;
+
+    onUpdate("fileName", file.name);
+    onUpdate("mimeType", file.type || "application/octet-stream");
+    onUpdate("storageKey", storageKey);
+  }
+
   return (
     <div className="grid gap-3 rounded-card border border-border bg-surface-soft p-3">
       <div className="flex items-center justify-between gap-3">
@@ -630,29 +642,29 @@ function DocumentEditor({
           ))}
         </select>
       </Field>
-      <Field label="کلید ذخیره‌سازی">
-        <Input
-          className="text-left"
-          dir="ltr"
-          value={document.storageKey}
-          onChange={(event) => onUpdate("storageKey", event.target.value)}
+      <div className="grid gap-2">
+        <span className="text-ql-body font-medium text-foreground">
+          انتخاب فایل
+        </span>
+        {/* TODO(MVP): Replace generated dev storageKey with real upload API/S3 key. */}
+        <label
+          className="inline-flex min-h-control cursor-pointer items-center justify-center rounded-control border border-border bg-surface px-card text-ql-body font-semibold text-foreground shadow-surface"
+          htmlFor={`document-file-${document.id}`}
+        >
+          انتخاب فایل
+        </label>
+        <input
+          className="sr-only"
+          id={`document-file-${document.id}`}
+          onChange={(event) =>
+            handleFileSelected(event.target.files?.item(0) ?? null)
+          }
+          type="file"
         />
-      </Field>
-      <Field label="نام فایل اختیاری">
-        <Input
-          value={document.fileName}
-          onChange={(event) => onUpdate("fileName", event.target.value)}
-        />
-      </Field>
-      <Field label="نوع فایل اختیاری">
-        <Input
-          className="text-left"
-          dir="ltr"
-          placeholder="application/pdf"
-          value={document.mimeType}
-          onChange={(event) => onUpdate("mimeType", event.target.value)}
-        />
-      </Field>
+        <p className="text-ql-body text-secondary">
+          {document.fileName || "فایلی انتخاب نشده است."}
+        </p>
+      </div>
       <Field label="رشته مرتبط اختیاری">
         <select
           className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground outline-none"
