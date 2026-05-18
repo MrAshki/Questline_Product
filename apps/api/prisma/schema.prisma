@@ -31,7 +31,6 @@ enum UserSessionStatus {
 }
 
 enum CoachVerificationStatus {
-  NOT_STARTED
   DRAFT
   PENDING_REVIEW
   NEEDS_MORE_INFO
@@ -41,36 +40,39 @@ enum CoachVerificationStatus {
 }
 
 enum CoachVerificationDocumentType {
-  IDENTITY
-  CERTIFICATE
-  BUSINESS_LICENSE
-  ADDRESS_PROOF
+  NATIONAL_ID
+  SPORT_CERTIFICATE
+  CREDENTIAL
+  BANK_INFO
   OTHER
 }
 
 enum CoachSportDisciplineApprovalStatus {
-  PENDING
+  PENDING_REVIEW
+  NEEDS_MORE_INFO
   APPROVED
   REJECTED
   SUSPENDED
 }
 
 model User {
-  id             String          @id @default(uuid()) @db.Uuid
-  mobile         String          @unique
-  email          String?         @unique
-  passwordHash   String?
-  role           UserRole?
-  status         UserStatus      @default(PENDING_ROLE_SELECTION)
-  displayName    String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  deletedAt      DateTime?
-  coachProfile   CoachProfile?
-  athleteProfile AthleteProfile?
-  sessions       UserSession[]
-  refreshTokens  RefreshToken[]
-  auditLogs      AuditLog[]      @relation("AuditActor")
+  id                               String                         @id @default(uuid()) @db.Uuid
+  mobile                           String                         @unique
+  email                            String?                        @unique
+  passwordHash                     String?
+  role                             UserRole?
+  status                           UserStatus                     @default(PENDING_ROLE_SELECTION)
+  displayName                      String?
+  createdAt                        DateTime                       @default(now())
+  updatedAt                        DateTime                       @updatedAt
+  deletedAt                        DateTime?
+  coachProfile                     CoachProfile?
+  athleteProfile                   AthleteProfile?
+  sessions                         UserSession[]
+  refreshTokens                    RefreshToken[]
+  auditLogs                        AuditLog[]                     @relation("AuditActor")
+  reviewedCoachVerifications       CoachVerification[]            @relation("CoachVerificationReviewer")
+  reviewedCoachDisciplineApprovals CoachSportDisciplineApproval[] @relation("CoachDisciplineApprovalReviewer")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -161,6 +163,7 @@ model SportDiscipline {
   updatedAt      DateTime                       @updatedAt
   deletedAt      DateTime?
   coachApprovals CoachSportDisciplineApproval[]
+  documents      CoachVerificationDocument[]
 
   @@index([isActive])
   @@index([deletedAt])
@@ -169,16 +172,17 @@ model SportDiscipline {
 model CoachVerification {
   id             String                      @id @default(uuid()) @db.Uuid
   coachProfileId String                      @unique @db.Uuid
-  status         CoachVerificationStatus     @default(NOT_STARTED)
+  status         CoachVerificationStatus     @default(DRAFT)
   submittedAt    DateTime?
   reviewedAt     DateTime?
   reviewedById   String?                     @db.Uuid
-  reviewNote     String?
+  reviewReason   String?
   createdAt      DateTime                    @default(now())
   updatedAt      DateTime                    @updatedAt
   deletedAt      DateTime?
   coachProfile   CoachProfile                @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
   documents      CoachVerificationDocument[]
+  reviewedBy     User?                       @relation("CoachVerificationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([reviewedById])
@@ -186,19 +190,22 @@ model CoachVerification {
 }
 
 model CoachVerificationDocument {
-  id             String                        @id @default(uuid()) @db.Uuid
-  verificationId String                        @db.Uuid
-  type           CoachVerificationDocumentType
-  storageKey     String
-  fileName       String?
-  mimeType       String?
-  uploadedAt     DateTime                      @default(now())
-  createdAt      DateTime                      @default(now())
-  updatedAt      DateTime                      @updatedAt
-  deletedAt      DateTime?
-  verification   CoachVerification             @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+  id                String                        @id @default(uuid()) @db.Uuid
+  verificationId    String                        @db.Uuid
+  sportDisciplineId String?                       @db.Uuid
+  type              CoachVerificationDocumentType
+  storageKey        String
+  fileName          String?
+  mimeType          String?
+  uploadedAt        DateTime                      @default(now())
+  createdAt         DateTime                      @default(now())
+  updatedAt         DateTime                      @updatedAt
+  deletedAt         DateTime?
+  verification      CoachVerification             @relation(fields: [verificationId], references: [id], onDelete: Restrict)
+  sportDiscipline   SportDiscipline?              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
 
   @@index([verificationId, type])
+  @@index([sportDisciplineId])
   @@index([deletedAt])
 }
 
@@ -206,15 +213,16 @@ model CoachSportDisciplineApproval {
   id                String                             @id @default(uuid()) @db.Uuid
   coachProfileId    String                             @db.Uuid
   sportDisciplineId String                             @db.Uuid
-  status            CoachSportDisciplineApprovalStatus @default(PENDING)
+  status            CoachSportDisciplineApprovalStatus @default(PENDING_REVIEW)
   reviewedAt        DateTime?
   reviewedById      String?                            @db.Uuid
-  reviewNote        String?
+  reviewReason      String?
   createdAt         DateTime                           @default(now())
   updatedAt         DateTime                           @updatedAt
   deletedAt         DateTime?
   coachProfile      CoachProfile                       @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
   sportDiscipline   SportDiscipline                    @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  reviewedBy        User?                              @relation("CoachDisciplineApprovalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
   @@unique([coachProfileId, sportDisciplineId])
   @@index([status])
