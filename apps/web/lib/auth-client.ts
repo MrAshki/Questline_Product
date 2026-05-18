@@ -45,6 +45,13 @@ export type CoachSportDisciplineApprovalStatus =
   | "REJECTED"
   | "SUSPENDED";
 
+export type SportDisciplineOption = {
+  id: string;
+  code: string;
+  nameFa: string;
+  nameEn: string | null;
+};
+
 export type CoachVerificationDocumentPayload = {
   type: CoachVerificationDocumentType;
   storageKey: string;
@@ -96,12 +103,7 @@ export type CoachVerificationStatusResponse = {
     status: CoachSportDisciplineApprovalStatus;
     reviewedAt: string | null;
     reviewReason: string | null;
-    sportDiscipline: {
-      id: string;
-      code: string;
-      nameFa: string;
-      nameEn: string | null;
-    };
+    sportDiscipline: SportDisciplineOption;
   }>;
   documents: Array<{
     id: string;
@@ -185,6 +187,12 @@ export async function selectRole(accessToken: string, role: "COACH" | "ATHLETE")
     accessToken,
     body: { role }
   });
+}
+
+export async function getSportDisciplines() {
+  return request<{ sportDisciplines: SportDisciplineOption[] }>(
+    "/sport-disciplines"
+  );
 }
 
 export async function getCoachVerificationStatus(accessToken: string) {

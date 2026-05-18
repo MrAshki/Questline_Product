@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { RequireRole } from "../../../components/auth";
 import { AuthShell } from "../../../components/shells";
 import {
@@ -16,9 +16,11 @@ import {
 } from "../../../components/ui";
 import {
   getCoachVerificationStatus,
+  getSportDisciplines,
   submitCoachVerification,
   type CoachVerificationDocumentType,
   type CoachVerificationStatusResponse,
+  type SportDisciplineOption,
   type SubmitCoachVerificationPayload
 } from "../../../lib/auth-client";
 
@@ -45,20 +47,13 @@ type DocumentDraft = {
   storageKey: string;
   fileName: string;
   mimeType: string;
-  sportDisciplineCode: string;
-};
-
-type DisciplineOption = {
-  code: string;
-  label: string;
-  id: string;
+  sportDisciplineId: string;
 };
 
 const copy = {
   kicker: "تایید مربی",
   title: "تکمیل اطلاعات مربی",
   description: "اطلاعات لازم برای بررسی اولیه حساب مربی را وارد کن.",
-  loading: "در حال دریافت وضعیت...",
   errorTitle: "خطا",
   retry: "تلاش دوباره",
   submit: "ارسال برای بررسی",
@@ -70,17 +65,14 @@ const copy = {
   needsInfoTitle: "نیاز به اطلاعات بیشتر",
   rejectedTitle: "درخواست رد شد",
   rejectedText: "می‌توانی اطلاعات را اصلاح کنی یا با پشتیبانی هماهنگ شوی.",
-  lockedTitle: "دسترسی محدود است",
-  lockedText: "این صفحه فقط برای حساب مربی فعال است.",
   statusReason: "دلیل بررسی",
   selectedDisciplines: "رشته‌های انتخاب‌شده",
   documents: "مدارک",
   submittedAt: "زمان ارسال",
   noItems: "هنوز موردی ثبت نشده است.",
-  localDisciplineHint:
-    "فعلاً شناسه رشته‌ها از API جداگانه دریافت نمی‌شود؛ شناسه واقعی رشته را وارد کن.",
+  noDisciplines: "رشته فعالی برای انتخاب دریافت نشد.",
   validationRequired: "فیلدهای ضروری را کامل کن.",
-  validationDiscipline: "حداقل یک رشته با شناسه معتبر لازم است.",
+  validationDiscipline: "حداقل یک رشته ورزشی لازم است.",
   validationNationalId: "مدرک کارت ملی لازم است.",
   validationCredential: "مدرک مربیگری یا گواهی ورزشی لازم است.",
   supportHint: "برای پیگیری، پیام پشتیبانی را از مسیرهای رسمی QuestLine ارسال کن."
@@ -93,21 +85,6 @@ const steps: Array<{ id: StepId; label: string }> = [
   { id: "documents", label: "مدارک" },
   { id: "bank", label: "بانک" },
   { id: "review", label: "بازبینی" }
-];
-
-// TODO(MVP): Replace these labels with an active SportDiscipline API.
-const localDisciplineOptions: Array<Omit<DisciplineOption, "id">> = [
-  { code: "SWIMMING", label: "شنا" },
-  { code: "BODYBUILDING", label: "بدنسازی" },
-  { code: "RUNNING", label: "دویدن" },
-  { code: "FOOTBALL", label: "فوتبال" },
-  { code: "FUTSAL", label: "فوتسال" },
-  { code: "BASKETBALL", label: "بسکتبال" },
-  { code: "VOLLEYBALL", label: "والیبال" },
-  { code: "MARTIAL_ARTS", label: "رزمی" },
-  { code: "TENNIS", label: "تنیس" },
-  { code: "GENERAL_FITNESS", label: "آمادگی عمومی" },
-  { code: "OTHER", label: "سایر" }
 ];
 
 const documentTypeLabels: Record<CoachVerificationDocumentType, string> = {
@@ -149,7 +126,7 @@ const initialDocuments: DocumentDraft[] = [
     storageKey: "",
     fileName: "",
     mimeType: "",
-    sportDisciplineCode: ""
+    sportDisciplineId: ""
   },
   {
     id: "sport-certificate",
@@ -157,7 +134,7 @@ const initialDocuments: DocumentDraft[] = [
     storageKey: "",
     fileName: "",
     mimeType: "",
-    sportDisciplineCode: ""
+    sportDisciplineId: ""
   }
 ];
 
@@ -177,20 +154,27 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
   const [status, setStatus] = useState<CoachVerificationStatusResponse | null>(
     null
   );
+  const [disciplines, setDisciplines] = useState<SportDisciplineOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  async function loadStatus() {
+  async function loadPageData() {
     setIsLoading(true);
     setError("");
 
     try {
-      setStatus(await getCoachVerificationStatus(accessToken));
-    } catch (statusError) {
+      const [statusResult, disciplinesResult] = await Promise.all([
+        getCoachVerificationStatus(accessToken),
+        getSportDisciplines()
+      ]);
+
+      setStatus(statusResult);
+      setDisciplines(disciplinesResult.sportDisciplines);
+    } catch (pageError) {
       setError(
-        statusError instanceof Error
-          ? statusError.message
-          : "وضعیت تایید دریافت نشد."
+        pageError instanceof Error
+          ? pageError.message
+          : "اطلاعات صفحه دریافت نشد."
       );
     } finally {
       setIsLoading(false);
@@ -198,7 +182,7 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
   }
 
   useEffect(() => {
-    void loadStatus();
+    void loadPageData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken]);
 
@@ -219,7 +203,9 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
 
       {!isLoading && error ? (
         <ErrorState
-          action={<Button onClick={() => void loadStatus()}>{copy.retry}</Button>}
+          action={
+            <Button onClick={() => void loadPageData()}>{copy.retry}</Button>
+          }
           description={error}
           title={copy.errorTitle}
         />
@@ -228,6 +214,7 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
       {!isLoading && status ? (
         <VerificationState
           accessToken={accessToken}
+          disciplines={disciplines}
           status={status}
           onStatusChange={setStatus}
         />
@@ -238,10 +225,12 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
 
 function VerificationState({
   accessToken,
+  disciplines,
   onStatusChange,
   status
 }: {
   accessToken: string;
+  disciplines: SportDisciplineOption[];
   onStatusChange: (status: CoachVerificationStatusResponse) => void;
   status: CoachVerificationStatusResponse;
 }) {
@@ -268,6 +257,7 @@ function VerificationState({
   return (
     <VerificationForm
       accessToken={accessToken}
+      disciplines={disciplines}
       onStatusChange={onStatusChange}
       status={status}
     />
@@ -276,10 +266,12 @@ function VerificationState({
 
 function VerificationForm({
   accessToken,
+  disciplines,
   onStatusChange,
   status
 }: {
   accessToken: string;
+  disciplines: SportDisciplineOption[];
   onStatusChange: (status: CoachVerificationStatusResponse) => void;
   status: CoachVerificationStatusResponse;
 }) {
@@ -292,21 +284,21 @@ function VerificationForm({
     address: status.coachProfile.address ?? "",
     shebaNumber: status.coachProfile.shebaNumber ?? ""
   }));
-  const [disciplineIdsByCode, setDisciplineIdsByCode] = useState<
-    Record<string, string>
-  >(() => readDisciplineIds(status));
-  const [selectedDisciplineCodes, setSelectedDisciplineCodes] = useState<
-    string[]
-  >(() => status.selectedDisciplines.map(({ sportDiscipline }) => sportDiscipline.code));
+  const [selectedDisciplineIds, setSelectedDisciplineIds] = useState<string[]>(
+    () => status.selectedDisciplines.map(({ sportDisciplineId }) => sportDisciplineId)
+  );
   const [documents, setDocuments] = useState<DocumentDraft[]>(() =>
     readDocumentDrafts(status)
   );
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const disciplineOptions = useMemo(
-    () => buildDisciplineOptions(status, disciplineIdsByCode),
-    [disciplineIdsByCode, status]
+  const selectedDisciplineOptions = useMemo(
+    () =>
+      disciplines.filter((discipline) =>
+        selectedDisciplineIds.includes(discipline.id)
+      ),
+    [disciplines, selectedDisciplineIds]
   );
 
   function updateForm(field: keyof FormState, value: string) {
@@ -325,12 +317,22 @@ function VerificationForm({
     );
   }
 
-  function toggleDiscipline(code: string) {
-    setSelectedDisciplineCodes((current) =>
-      current.includes(code)
-        ? current.filter((item) => item !== code)
-        : [...current, code]
-    );
+  function toggleDiscipline(id: string) {
+    setSelectedDisciplineIds((current) => {
+      const next = current.includes(id)
+        ? current.filter((item) => item !== id)
+        : [...current, id];
+
+      setDocuments((currentDocuments) =>
+        currentDocuments.map((document) =>
+          document.sportDisciplineId && !next.includes(document.sportDisciplineId)
+            ? { ...document, sportDisciplineId: "" }
+            : document
+        )
+      );
+
+      return next;
+    });
   }
 
   function addDocument() {
@@ -342,7 +344,7 @@ function VerificationForm({
         storageKey: "",
         fileName: "",
         mimeType: "",
-        sportDisciplineCode: ""
+        sportDisciplineId: ""
       }
     ]);
   }
@@ -352,12 +354,7 @@ function VerificationForm({
   }
 
   async function handleSubmit() {
-    const payload = buildPayload(
-      form,
-      documents,
-      selectedDisciplineCodes,
-      disciplineIdsByCode
-    );
+    const payload = buildPayload(form, documents, selectedDisciplineIds);
     const validationError = validatePayload(payload);
 
     if (validationError) {
@@ -447,42 +444,11 @@ function VerificationForm({
         ) : null}
 
         {activeStep === "disciplines" ? (
-          <div className="grid gap-3">
-            <p className="text-ql-body text-secondary">
-              {copy.localDisciplineHint}
-            </p>
-            {disciplineOptions.map((option) => {
-              const isSelected = selectedDisciplineCodes.includes(option.code);
-
-              return (
-                <div
-                  className="rounded-card border border-border bg-surface-soft p-3"
-                  key={option.code}
-                >
-                  <label className="flex items-center gap-2 text-ql-body font-medium text-foreground">
-                    <input
-                      checked={isSelected}
-                      onChange={() => toggleDiscipline(option.code)}
-                      type="checkbox"
-                    />
-                    {option.label}
-                  </label>
-                  <Input
-                    className="mt-3 text-left"
-                    dir="ltr"
-                    placeholder="UUID"
-                    value={disciplineIdsByCode[option.code] ?? ""}
-                    onChange={(event) =>
-                      setDisciplineIdsByCode((current) => ({
-                        ...current,
-                        [option.code]: event.target.value
-                      }))
-                    }
-                  />
-                </div>
-              );
-            })}
-          </div>
+          <DisciplineSelector
+            disciplines={disciplines}
+            selectedDisciplineIds={selectedDisciplineIds}
+            onToggle={toggleDiscipline}
+          />
         ) : null}
 
         {activeStep === "documents" ? (
@@ -491,9 +457,7 @@ function VerificationForm({
               <DocumentEditor
                 document={document}
                 key={document.id}
-                selectedOptions={disciplineOptions.filter((option) =>
-                  selectedDisciplineCodes.includes(option.code)
-                )}
+                selectedOptions={selectedDisciplineOptions}
                 onRemove={() => removeDocument(document.id)}
                 onUpdate={(field, value) =>
                   updateDocument(document.id, field, value)
@@ -521,9 +485,7 @@ function VerificationForm({
           <ReviewStep
             documents={documents}
             form={form}
-            selectedOptions={disciplineOptions.filter((option) =>
-              selectedDisciplineCodes.includes(option.code)
-            )}
+            selectedOptions={selectedDisciplineOptions}
           />
         ) : null}
       </Card>
@@ -550,13 +512,7 @@ function VerificationForm({
   );
 }
 
-function Field({
-  children,
-  label
-}: {
-  children: React.ReactNode;
-  label: string;
-}) {
+function Field({ children, label }: { children: ReactNode; label: string }) {
   return (
     <label className="grid gap-2">
       <span className="text-ql-body font-medium text-foreground">{label}</span>
@@ -592,6 +548,51 @@ function StepTabs({
   );
 }
 
+function DisciplineSelector({
+  disciplines,
+  onToggle,
+  selectedDisciplineIds
+}: {
+  disciplines: SportDisciplineOption[];
+  onToggle: (id: string) => void;
+  selectedDisciplineIds: string[];
+}) {
+  if (!disciplines.length) {
+    return (
+      <Toast
+        description="بعد از اضافه شدن داده‌های پایه، این بخش قابل انتخاب می‌شود."
+        title={copy.noDisciplines}
+        tone="warning"
+      />
+    );
+  }
+
+  return (
+    <div className="grid gap-3">
+      {disciplines.map((discipline) => {
+        const isSelected = selectedDisciplineIds.includes(discipline.id);
+
+        return (
+          <button
+            className="rounded-card border border-border bg-surface-soft p-3 text-right transition-colors data-[selected=true]:border-action data-[selected=true]:bg-surface"
+            data-selected={isSelected}
+            key={discipline.id}
+            onClick={() => onToggle(discipline.id)}
+            type="button"
+          >
+            <span className="block text-ql-card-title text-foreground">
+              {discipline.nameFa}
+            </span>
+            <span className="mt-1 block text-ql-meta text-secondary" dir="ltr">
+              {discipline.code}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function DocumentEditor({
   document,
   onRemove,
@@ -601,7 +602,7 @@ function DocumentEditor({
   document: DocumentDraft;
   onRemove: () => void;
   onUpdate: (field: keyof Omit<DocumentDraft, "id">, value: string) => void;
-  selectedOptions: DisciplineOption[];
+  selectedOptions: SportDisciplineOption[];
 }) {
   return (
     <div className="grid gap-3 rounded-card border border-border bg-surface-soft p-3">
@@ -655,15 +656,13 @@ function DocumentEditor({
       <Field label="رشته مرتبط اختیاری">
         <select
           className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground outline-none"
-          value={document.sportDisciplineCode}
-          onChange={(event) =>
-            onUpdate("sportDisciplineCode", event.target.value)
-          }
+          value={document.sportDisciplineId}
+          onChange={(event) => onUpdate("sportDisciplineId", event.target.value)}
         >
           <option value="">بدون رشته مشخص</option>
           {selectedOptions.map((option) => (
-            <option key={option.code} value={option.code}>
-              {option.label}
+            <option key={option.id} value={option.id}>
+              {option.nameFa}
             </option>
           ))}
         </select>
@@ -679,7 +678,7 @@ function ReviewStep({
 }: {
   documents: DocumentDraft[];
   form: FormState;
-  selectedOptions: DisciplineOption[];
+  selectedOptions: SportDisciplineOption[];
 }) {
   return (
     <div className="grid gap-4 text-ql-body text-secondary">
@@ -692,7 +691,7 @@ function ReviewStep({
         <p className="font-medium text-foreground">{copy.selectedDisciplines}</p>
         <p className="mt-1">
           {selectedOptions.length
-            ? selectedOptions.map(({ label }) => label).join("، ")
+            ? selectedOptions.map(({ nameFa }) => nameFa).join("، ")
             : copy.noItems}
         </p>
       </div>
@@ -802,39 +801,6 @@ function SummaryCard({ status }: { status: CoachVerificationStatusResponse }) {
   );
 }
 
-function readDisciplineIds(
-  status: CoachVerificationStatusResponse
-): Record<string, string> {
-  return Object.fromEntries(
-    status.selectedDisciplines.map(({ sportDiscipline }) => [
-      sportDiscipline.code,
-      sportDiscipline.id
-    ])
-  );
-}
-
-function buildDisciplineOptions(
-  status: CoachVerificationStatusResponse,
-  disciplineIdsByCode: Record<string, string>
-): DisciplineOption[] {
-  const statusOptions = status.selectedDisciplines.map(({ sportDiscipline }) => ({
-    code: sportDiscipline.code,
-    label: sportDiscipline.nameFa,
-    id: sportDiscipline.id
-  }));
-  const optionMap = new Map<string, DisciplineOption>();
-
-  localDisciplineOptions.forEach((option) => {
-    optionMap.set(option.code, {
-      ...option,
-      id: disciplineIdsByCode[option.code] ?? ""
-    });
-  });
-  statusOptions.forEach((option) => optionMap.set(option.code, option));
-
-  return Array.from(optionMap.values());
-}
-
 function readDocumentDrafts(
   status: CoachVerificationStatusResponse
 ): DocumentDraft[] {
@@ -842,27 +808,20 @@ function readDocumentDrafts(
     return initialDocuments;
   }
 
-  return status.documents.map((document) => {
-    const linkedDiscipline = status.selectedDisciplines.find(
-      ({ sportDisciplineId }) => sportDisciplineId === document.sportDisciplineId
-    );
-
-    return {
-      id: document.id,
-      type: document.type,
-      storageKey: document.storageKey,
-      fileName: document.fileName ?? "",
-      mimeType: document.mimeType ?? "",
-      sportDisciplineCode: linkedDiscipline?.sportDiscipline.code ?? ""
-    };
-  });
+  return status.documents.map((document) => ({
+    id: document.id,
+    type: document.type,
+    storageKey: document.storageKey,
+    fileName: document.fileName ?? "",
+    mimeType: document.mimeType ?? "",
+    sportDisciplineId: document.sportDisciplineId ?? ""
+  }));
 }
 
 function buildPayload(
   form: FormState,
   documents: DocumentDraft[],
-  selectedDisciplineCodes: string[],
-  disciplineIdsByCode: Record<string, string>
+  selectedDisciplineIds: string[]
 ): SubmitCoachVerificationPayload {
   return {
     legalFirstName: form.legalFirstName.trim(),
@@ -871,9 +830,7 @@ function buildPayload(
     address: form.address.trim(),
     phone: form.phone.trim(),
     shebaNumber: form.shebaNumber.trim(),
-    sportDisciplineIds: selectedDisciplineCodes
-      .map((code) => disciplineIdsByCode[code]?.trim())
-      .filter((id): id is string => Boolean(id)),
+    sportDisciplineIds: selectedDisciplineIds,
     documents: documents
       .filter((document) => document.storageKey.trim())
       .map((document) => ({
@@ -881,9 +838,7 @@ function buildPayload(
         storageKey: document.storageKey.trim(),
         fileName: document.fileName.trim() || undefined,
         mimeType: document.mimeType.trim() || undefined,
-        sportDisciplineId: document.sportDisciplineCode
-          ? disciplineIdsByCode[document.sportDisciplineCode]?.trim()
-          : undefined
+        sportDisciplineId: document.sportDisciplineId || undefined
       }))
   };
 }
@@ -896,9 +851,6 @@ function validatePayload(payload: SubmitCoachVerificationPayload): string {
     payload.address &&
     payload.phone &&
     payload.shebaNumber;
-  const hasValidDisciplines =
-    payload.sportDisciplineIds.length > 0 &&
-    payload.sportDisciplineIds.every(isUuid);
   const hasNationalId = payload.documents.some(
     ({ type }) => type === "NATIONAL_ID"
   );
@@ -910,7 +862,7 @@ function validatePayload(payload: SubmitCoachVerificationPayload): string {
     return copy.validationRequired;
   }
 
-  if (!hasValidDisciplines) {
+  if (!payload.sportDisciplineIds.length) {
     return copy.validationDiscipline;
   }
 
@@ -942,10 +894,4 @@ function formatDate(value: string): string {
     dateStyle: "medium",
     timeStyle: "short"
   }).format(new Date(value));
-}
-
-function isUuid(value: string): boolean {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    value
-  );
 }
