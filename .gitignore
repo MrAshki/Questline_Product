@@ -13,3 +13,6 @@ Thumbs.db
 
 # Local review outputs
 review-*.md
+
+# TypeScript build cache
+*.tsbuildinfo
