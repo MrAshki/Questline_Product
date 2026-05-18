@@ -23,6 +23,97 @@ export type AuthSession = {
   user: SafeUser;
 };
 
+export type CoachVerificationStatus =
+  | "DRAFT"
+  | "PENDING_REVIEW"
+  | "NEEDS_MORE_INFO"
+  | "APPROVED"
+  | "REJECTED"
+  | "SUSPENDED";
+
+export type CoachVerificationDocumentType =
+  | "NATIONAL_ID"
+  | "SPORT_CERTIFICATE"
+  | "CREDENTIAL"
+  | "BANK_INFO"
+  | "OTHER";
+
+export type CoachSportDisciplineApprovalStatus =
+  | "PENDING_REVIEW"
+  | "NEEDS_MORE_INFO"
+  | "APPROVED"
+  | "REJECTED"
+  | "SUSPENDED";
+
+export type CoachVerificationDocumentPayload = {
+  type: CoachVerificationDocumentType;
+  storageKey: string;
+  fileName?: string;
+  mimeType?: string;
+  sportDisciplineId?: string;
+};
+
+export type SubmitCoachVerificationPayload = {
+  legalFirstName: string;
+  legalLastName: string;
+  nationalId: string;
+  address: string;
+  phone: string;
+  shebaNumber: string;
+  sportDisciplineIds: string[];
+  documents: CoachVerificationDocumentPayload[];
+};
+
+export type CoachVerificationStatusResponse = {
+  coachProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+    legalFirstName: string | null;
+    legalLastName: string | null;
+    nationalId: string | null;
+    bio: string | null;
+    phone: string | null;
+    city: string | null;
+    address: string | null;
+    shebaNumber: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  verification: {
+    id: string;
+    status: CoachVerificationStatus;
+    submittedAt: string | null;
+    reviewedAt: string | null;
+    reviewedById: string | null;
+    reviewReason: string | null;
+    createdAt: string;
+    updatedAt: string;
+  };
+  selectedDisciplines: Array<{
+    id: string;
+    sportDisciplineId: string;
+    status: CoachSportDisciplineApprovalStatus;
+    reviewedAt: string | null;
+    reviewReason: string | null;
+    sportDiscipline: {
+      id: string;
+      code: string;
+      nameFa: string;
+      nameEn: string | null;
+    };
+  }>;
+  documents: Array<{
+    id: string;
+    type: CoachVerificationDocumentType;
+    storageKey: string;
+    fileName: string | null;
+    mimeType: string | null;
+    sportDisciplineId: string | null;
+    uploadedAt: string;
+  }>;
+};
+
 type ApiSuccess<T> = {
   success: true;
   data: T;
@@ -93,6 +184,23 @@ export async function selectRole(accessToken: string, role: "COACH" | "ATHLETE")
     method: "POST",
     accessToken,
     body: { role }
+  });
+}
+
+export async function getCoachVerificationStatus(accessToken: string) {
+  return request<CoachVerificationStatusResponse>("/coach/verification/status", {
+    accessToken
+  });
+}
+
+export async function submitCoachVerification(
+  accessToken: string,
+  payload: SubmitCoachVerificationPayload
+) {
+  return request<CoachVerificationStatusResponse>("/coach/verification", {
+    method: "POST",
+    accessToken,
+    body: payload
   });
 }
 

@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { RoleSelectionGuard } from "../../components/auth";
 import { AuthShell } from "../../components/shells";
-import { Badge, Card, PageHeader, Toast } from "../../components/ui";
+import { Badge, Button, Card, PageHeader, Toast } from "../../components/ui";
 import { selectRole, type SafeUser, type UserRole } from "../../lib/auth-client";
 import { updateStoredUser } from "../../lib/auth-storage";
 
@@ -16,8 +17,9 @@ const copy = {
   subtitle: "این انتخاب مسیر اولیه حساب تو را مشخص می‌کند.",
   submitLoading: "در حال ثبت نقش...",
   successTitle: "نقش ثبت شد",
-  coachSuccess: "مسیر تایید مربی در مرحله بعدی فعال می‌شود.",
+  coachSuccess: "مسیر تایید مربی آماده است.",
   athleteSuccess: "داشبورد ورزشکار در مرحله بعدی فعال می‌شود.",
+  coachAction: "رفتن به تایید مربی",
   login: "رفتن به ورود",
   back: "بازگشت به خانه",
   holdingText: "فعلاً می‌توانی همین صفحه را نگه داری تا مسیر بعدی ساخته شود.",
@@ -74,9 +76,10 @@ function RoleSelectionContent({
   accessToken: string;
   user: SafeUser | null;
 }) {
+  const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<SelectableRole | null>(null);
-  const [successMessage, setSuccessMessage] = useState(
-    readRoleSuccessMessage(user?.role)
+  const [successRole, setSuccessRole] = useState<UserRole | null>(
+    user?.role ?? null
   );
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -89,7 +92,11 @@ function RoleSelectionContent({
     try {
       const result = await selectRole(accessToken, role);
       updateStoredUser(result.user);
-      setSuccessMessage(readRoleSuccessMessage(result.user.role));
+      setSuccessRole(result.user.role);
+
+      if (result.user.role === "COACH") {
+        router.replace("/coach/verification");
+      }
     } catch (roleError) {
       setError(roleError instanceof Error ? roleError.message : copy.roleError);
     } finally {
@@ -103,19 +110,30 @@ function RoleSelectionContent({
         <Toast description={error} title={copy.errorTitle} tone="danger" />
       ) : null}
 
-      {successMessage ? (
+      {successRole ? (
         <Card className="border-success/30 bg-success/10">
           <Badge tone="success">{copy.successTitle}</Badge>
           <p className="mt-3 text-ql-card-title text-foreground">
-            {successMessage}
+            {readRoleSuccessMessage(successRole)}
           </p>
-          <p className="mt-2 text-ql-body text-secondary">
-            {copy.holdingText}
-          </p>
+          {successRole === "COACH" ? (
+            <div className="mt-4">
+              <Button
+                className="w-full"
+                onClick={() => router.push("/coach/verification")}
+              >
+                {copy.coachAction}
+              </Button>
+            </div>
+          ) : (
+            <p className="mt-2 text-ql-body text-secondary">
+              {copy.holdingText}
+            </p>
+          )}
         </Card>
       ) : null}
 
-      {!successMessage ? (
+      {!successRole ? (
         <div className="grid gap-3">
           {roles.map((role) => {
             const isSelected = selectedRole === role.value;
