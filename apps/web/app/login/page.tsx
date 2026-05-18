@@ -11,35 +11,35 @@ const copy = {
 
 export default function LoginPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6">
-      <div className="flex flex-1 flex-col justify-center gap-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section">
+      <div className="flex flex-1 flex-col justify-center gap-section">
         <div className="space-y-2">
-          <p className="text-sm font-medium text-teal-600">{copy.kicker}</p>
-          <h1 className="text-2xl font-bold leading-9 text-slate-950">
+          <p className="text-ql-body font-medium text-accent">{copy.kicker}</p>
+          <h1 className="font-heading text-ql-title text-foreground">
             {copy.title}
           </h1>
-          <p className="text-sm leading-7 text-slate-600">{copy.subtitle}</p>
+          <p className="text-ql-body text-secondary">{copy.subtitle}</p>
         </div>
 
-        <form className="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
-          <label className="grid gap-2 text-sm font-medium text-slate-800">
+        <form className="space-y-4 rounded-card border border-border bg-surface p-card shadow-surface">
+          <label className="grid gap-2 text-ql-body font-medium text-foreground">
             {copy.mobile}
             <input
-              className="min-h-11 rounded-lg border border-slate-200 bg-slate-50 px-3 text-right text-sm outline-none focus:border-blue-600"
+              className="min-h-control rounded-control border border-border bg-surface-soft px-3 text-right text-ql-body text-foreground outline-none focus:border-action"
               inputMode="tel"
               placeholder="09xxxxxxxxx"
               type="tel"
             />
           </label>
           <button
-            className="min-h-11 w-full rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"
+            className="min-h-control w-full rounded-control bg-action px-card text-ql-body font-semibold text-white"
             type="button"
           >
             {copy.continue}
           </button>
         </form>
 
-        <Link className="text-sm font-medium text-slate-600" href="/">
+        <Link className="text-ql-body font-medium text-secondary" href="/">
           {copy.back}
         </Link>
       </div>

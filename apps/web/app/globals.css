@@ -3,27 +3,60 @@
 @tailwind utilities;
 
 :root {
-  --background: #f8fafc;
-  --surface: #ffffff;
-  --surface-soft: #f9fafb;
-  --border: #e2e8f0;
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
-  --accent-teal: #14b8a6;
-  --action-blue: #2563eb;
+  color-scheme: light;
+  --ql-color-background: #f8fafc;
+  --ql-color-shell: #f8fafc;
+  --ql-color-surface: #ffffff;
+  --ql-color-surface-soft: #f9fafb;
+  --ql-color-elevated: #ffffff;
+  --ql-color-border: #e2e8f0;
+  --ql-color-text-primary: #0f172a;
+  --ql-color-text-secondary: #475569;
+  --ql-color-text-muted: #64748b;
+  --ql-color-accent-teal: #14b8a6;
+  --ql-color-action-blue: #2563eb;
+  --ql-color-success: #22c55e;
+  --ql-color-warning: #f59e0b;
+  --ql-color-error: #ef4444;
+  --ql-space-page: 1rem;
+  --ql-space-card: 1rem;
+  --ql-space-section: 1.5rem;
+  --ql-size-control: 2.75rem;
+  --ql-radius-card: 1.25rem;
+  --ql-radius-control: 0.875rem;
+  --ql-radius-badge: 999px;
+  --ql-font-body: Vazirmatn, Inter, ui-sans-serif, system-ui, sans-serif;
+  --ql-font-heading: Estedad, Vazirmatn, Inter, ui-sans-serif, system-ui,
+    sans-serif;
+  --ql-font-latin: Inter, ui-sans-serif, system-ui, sans-serif;
+  --ql-shadow-surface: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --ql-color-background: #0b1220;
+    --ql-color-shell: #07111f;
+    --ql-color-surface: #111827;
+    --ql-color-surface-soft: #161b26;
+    --ql-color-elevated: #1d2430;
+    --ql-color-border: #243042;
+    --ql-color-text-primary: #f8fafc;
+    --ql-color-text-secondary: #cbd5e1;
+    --ql-color-text-muted: #94a3b8;
+  }
 }
 
 html {
   direction: rtl;
-  background: var(--background);
+  background: var(--ql-color-background);
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
-  background: var(--background);
-  color: var(--text-primary);
+  background: var(--ql-color-background);
+  color: var(--ql-color-text-primary);
   font-family:
     Vazirmatn,
     Estedad,
@@ -35,6 +68,15 @@ body {
     "Segoe UI",
     sans-serif;
   text-align: right;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--ql-font-heading);
 }
 
 * {

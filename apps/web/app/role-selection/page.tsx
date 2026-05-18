@@ -20,34 +20,34 @@ const roles = [
 
 export default function RoleSelectionPage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6">
-      <div className="flex flex-1 flex-col justify-center gap-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section">
+      <div className="flex flex-1 flex-col justify-center gap-section">
         <div className="space-y-2">
-          <p className="text-sm font-medium text-teal-600">{copy.kicker}</p>
-          <h1 className="text-2xl font-bold leading-9 text-slate-950">
+          <p className="text-ql-body font-medium text-accent">{copy.kicker}</p>
+          <h1 className="font-heading text-ql-title text-foreground">
             {copy.title}
           </h1>
-          <p className="text-sm leading-7 text-slate-600">{copy.subtitle}</p>
+          <p className="text-ql-body text-secondary">{copy.subtitle}</p>
         </div>
 
         <div className="grid gap-3">
           {roles.map((role) => (
             <button
-              className="min-h-24 rounded-lg border border-slate-200 bg-white p-4 text-right"
+              className="min-h-24 rounded-card border border-border bg-surface p-card text-right shadow-surface"
               key={role.title}
               type="button"
             >
-              <span className="block text-base font-bold text-slate-950">
+              <span className="block text-ql-card-title text-foreground">
                 {role.title}
               </span>
-              <span className="mt-2 block text-sm leading-6 text-slate-600">
+              <span className="mt-2 block text-ql-body text-secondary">
                 {role.description}
               </span>
             </button>
           ))}
         </div>
 
-        <Link className="text-sm font-medium text-slate-600" href="/">
+        <Link className="text-ql-body font-medium text-secondary" href="/">
           {copy.back}
         </Link>
       </div>

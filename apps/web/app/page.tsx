@@ -10,26 +10,28 @@ const copy = {
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 py-6 sm:max-w-2xl">
-      <section className="flex flex-1 flex-col justify-center gap-6">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-page py-section sm:max-w-2xl">
+      <section className="flex flex-1 flex-col justify-center gap-section">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-teal-600">{copy.kicker}</p>
-          <h1 className="text-2xl font-bold leading-9 text-slate-950">
+          <p className="font-latin text-ql-body font-medium text-accent">
+            {copy.kicker}
+          </p>
+          <h1 className="font-heading text-ql-title text-foreground">
             {copy.title}
           </h1>
-          <p className="text-sm leading-7 text-slate-600">{copy.subtitle}</p>
+          <p className="text-ql-body text-secondary">{copy.subtitle}</p>
         </div>
 
         <div className="grid gap-3">
           <Link
             href="/register"
-            className="flex min-h-11 items-center justify-center rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white"
+            className="flex min-h-control items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
           >
             {copy.register}
           </Link>
           <Link
             href="/login"
-            className="flex min-h-11 items-center justify-center rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-900"
+            className="flex min-h-control items-center justify-center rounded-control border border-border bg-surface px-card text-ql-body font-semibold text-foreground shadow-surface"
           >
             {copy.login}
           </Link>
