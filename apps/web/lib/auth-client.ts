@@ -45,6 +45,17 @@ export type CoachSportDisciplineApprovalStatus =
   | "REJECTED"
   | "SUSPENDED";
 
+export type CoachAthleteConnectionStatus =
+  | "DRAFT"
+  | "INVITED"
+  | "PENDING_ACCEPTANCE"
+  | "PENDING_SETUP"
+  | "ACTIVE"
+  | "PAUSED"
+  | "ENDED"
+  | "REJECTED"
+  | "CANCELLED";
+
 export type SportDisciplineOption = {
   id: string;
   code: string;
@@ -182,6 +193,54 @@ export type ReviewAdminCoachVerificationPayload = {
     >;
     reviewReason?: string;
   }>;
+};
+
+export type CoachAthleteConnection = {
+  id: string;
+  localDisplayName: string;
+  phone: string;
+  status: CoachAthleteConnectionStatus;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  activatedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sportDiscipline: SportDisciplineOption;
+  athleteUser: SafeUser | null;
+  athleteProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+    phone: string | null;
+    city: string | null;
+    birthDate: string | null;
+    guardianName: string | null;
+    guardianMobile: string | null;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+};
+
+export type CoachAthletesListResponse = {
+  items: CoachAthleteConnection[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type CreateCoachAthletePayload = {
+  localDisplayName: string;
+  phone: string;
+  sportDisciplineId: string;
+};
+
+export type UpdateCoachAthletePayload = {
+  localDisplayName?: string;
+  status?: Extract<
+    CoachAthleteConnectionStatus,
+    "PAUSED" | "ENDED" | "CANCELLED"
+  >;
 };
 
 type ApiSuccess<T> = {
@@ -334,10 +393,80 @@ export async function reviewAdminCoachVerification(
   );
 }
 
+export async function listCoachAthletes(
+  accessToken: string,
+  query: {
+    status?: CoachAthleteConnectionStatus | "";
+    sportDisciplineId?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.sportDisciplineId) {
+    searchParams.set("sportDisciplineId", query.sportDisciplineId);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<CoachAthletesListResponse>(`/coach/athletes${suffix}`, {
+    accessToken
+  });
+}
+
+export async function createCoachAthlete(
+  accessToken: string,
+  payload: CreateCoachAthletePayload
+) {
+  return request<CoachAthleteConnection>("/coach/athletes", {
+    method: "POST",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function getCoachAthlete(accessToken: string, id: string) {
+  return request<CoachAthleteConnection>(`/coach/athletes/${id}`, {
+    accessToken
+  });
+}
+
+export async function updateCoachAthlete(
+  accessToken: string,
+  id: string,
+  payload: UpdateCoachAthletePayload
+) {
+  return request<CoachAthleteConnection>(`/coach/athletes/${id}`, {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function deleteCoachAthlete(accessToken: string, id: string) {
+  return request<{ deleted: boolean }>(`/coach/athletes/${id}`, {
+    method: "DELETE",
+    accessToken
+  });
+}
+
 async function request<T>(
   path: string,
   options: {
-    method?: "GET" | "POST";
+    method?: "GET" | "POST" | "PATCH" | "DELETE";
     body?: unknown;
     accessToken?: string;
   } = {}

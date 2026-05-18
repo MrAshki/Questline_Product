@@ -26,6 +26,7 @@ type VerificationActionStatus = Extract<
 type DashboardCard = {
   title: string;
   description: string;
+  href?: string;
 };
 
 const statusLabels: Record<
@@ -91,7 +92,8 @@ const todayOverview = [
 const workspaceCards: DashboardCard[] = [
   {
     title: "ورزشکاران",
-    description: "مدیریت فهرست ورزشکاران، اطلاعات پایه و وضعیت ارتباط در این بخش اضافه می‌شود."
+    description: "مدیریت فهرست ورزشکاران، اطلاعات پایه و وضعیت ارتباط از این بخش شروع می‌شود.",
+    href: "/coach/athletes"
   },
   {
     title: "جلسات",
@@ -239,14 +241,19 @@ function ApprovedCoachHome({
 
       <DashboardSection title="فضای کاری">
         <div className="grid gap-3 sm:grid-cols-2">
-          {workspaceCards.map((card) => (
-            <Card key={card.title}>
-              <p className="text-ql-card-title text-foreground">{card.title}</p>
-              <p className="mt-2 text-ql-body text-secondary">
-                {card.description}
-              </p>
-            </Card>
-          ))}
+          {workspaceCards.map((card) =>
+            card.href ? (
+              <Link href={card.href} key={card.title}>
+                <Card className="transition-colors hover:border-action">
+                  <WorkspaceCardContent card={card} />
+                </Card>
+              </Link>
+            ) : (
+              <Card className="opacity-80" key={card.title}>
+                <WorkspaceCardContent card={card} />
+              </Card>
+            )
+          )}
         </div>
       </DashboardSection>
 
@@ -332,6 +339,20 @@ function DashboardSection({
       <h2 className="text-ql-card-title text-foreground">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function WorkspaceCardContent({ card }: { card: DashboardCard }) {
+  return (
+    <>
+      <p className="text-ql-card-title text-foreground">{card.title}</p>
+      <p className="mt-2 text-ql-body text-secondary">{card.description}</p>
+      {card.href ? (
+        <p className="mt-3 text-ql-body font-medium text-action">ورود</p>
+      ) : (
+        <p className="mt-3 text-ql-body text-muted">در مرحله بعد فعال می‌شود.</p>
+      )}
+    </>
   );
 }
 
