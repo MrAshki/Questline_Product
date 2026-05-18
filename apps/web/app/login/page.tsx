@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { AuthShell } from "../../components/shells";
 import { Button, Card, Input, PageHeader, Toast } from "../../components/ui";
-import { login } from "../../lib/auth-client";
+import {
+  getCoachVerificationStatus,
+  login,
+  type AuthSession
+} from "../../lib/auth-client";
 import { saveAuthSession } from "../../lib/auth-storage";
 
 const copy = {
@@ -16,12 +20,12 @@ const copy = {
   password: "رمز عبور",
   submit: "ورود",
   loading: "در حال ورود...",
-  nextStepTitle: "ورود موفق بود",
-  nextStepText: "مسیر بعدی بعد از تکمیل صفحات نقش فعال می‌شود.",
   register: "حساب نداری؟ ثبت‌نام",
   back: "بازگشت به خانه",
   errorTitle: "خطا",
-  loginError: "ورود انجام نشد."
+  loginError: "ورود انجام نشد.",
+  notReadyTitle: "این نقش هنوز آماده نیست",
+  notReadyText: "مسیر این نقش در نسخه‌های بعدی QuestLine فعال می‌شود."
 };
 
 export default function LoginPage() {
@@ -29,13 +33,13 @@ export default function LoginPage() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [notReady, setNotReady] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [nextStep, setNextStep] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setNextStep("");
+    setNotReady("");
     setIsSubmitting(true);
 
     try {
@@ -45,13 +49,7 @@ export default function LoginPage() {
       });
 
       saveAuthSession(session);
-
-      if (!session.user.role) {
-        router.push("/role-selection");
-        return;
-      }
-
-      setNextStep(copy.nextStepText);
+      await routeAfterLogin(session, router.replace, setNotReady);
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : copy.loginError);
     } finally {
@@ -71,8 +69,8 @@ export default function LoginPage() {
         {error ? (
           <Toast description={error} title={copy.errorTitle} tone="danger" />
         ) : null}
-        {nextStep ? (
-          <Toast description={nextStep} title={copy.nextStepTitle} tone="success" />
+        {notReady ? (
+          <Toast description={notReady} title={copy.notReadyTitle} tone="warning" />
         ) : null}
 
         <Card>
@@ -116,4 +114,38 @@ export default function LoginPage() {
       </div>
     </AuthShell>
   );
+}
+
+async function routeAfterLogin(
+  session: AuthSession,
+  navigate: (href: string) => void,
+  setNotReady: (message: string) => void
+) {
+  if (!session.user.role) {
+    navigate("/role-selection");
+    return;
+  }
+
+  if (session.user.role === "COACH") {
+    const status = await getCoachVerificationStatus(session.accessToken);
+
+    navigate(
+      status.verification.status === "APPROVED"
+        ? "/coach/dashboard"
+        : "/coach/verification"
+    );
+    return;
+  }
+
+  if (session.user.role === "ATHLETE") {
+    navigate("/athlete/dashboard");
+    return;
+  }
+
+  if (session.user.role === "SUPER_ADMIN" || session.user.role === "MODERATOR") {
+    navigate("/admin/coach-verifications");
+    return;
+  }
+
+  setNotReady(copy.notReadyText);
 }

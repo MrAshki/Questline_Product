@@ -23,11 +23,11 @@ const copy = {
   submitLoading: "در حال ثبت نقش...",
   successTitle: "نقش ثبت شد",
   coachSuccess: "مسیر مربی آماده است.",
-  athleteSuccess: "داشبورد ورزشکار در مرحله بعدی فعال می‌شود.",
+  athleteSuccess: "مسیر ورزشکار آماده است.",
   coachAction: "رفتن به مسیر مربی",
+  athleteAction: "رفتن به خانه ورزشکار",
   login: "رفتن به ورود",
   back: "بازگشت به خانه",
-  holdingText: "فعلا می‌توانی همین صفحه را نگه داری تا مسیر بعدی ساخته شود.",
   errorTitle: "خطا",
   roleError: "ثبت نقش انجام نشد."
 };
@@ -45,7 +45,7 @@ const roles: Array<{
   {
     value: "ATHLETE",
     title: "ورزشکار",
-    description: "برای دیدن جلسات، پرداخت‌ها و پیام‌های مربی."
+    description: "برای دیدن دعوت‌ها، جلسات، پرداخت‌ها و پیام‌های مربی."
   }
 ];
 
@@ -101,6 +101,11 @@ function RoleSelectionContent({
 
       if (result.user.role === "COACH") {
         await routeCoachByVerification(accessToken, router.replace);
+        return;
+      }
+
+      if (result.user.role === "ATHLETE") {
+        router.replace("/athlete/dashboard");
       }
     } catch (roleError) {
       setError(roleError instanceof Error ? roleError.message : copy.roleError);
@@ -144,11 +149,18 @@ function RoleSelectionContent({
                 {isSubmitting ? copy.submitLoading : copy.coachAction}
               </Button>
             </div>
-          ) : (
-            <p className="mt-2 text-ql-body text-secondary">
-              {copy.holdingText}
-            </p>
-          )}
+          ) : null}
+          {successRole === "ATHLETE" ? (
+            <div className="mt-4">
+              <Button
+                className="w-full"
+                disabled={isSubmitting}
+                onClick={() => router.push("/athlete/dashboard")}
+              >
+                {copy.athleteAction}
+              </Button>
+            </div>
+          ) : null}
         </Card>
       ) : null}
 
