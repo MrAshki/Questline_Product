@@ -76,6 +76,25 @@ export const COACH_ATHLETE_CONNECTION_STATUSES = RELATIONSHIP_STATUSES;
 
 export type CoachAthleteConnectionStatus = RelationshipStatus;
 
+export const RENEWAL_STATUSES = {
+  ACTIVE: "ACTIVE",
+  NEAR_END: "NEAR_END",
+  RENEWAL_REQUIRED: "RENEWAL_REQUIRED",
+  ENDED: "ENDED"
+} as const;
+
+export type RenewalStatus =
+  (typeof RENEWAL_STATUSES)[keyof typeof RENEWAL_STATUSES];
+
+export const ACCESS_STATUSES = {
+  ACTIVE: "ACTIVE",
+  LIMITED: "LIMITED",
+  ENDED: "ENDED"
+} as const;
+
+export type AccessStatus =
+  (typeof ACCESS_STATUSES)[keyof typeof ACCESS_STATUSES];
+
 export const INVITE_STATUSES = {
   SENT: "SENT",
   ACCEPTED: "ACCEPTED",

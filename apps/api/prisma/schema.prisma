@@ -67,6 +67,19 @@ enum CoachAthleteConnectionStatus {
   CANCELLED
 }
 
+enum RenewalStatus {
+  ACTIVE
+  NEAR_END
+  RENEWAL_REQUIRED
+  ENDED
+}
+
+enum AccessStatus {
+  ACTIVE
+  LIMITED
+  ENDED
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -247,25 +260,30 @@ model CoachSportDisciplineApproval {
 }
 
 model CoachAthleteConnection {
-  id                String                       @id @default(uuid()) @db.Uuid
-  coachProfileId    String                       @db.Uuid
-  athleteUserId     String?                      @db.Uuid
-  athleteProfileId  String?                      @db.Uuid
-  localDisplayName  String
-  phone             String
-  sportDisciplineId String                       @db.Uuid
-  status            CoachAthleteConnectionStatus @default(DRAFT)
-  invitedAt         DateTime?
-  acceptedAt        DateTime?
-  activatedAt       DateTime?
-  endedAt           DateTime?
-  createdAt         DateTime                     @default(now())
-  updatedAt         DateTime                     @updatedAt
-  deletedAt         DateTime?
-  coachProfile      CoachProfile                 @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
-  athleteUser       User?                        @relation("AthleteConnectionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
-  athleteProfile    AthleteProfile?              @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
-  sportDiscipline   SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  id                   String                       @id @default(uuid()) @db.Uuid
+  coachProfileId       String                       @db.Uuid
+  athleteUserId        String?                      @db.Uuid
+  athleteProfileId     String?                      @db.Uuid
+  localDisplayName     String
+  phone                String
+  sportDisciplineId    String                       @db.Uuid
+  status               CoachAthleteConnectionStatus @default(DRAFT)
+  packageTotalSessions Int?
+  packageUsedSessions  Int?                         @default(0)
+  currentPeriodEndsAt  DateTime?
+  renewalStatus        RenewalStatus                @default(ACTIVE)
+  accessStatus         AccessStatus                 @default(ACTIVE)
+  invitedAt            DateTime?
+  acceptedAt           DateTime?
+  activatedAt          DateTime?
+  endedAt              DateTime?
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
+  deletedAt            DateTime?
+  coachProfile         CoachProfile                 @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  athleteUser          User?                        @relation("AthleteConnectionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
+  athleteProfile       AthleteProfile?              @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  sportDiscipline      SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
 
   @@index([coachProfileId])
   @@index([coachProfileId, status])
@@ -275,6 +293,9 @@ model CoachAthleteConnection {
   @@index([phone])
   @@index([sportDisciplineId])
   @@index([status])
+  @@index([renewalStatus])
+  @@index([accessStatus])
+  @@index([currentPeriodEndsAt])
   @@index([deletedAt])
 }
 
