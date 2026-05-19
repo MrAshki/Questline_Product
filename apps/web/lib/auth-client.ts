@@ -56,6 +56,24 @@ export type CoachAthleteConnectionStatus =
   | "REJECTED"
   | "CANCELLED";
 
+export type RenewalAlertType =
+  | "ACCESS_LIMITED"
+  | "ACCESS_ENDED"
+  | "RENEWAL_REQUIRED"
+  | "NEAR_END"
+  | "PERIOD_ENDED"
+  | "LOW_SESSIONS";
+
+export type RenewalAlertSeverity = "info" | "warning" | "danger";
+
+export type RenewalStatus =
+  | "ACTIVE"
+  | "NEAR_END"
+  | "RENEWAL_REQUIRED"
+  | "ENDED";
+
+export type AccessStatus = "ACTIVE" | "LIMITED" | "ENDED";
+
 export type SportDisciplineOption = {
   id: string;
   code: string;
@@ -226,6 +244,30 @@ export type CoachAthletesListResponse = {
   items: CoachAthleteConnection[];
   page: number;
   limit: number;
+  total: number;
+};
+
+export type CoachRenewalAlert = {
+  id: string;
+  relationshipId: string;
+  type: RenewalAlertType;
+  severity: RenewalAlertSeverity;
+  title: string;
+  description: string;
+  athlete: {
+    localDisplayName: string;
+    phone: string;
+    displayName?: string;
+  };
+  sportDiscipline: SportDisciplineOption;
+  remainingSessions: number | null;
+  currentPeriodEndsAt: string | null;
+  renewalStatus: RenewalStatus;
+  accessStatus: AccessStatus;
+};
+
+export type CoachRenewalAlertsListResponse = {
+  items: CoachRenewalAlert[];
   total: number;
 };
 
@@ -493,6 +535,12 @@ export async function listCoachAthletes(
   const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
 
   return request<CoachAthletesListResponse>(`/coach/athletes${suffix}`, {
+    accessToken
+  });
+}
+
+export async function listCoachRenewalAlerts(accessToken: string) {
+  return request<CoachRenewalAlertsListResponse>("/coach/renewal-alerts", {
     accessToken
   });
 }

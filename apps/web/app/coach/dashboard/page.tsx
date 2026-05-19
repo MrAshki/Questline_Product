@@ -17,6 +17,8 @@ import {
 } from "../../../components/ui";
 import {
   getCoachVerificationStatus,
+  listCoachRenewalAlerts,
+  type CoachRenewalAlert,
   type CoachVerificationStatusResponse
 } from "../../../lib/auth-client";
 
@@ -49,6 +51,57 @@ const statusTones: Record<
   APPROVED: "success",
   REJECTED: "danger",
   SUSPENDED: "danger"
+};
+
+const renewalAlertCopy: Record<
+  CoachRenewalAlert["type"],
+  { title: string; description: string }
+> = {
+  ACCESS_LIMITED: {
+    title: "دسترسی محدود شده",
+    description: "این رابطه فعال محدودیت دسترسی دارد."
+  },
+  ACCESS_ENDED: {
+    title: "دسترسی پایان یافته",
+    description: "دسترسی این رابطه فعال پایان یافته است."
+  },
+  RENEWAL_REQUIRED: {
+    title: "تمدید لازم است",
+    description: "این رابطه فعال نیاز به تمدید دارد."
+  },
+  NEAR_END: {
+    title: "نزدیک پایان دوره",
+    description: "این رابطه به پایان بسته یا دوره نزدیک شده است."
+  },
+  PERIOD_ENDED: {
+    title: "دوره فعلی پایان یافته",
+    description: "دوره فعلی این رابطه به پایان رسیده است."
+  },
+  LOW_SESSIONS: {
+    title: "جلسات کمی باقی مانده",
+    description: "از بسته این ورزشکار دو جلسه یا کمتر باقی مانده است."
+  }
+};
+
+const severityLabels: Record<CoachRenewalAlert["severity"], string> = {
+  danger: "فوری",
+  warning: "نیازمند توجه",
+  info: "اطلاع"
+};
+
+const severityTones: Record<
+  CoachRenewalAlert["severity"],
+  "neutral" | "accent" | "warning" | "danger"
+> = {
+  danger: "danger",
+  warning: "warning",
+  info: "accent"
+};
+
+const severityCardClasses: Record<CoachRenewalAlert["severity"], string> = {
+  danger: "border-danger/30 bg-danger/5",
+  warning: "border-warning/30 bg-warning/10",
+  info: "border-accent/20 bg-accent/5"
 };
 
 const quickActions = [
@@ -106,6 +159,7 @@ function CoachDashboardContent({ accessToken }: { accessToken: string }) {
   const [status, setStatus] = useState<CoachVerificationStatusResponse | null>(
     null
   );
+  const [renewalAlerts, setRenewalAlerts] = useState<CoachRenewalAlert[]>([]);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
@@ -114,7 +168,15 @@ function CoachDashboardContent({ accessToken }: { accessToken: string }) {
     setError("");
 
     try {
-      setStatus(await getCoachVerificationStatus(accessToken));
+      const nextStatus = await getCoachVerificationStatus(accessToken);
+      setStatus(nextStatus);
+
+      if (nextStatus.verification.status === "APPROVED") {
+        const alerts = await listCoachRenewalAlerts(accessToken);
+        setRenewalAlerts(alerts.items);
+      } else {
+        setRenewalAlerts([]);
+      }
     } catch (statusError) {
       setError(
         statusError instanceof Error
@@ -148,14 +210,18 @@ function CoachDashboardContent({ accessToken }: { accessToken: string }) {
         />
       ) : null}
 
-      {!isLoading && status ? <DashboardHome status={status} /> : null}
+      {!isLoading && status ? (
+        <DashboardHome renewalAlerts={renewalAlerts} status={status} />
+      ) : null}
     </div>
   );
 }
 
 function DashboardHome({
+  renewalAlerts,
   status
 }: {
+  renewalAlerts: CoachRenewalAlert[];
   status: CoachVerificationStatusResponse;
 }) {
   const router = useRouter();
@@ -190,6 +256,8 @@ function DashboardHome({
       <LinkButton href="/coach/verification">
         مشاهده وضعیت احراز هویت
       </LinkButton>
+
+      {isApproved ? <RenewalAlertsSection alerts={renewalAlerts} /> : null}
 
       <DashboardSection title="اقدام‌های سریع">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -281,6 +349,66 @@ function DashboardHome({
   );
 }
 
+function RenewalAlertsSection({ alerts }: { alerts: CoachRenewalAlert[] }) {
+  const visibleAlerts = alerts.slice(0, 3);
+
+  return (
+    <DashboardSection title="هشدارهای تمدید و دسترسی">
+      {visibleAlerts.length ? (
+        <div className="grid gap-3">
+          {visibleAlerts.map((alert) => (
+            <RenewalAlertItem alert={alert} key={alert.id} />
+          ))}
+        </div>
+      ) : (
+        <Card className="bg-surface-soft">
+          <p className="text-ql-body text-secondary">
+            هشداری برای تمدید یا دسترسی نداری.
+          </p>
+        </Card>
+      )}
+    </DashboardSection>
+  );
+}
+
+function RenewalAlertItem({ alert }: { alert: CoachRenewalAlert }) {
+  const copy = renewalAlertCopy[alert.type];
+
+  return (
+    <Card className={severityCardClasses[alert.severity]}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-ql-card-title text-foreground">{copy.title}</p>
+            <Badge tone={severityTones[alert.severity]}>
+              {severityLabels[alert.severity]}
+            </Badge>
+          </div>
+          <p className="mt-2 text-ql-body text-secondary">
+            {copy.description}
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-ql-meta text-muted">
+            <span>{alert.athlete.localDisplayName}</span>
+            <span>{alert.sportDiscipline.nameFa}</span>
+            {alert.remainingSessions !== null ? (
+              <span>{alert.remainingSessions} جلسه باقی مانده</span>
+            ) : null}
+            {alert.currentPeriodEndsAt ? (
+              <span>پایان دوره: {formatDate(alert.currentPeriodEndsAt)}</span>
+            ) : null}
+          </div>
+        </div>
+        <Link
+          className="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-foreground"
+          href={`/coach/athletes/${alert.relationshipId}`}
+        >
+          مشاهده ورزشکار
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
 function VerificationBanner({
   status
 }: {
@@ -306,6 +434,12 @@ function VerificationBanner({
       </div>
     </Card>
   );
+}
+
+function formatDate(value: string): string {
+  return new Intl.DateTimeFormat("fa-IR", {
+    dateStyle: "medium"
+  }).format(new Date(value));
 }
 
 function VerificationRequiredModal({
