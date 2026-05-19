@@ -313,6 +313,39 @@ export type CoachSessionsListResponse = {
   total: number;
 };
 
+export type AthleteTrainingSession = {
+  id: string;
+  status: SessionStatus;
+  startsAt: string;
+  endsAt: string;
+  coachNote: string | null;
+  cancellationReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  relationship: {
+    id: string;
+    localDisplayName: string;
+    status: CoachAthleteConnectionStatus;
+    accessStatus: AccessStatus;
+    renewalStatus: RenewalStatus;
+  };
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  sportDiscipline: SportDisciplineOption;
+};
+
+export type AthleteSessionsListResponse = {
+  items: AthleteTrainingSession[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
 export type CreateCoachSessionPayload = {
   coachAthleteConnectionId: string;
   startsAt: string;
@@ -717,6 +750,51 @@ export async function listAthleteInvites(accessToken: string) {
   });
 }
 
+export async function listAthleteSessions(
+  accessToken: string,
+  query: {
+    status?: SessionStatus | "";
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.from) {
+    searchParams.set("from", query.from);
+  }
+
+  if (query.to) {
+    searchParams.set("to", query.to);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<AthleteSessionsListResponse>(`/athlete/sessions${suffix}`, {
+    accessToken
+  });
+}
+
+export async function getAthleteSession(accessToken: string, id: string) {
+  return request<AthleteTrainingSession>(`/athlete/sessions/${id}`, {
+    accessToken
+  });
+}
+
 export async function respondAthleteInvite(
   accessToken: string,
   id: string,
@@ -792,5 +870,4 @@ function readApiError(result: ApiResponse<unknown> | null): string {
 
   return "درخواست انجام نشد. دوباره تلاش کن.";
 }
-
 
