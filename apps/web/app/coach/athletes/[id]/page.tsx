@@ -35,7 +35,7 @@ const statusLabels: Record<CoachAthleteConnectionStatus, string> = {
   DRAFT: "پیش‌نویس",
   INVITED: "دعوت شده",
   PENDING_ACCEPTANCE: "در انتظار پذیرش",
-  PENDING_SETUP: "در انتظار تکمیل",
+  PENDING_SETUP: "در انتظار تکمیل اطلاعات",
   ACTIVE: "فعال",
   PAUSED: "متوقف",
   ENDED: "پایان یافته",
@@ -71,7 +71,8 @@ const pendingStatusActions: Array<{ status: ManualStatus; label: string }> = [
 const placeholderCards = [
   "جلسات این ورزشکار",
   "حضور و غیاب",
-  "پرداخت‌ها"
+  "پرداخت‌ها",
+  "پیام‌ها"
 ];
 
 export default function CoachAthleteDetailPage() {
@@ -200,6 +201,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
   }
 
   const isActive = athlete?.status === "ACTIVE";
+  const isPendingSetup = athlete?.status === "PENDING_SETUP";
 
   return (
     <div className="flex flex-col gap-section">
@@ -209,7 +211,9 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
         description={
           isActive
             ? "رابطه فعال است و عملیات مربی از اینجا مدیریت می‌شود."
-            : "رابطه هنوز فعال نیست. مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."
+            : isPendingSetup
+              ? "ورزشکار دعوت را قبول کرده است، اما رابطه هنوز فعال نشده."
+              : "رابطه هنوز فعال نیست. مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."
         }
         action={
           <Link className="text-ql-body font-medium text-secondary" href="/coach/athletes">
@@ -246,7 +250,11 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
 
           <OverviewCard athlete={athlete} />
 
-          {!isActive ? (
+          {isPendingSetup ? (
+            <PendingSetupReviewState />
+          ) : null}
+
+          {!isActive && !isPendingSetup ? (
             <LockedState
               title="رابطه هنوز فعال نیست."
               description="این دعوت هنوز به رابطه عملیاتی تبدیل نشده است. جلسات، پرداخت، حضور و پیام‌رسانی بعد از پذیرش و فعال‌سازی باز می‌شود."
@@ -268,21 +276,33 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
             </form>
           </Card>
 
-          <Card>
-            <p className="text-ql-card-title text-foreground">اقدام‌های وضعیت</p>
-            <div className="mt-4 grid gap-3">
-              {(isActive ? activeStatusActions : pendingStatusActions).map((action) => (
-                <Button
-                  disabled={isSaving || athlete.status === action.status}
-                  key={action.status}
-                  variant={action.status === "PAUSED" ? "secondary" : "danger"}
-                  onClick={() => void handleStatus(action.status)}
-                >
-                  {action.label}
-                </Button>
-              ))}
-            </div>
-          </Card>
+          {isPendingSetup ? (
+            <Card className="border-border/70 bg-surface-soft">
+              <p className="text-ql-card-title text-foreground">فعال‌سازی رابطه</p>
+              <p className="mt-2 text-ql-body text-secondary">
+                فعال‌سازی رابطه در مرحله بعد اضافه می‌شود.
+              </p>
+              <Button className="mt-4 w-full" disabled variant="secondary">
+                به‌زودی
+              </Button>
+            </Card>
+          ) : (
+            <Card>
+              <p className="text-ql-card-title text-foreground">اقدام‌های وضعیت</p>
+              <div className="mt-4 grid gap-3">
+                {(isActive ? activeStatusActions : pendingStatusActions).map((action) => (
+                  <Button
+                    disabled={isSaving || athlete.status === action.status}
+                    key={action.status}
+                    variant={action.status === "PAUSED" ? "secondary" : "danger"}
+                    onClick={() => void handleStatus(action.status)}
+                  >
+                    {action.label}
+                  </Button>
+                ))}
+              </div>
+            </Card>
+          )}
 
           <div className="grid gap-3 sm:grid-cols-3">
             {placeholderCards.map((title) => (
@@ -294,7 +314,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
                 <p className="mt-2 text-ql-body text-secondary">
                   {isActive
                     ? "در مرحله بعد فعال می‌شود."
-                    : "بعد از فعال شدن رابطه در دسترس قرار می‌گیرد."}
+                    : "قفل است و بعد از فعال شدن رابطه در دسترس قرار می‌گیرد."}
                 </p>
               </Card>
             ))}
@@ -353,6 +373,23 @@ function OverviewCard({ athlete }: { athlete: CoachAthleteConnection }) {
         />
       </div>
     </Card>
+  );
+}
+
+function PendingSetupReviewState() {
+  return (
+    <LockedState
+      title="در انتظار تکمیل اطلاعات"
+      description={
+        <span className="grid gap-2">
+          <span>ورزشکار دعوت را قبول کرده است، اما رابطه هنوز فعال نشده.</span>
+          <span>فعال‌سازی رابطه در مرحله بعد اضافه می‌شود.</span>
+          <span>
+            نمایش جزئیات تکمیل اطلاعات بعد از ذخیره‌سازی دائمی این مرحله اضافه می‌شود.
+          </span>
+        </span>
+      }
+    />
   );
 }
 

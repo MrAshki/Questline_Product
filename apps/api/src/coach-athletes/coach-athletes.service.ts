@@ -314,7 +314,6 @@ export class CoachAthletesService {
         ? {
             id: connection.athleteUser.id,
             mobile: connection.athleteUser.mobile,
-            email: connection.athleteUser.email,
             role: connection.athleteUser.role,
             status: connection.athleteUser.status,
             displayName: connection.athleteUser.displayName,
@@ -329,9 +328,6 @@ export class CoachAthletesService {
             publicName: connection.athleteProfile.publicName,
             phone: connection.athleteProfile.phone,
             city: connection.athleteProfile.city,
-            birthDate: connection.athleteProfile.birthDate,
-            guardianName: connection.athleteProfile.guardianName,
-            guardianMobile: connection.athleteProfile.guardianMobile,
             createdAt: connection.athleteProfile.createdAt,
             updatedAt: connection.athleteProfile.updatedAt
           }

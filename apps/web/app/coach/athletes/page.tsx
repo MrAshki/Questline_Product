@@ -41,7 +41,7 @@ const statusLabels: Record<CoachAthleteConnectionStatus, string> = {
   DRAFT: "پیش‌نویس",
   INVITED: "دعوت شده",
   PENDING_ACCEPTANCE: "در انتظار پذیرش",
-  PENDING_SETUP: "در انتظار تکمیل",
+  PENDING_SETUP: "در انتظار تکمیل اطلاعات",
   ACTIVE: "فعال",
   PAUSED: "متوقف",
   ENDED: "پایان یافته",
@@ -458,6 +458,7 @@ function InviteResultModal({
 
 function AthleteListItem({ athlete }: { athlete: CoachAthleteConnection }) {
   const isActive = athlete.status === "ACTIVE";
+  const isPendingSetup = athlete.status === "PENDING_SETUP";
 
   return (
     <Link href={`/coach/athletes/${athlete.id}`}>
@@ -479,9 +480,13 @@ function AthleteListItem({ athlete }: { athlete: CoachAthleteConnection }) {
           {athlete.sportDiscipline.nameFa}
         </p>
         <p className="mt-2 text-ql-meta text-muted">
-          {isActive
-            ? "رابطه فعال است."
-            : "مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."}
+          {isActive ? "رابطه فعال است." : null}
+          {isPendingSetup
+            ? "ورزشکار دعوت را قبول کرده و رابطه هنوز فعال نیست."
+            : null}
+          {!isActive && !isPendingSetup
+            ? "مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."
+            : null}
         </p>
         <p className="mt-2 text-ql-meta text-muted">
           {athlete.invitedAt
