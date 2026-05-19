@@ -1,8 +1,9 @@
-﻿"use client";
+"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { HTMLAttributes, ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "../ui";
 
 type ShellProps = HTMLAttributes<HTMLDivElement> & {
@@ -14,10 +15,18 @@ type AppShellProps = ShellProps & {
   status?: ReactNode;
 };
 
+type CoachNavIconName =
+  | "calendar-days"
+  | "users"
+  | "calendar-clock"
+  | "message-circle"
+  | "more-horizontal";
+
 type NavItem = {
   href?: string;
   label: string;
   disabled?: boolean;
+  icon?: CoachNavIconName;
 };
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -25,11 +34,11 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 const coachNavItems: NavItem[] = [
-  { href: "/coach/dashboard", label: "امروز" },
-  { href: "/coach/athletes", label: "ورزشکاران" },
-  { label: "جلسات", disabled: true },
-  { label: "پیام‌ها", disabled: true },
-  { href: "/coach/verification", label: "بیشتر" }
+  { href: "/coach/dashboard", icon: "calendar-days", label: "امروز" },
+  { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
+  { disabled: true, icon: "calendar-clock", label: "جلسات" },
+  { disabled: true, icon: "message-circle", label: "پیام‌ها" },
+  { href: "/coach/verification", icon: "more-horizontal", label: "بیشتر" }
 ];
 
 const athleteNavItems: NavItem[] = [
@@ -45,6 +54,52 @@ const adminNavItems: NavItem[] = [
   { href: "/admin/reviews", label: "بررسی‌ها" },
   { href: "/admin/users", label: "کاربران" }
 ];
+
+const coachIconPaths: Record<
+  CoachNavIconName,
+  { path: string; strokeWidth?: string }
+> = {
+  "calendar-clock": {
+    path: "M8 2v4M16 2v4M3.5 9.5h17M8 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5M17 14v3l2 1M22 17a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z"
+  },
+  "calendar-days": {
+    path: "M8 2v4M16 2v4M3.5 9.5h17M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+  },
+  "message-circle": {
+    path: "M21 11.5a8.4 8.4 0 0 1-8.6 8.3 9.2 9.2 0 0 1-3.2-.6L4 21l1.8-4.7A8 8 0 0 1 4 11.5a8.5 8.5 0 0 1 17 0Z"
+  },
+  "more-horizontal": {
+    path: "M5 12h.01M12 12h.01M19 12h.01",
+    strokeWidth: "3"
+  },
+  users: {
+    path: "M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 20a3.5 3.5 0 0 0-5.2-3M17 5.2a3 3 0 0 1 0 5.6M2 20a3.5 3.5 0 0 1 5.2-3M7 5.2a3 3 0 0 0 0 5.6"
+  }
+};
+
+function CoachNavIcon({ className, name }: { className?: string; name: CoachNavIconName }) {
+  const icon = coachIconPaths[name];
+
+  return (
+    <svg
+      aria-hidden="true"
+      className={className}
+      fill="none"
+      height="20"
+      viewBox="0 0 24 24"
+      width="20"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path
+        d={icon.path}
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={icon.strokeWidth ?? "1.8"}
+      />
+    </svg>
+  );
+}
 
 export function PublicShell({ children, className, ...props }: ShellProps) {
   return (
@@ -124,14 +179,114 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
   );
 }
 
+function CoachFloatingNav({ items }: { items: NavItem[] }) {
+  const pathname = usePathname();
+  const [isVisible, setIsVisible] = useState(true);
+  const lastScrollY = useRef(0);
+  const ticking = useRef(false);
+
+  useEffect(() => {
+    lastScrollY.current = window.scrollY;
+
+    function updateNavVisibility() {
+      const currentScrollY = window.scrollY;
+      const scrollDelta = currentScrollY - lastScrollY.current;
+
+      if (currentScrollY < 24) {
+        setIsVisible(true);
+      } else if (Math.abs(scrollDelta) > 8) {
+        setIsVisible(scrollDelta < 0);
+      }
+
+      lastScrollY.current = currentScrollY;
+      ticking.current = false;
+    }
+
+    function handleScroll() {
+      if (!ticking.current) {
+        window.requestAnimationFrame(updateNavVisibility);
+        ticking.current = true;
+      }
+    }
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+
+    return () => {
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
+  return (
+    <nav
+      aria-label="ناوبری مربی"
+      className={cn(
+        "fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] transition-transform duration-300 ease-out",
+        isVisible ? "translate-y-0" : "translate-y-[calc(100%+1rem)]"
+      )}
+    >
+      <div className="grid w-[min(68vw,19rem)] min-w-60 grid-cols-5 items-center gap-1 rounded-full border border-border/80 bg-surface/95 p-1.5 shadow-[0_18px_45px_rgba(15,23,42,0.18)] backdrop-blur">
+        {items.map((item) => {
+          const isActive =
+            Boolean(item.href) &&
+            (pathname === item.href ||
+              (item.href === "/coach/athletes" &&
+                pathname.startsWith("/coach/athletes/")));
+          const label = item.disabled
+            ? `${item.label}، به‌زودی`
+            : item.label;
+
+          if (item.disabled) {
+            return (
+              <button
+                aria-label={label}
+                className="relative flex h-11 cursor-not-allowed items-center justify-center rounded-full text-muted opacity-70"
+                disabled
+                key={item.label}
+                title={label}
+                type="button"
+              >
+                {item.icon ? (
+                  <CoachNavIcon className="size-5" name={item.icon} />
+                ) : null}
+                <span className="absolute -top-0.5 rounded-full bg-muted/15 px-1 text-[8px] font-semibold leading-3 text-muted">
+                  به‌زودی
+                </span>
+              </button>
+            );
+          }
+
+          return (
+            <Link
+              aria-current={isActive ? "page" : undefined}
+              aria-label={label}
+              className={cn(
+                "flex h-11 items-center justify-center rounded-full text-secondary transition-colors duration-200 hover:bg-surface-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
+                isActive && "bg-action/10 text-action shadow-inner"
+              )}
+              href={item.href ?? "#"}
+              key={item.label}
+              title={label}
+            >
+              {item.icon ? (
+                <CoachNavIcon className="size-5" name={item.icon} />
+              ) : null}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 function RoleAppShell({
   children,
   className,
   items,
+  navigation,
   status,
   title,
   ...props
-}: AppShellProps & { items: NavItem[] }) {
+}: AppShellProps & { items: NavItem[]; navigation?: ReactNode }) {
   return (
     <div className="min-h-dvh bg-background" dir="rtl" {...props}>
       <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
@@ -144,13 +299,13 @@ function RoleAppShell({
       </header>
       <main
         className={cn(
-          "mx-auto flex min-h-[calc(100dvh-57px)] max-w-3xl flex-col px-4 py-4 pb-28 sm:px-6",
+          "mx-auto flex min-h-[calc(100dvh-57px)] max-w-3xl flex-col px-4 py-4 pb-32 sm:px-6",
           className
         )}
       >
         {children}
       </main>
-      <MobileBottomNav items={items} />
+      {navigation ?? <MobileBottomNav items={items} />}
     </div>
   );
 }
@@ -163,6 +318,7 @@ export function CoachAppShell({
   return (
     <RoleAppShell
       items={coachNavItems}
+      navigation={<CoachFloatingNav items={coachNavItems} />}
       status={status}
       title={title}
       {...props}
