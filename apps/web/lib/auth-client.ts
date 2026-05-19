@@ -244,6 +244,32 @@ export type CreateCoachAthleteResponse = {
   devSmsText?: string;
 };
 
+export type AthleteInvite = {
+  id: string;
+  localDisplayName: string;
+  status: CoachAthleteConnectionStatus;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  sportDiscipline: SportDisciplineOption;
+};
+
+export type AthleteInvitesListResponse = {
+  items: AthleteInvite[];
+};
+
+export type RespondAthleteInvitePayload = {
+  decision: "ACCEPTED" | "REJECTED";
+  reason?: string;
+};
+
 export type UpdateCoachAthletePayload = {
   localDisplayName?: string;
   status?: Extract<
@@ -471,6 +497,24 @@ export async function deleteCoachAthlete(accessToken: string, id: string) {
   return request<{ deleted: boolean }>(`/coach/athletes/${id}`, {
     method: "DELETE",
     accessToken
+  });
+}
+
+export async function listAthleteInvites(accessToken: string) {
+  return request<AthleteInvitesListResponse>("/athlete/invites", {
+    accessToken
+  });
+}
+
+export async function respondAthleteInvite(
+  accessToken: string,
+  id: string,
+  payload: RespondAthleteInvitePayload
+) {
+  return request<AthleteInvite>(`/athlete/invites/${id}/respond`, {
+    method: "POST",
+    accessToken,
+    body: payload
   });
 }
 

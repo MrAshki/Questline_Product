@@ -1,14 +1,28 @@
 "use client";
 
+import Link from "next/link";
 import { RequireRole } from "../../../components/auth";
 import { AuthShell } from "../../../components/shells";
 import { Badge, Card, PageHeader } from "../../../components/ui";
 
 const placeholderCards = [
-  "دعوت‌ها",
-  "جلسات",
-  "پرداخت‌ها",
-  "پیام‌ها"
+  {
+    title: "دعوت‌ها",
+    description: "دعوت‌های مربی را ببین و برای قبول یا رد تصمیم بگیر.",
+    href: "/athlete/invites"
+  },
+  {
+    title: "جلسات",
+    description: "در مرحله بعد فعال می‌شود."
+  },
+  {
+    title: "پرداخت‌ها",
+    description: "در مرحله بعد فعال می‌شود."
+  },
+  {
+    title: "پیام‌ها",
+    description: "در مرحله بعد فعال می‌شود."
+  }
 ];
 
 export default function AthleteDashboardPage() {
@@ -32,14 +46,32 @@ function AthleteDashboardContent() {
       />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        {placeholderCards.map((title) => (
-          <Card key={title}>
-            <p className="text-ql-card-title text-foreground">{title}</p>
-            <p className="mt-2 text-ql-body text-secondary">
-              در مرحله بعد فعال می‌شود.
-            </p>
-          </Card>
-        ))}
+        {placeholderCards.map((card) =>
+          card.href ? (
+            <Link href={card.href} key={card.title}>
+              <Card className="transition-colors hover:border-action">
+                <p className="text-ql-card-title text-foreground">
+                  {card.title}
+                </p>
+                <p className="mt-2 text-ql-body text-secondary">
+                  {card.description}
+                </p>
+                <p className="mt-3 text-ql-body font-medium text-action">
+                  ورود
+                </p>
+              </Card>
+            </Link>
+          ) : (
+            <Card key={card.title}>
+              <p className="text-ql-card-title text-foreground">
+                {card.title}
+              </p>
+              <p className="mt-2 text-ql-body text-secondary">
+                {card.description}
+              </p>
+            </Card>
+          )
+        )}
       </div>
     </div>
   );
