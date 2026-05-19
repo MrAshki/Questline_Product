@@ -7,7 +7,6 @@ import { RoleSelectionGuard } from "../../components/auth";
 import { AuthShell } from "../../components/shells";
 import { Badge, Button, Card, PageHeader, Toast } from "../../components/ui";
 import {
-  getCoachVerificationStatus,
   selectRole,
   type SafeUser,
   type UserRole
@@ -22,9 +21,9 @@ const copy = {
   subtitle: "این انتخاب مسیر اولیه حساب تو را مشخص می‌کند.",
   submitLoading: "در حال ثبت نقش...",
   successTitle: "نقش ثبت شد",
-  coachSuccess: "مسیر مربی آماده است.",
+  coachSuccess: "مسیر مربی آماده است. احراز هویت از داخل مرکز مربی پیگیری می‌شود.",
   athleteSuccess: "مسیر ورزشکار آماده است.",
-  coachAction: "رفتن به مسیر مربی",
+  coachAction: "رفتن به مرکز مربی",
   athleteAction: "رفتن به خانه ورزشکار",
   login: "رفتن به ورود",
   back: "بازگشت به خانه",
@@ -100,26 +99,13 @@ function RoleSelectionContent({
       setSuccessRole(result.user.role);
 
       if (result.user.role === "COACH") {
-        await routeCoachByVerification(accessToken, router.replace);
+        router.replace("/coach/dashboard");
         return;
       }
 
       if (result.user.role === "ATHLETE") {
         router.replace("/athlete/dashboard");
       }
-    } catch (roleError) {
-      setError(roleError instanceof Error ? roleError.message : copy.roleError);
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  async function handleCoachAction() {
-    setError("");
-    setIsSubmitting(true);
-
-    try {
-      await routeCoachByVerification(accessToken, router.push);
     } catch (roleError) {
       setError(roleError instanceof Error ? roleError.message : copy.roleError);
     } finally {
@@ -144,9 +130,9 @@ function RoleSelectionContent({
               <Button
                 className="w-full"
                 disabled={isSubmitting}
-                onClick={() => void handleCoachAction()}
+                onClick={() => router.push("/coach/dashboard")}
               >
-                {isSubmitting ? copy.submitLoading : copy.coachAction}
+                {copy.coachAction}
               </Button>
             </div>
           ) : null}
@@ -192,19 +178,6 @@ function RoleSelectionContent({
         </div>
       ) : null}
     </>
-  );
-}
-
-async function routeCoachByVerification(
-  accessToken: string,
-  navigate: (href: string) => void
-) {
-  const status = await getCoachVerificationStatus(accessToken);
-
-  navigate(
-    status.verification.status === "APPROVED"
-      ? "/coach/dashboard"
-      : "/coach/verification"
   );
 }
 

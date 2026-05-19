@@ -208,7 +208,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
       <PageHeader
         kicker="مرکز مربی"
         title="دعوت ورزشکار"
-        description="دعوت به معنی مدیریت کامل نیست. بعد از پذیرش و فعال‌سازی، عملیات کامل باز می‌شود."
+        description="دعوت ورزشکار و مدیریت ارتباط فقط برای مربی تایید شده فعال است."
         action={
           <Link className="text-ql-body font-medium text-secondary" href="/coach/dashboard">
             مرکز مربی
@@ -389,7 +389,7 @@ function InviteResultModal({
 
   return (
     <Modal
-      description="این شماره هنوز ثبت‌نام نکرده است. فعلاً لینک زیر را دستی برای ورزشکار ارسال کن."
+      description="این شماره هنوز ثبت‌نام نکرده است. فعلا لینک زیر را دستی برای ورزشکار ارسال کن."
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button variant="secondary" onClick={onClose}>
@@ -500,9 +500,12 @@ function VerificationRequiredState({
 }) {
   return (
     <Card className="border-warning/30 bg-warning/10">
-      <Badge tone="warning">تایید مربی لازم است</Badge>
+      <Badge tone="warning">احراز هویت مربی لازم است</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">
-        برای دعوت ورزشکار، حساب مربی باید تایید شده باشد.
+        برای دعوت ورزشکار و استفاده از امکانات عملیاتی، ابتدا مدارک و اطلاعات مربی را تکمیل کن.
+      </p>
+      <p className="mt-2 text-ql-body text-secondary">
+        تا زمان تایید، فرم دعوت و اطلاعات عملیاتی ورزشکاران نمایش داده نمی‌شود.
       </p>
       {verification?.verification.reviewReason ? (
         <p className="mt-2 text-ql-body text-secondary">
@@ -514,7 +517,7 @@ function VerificationRequiredState({
           className="inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
           href="/coach/verification"
         >
-          رفتن به تایید مربی
+          احراز هویت
         </Link>
       </div>
     </Card>

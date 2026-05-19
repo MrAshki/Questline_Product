@@ -1,6 +1,7 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { RequireRole } from "../../../components/auth";
@@ -11,6 +12,7 @@ import {
   Card,
   ErrorState,
   LoadingSkeleton,
+  Modal,
   PageHeader
 } from "../../../components/ui";
 import {
@@ -18,21 +20,17 @@ import {
   type CoachVerificationStatusResponse
 } from "../../../lib/auth-client";
 
-type VerificationActionStatus = Extract<
-  CoachVerificationStatusResponse["verification"]["status"],
-  "DRAFT" | "NEEDS_MORE_INFO" | "REJECTED" | "PENDING_REVIEW"
->;
+type VerificationStatus =
+  CoachVerificationStatusResponse["verification"]["status"];
 
 type DashboardCard = {
   title: string;
   description: string;
   href?: string;
+  gated?: boolean;
 };
 
-const statusLabels: Record<
-  CoachVerificationStatusResponse["verification"]["status"],
-  string
-> = {
+const statusLabels: Record<VerificationStatus, string> = {
   DRAFT: "پیش‌نویس",
   PENDING_REVIEW: "در انتظار بررسی",
   NEEDS_MORE_INFO: "نیاز به اطلاعات بیشتر",
@@ -42,7 +40,7 @@ const statusLabels: Record<
 };
 
 const statusTones: Record<
-  CoachVerificationStatusResponse["verification"]["status"],
+  VerificationStatus,
   "neutral" | "success" | "warning" | "danger"
 > = {
   DRAFT: "neutral",
@@ -51,28 +49,6 @@ const statusTones: Record<
   APPROVED: "success",
   REJECTED: "danger",
   SUSPENDED: "danger"
-};
-
-const pendingCopy: Record<
-  VerificationActionStatus,
-  { title: string; description: string }
-> = {
-  DRAFT: {
-    title: "تایید مربی را کامل کن",
-    description: "برای ورود به مرکز مربی، ابتدا اطلاعات تایید مربی را ارسال کن."
-  },
-  NEEDS_MORE_INFO: {
-    title: "اطلاعات بیشتری لازم است",
-    description: "دلیل بررسی را در صفحه تایید مربی ببین، اطلاعات را اصلاح کن و دوباره ارسال کن."
-  },
-  REJECTED: {
-    title: "درخواست تایید رد شده است",
-    description: "می‌توانی اطلاعات را اصلاح کنی و دوباره برای بررسی بفرستی."
-  },
-  PENDING_REVIEW: {
-    title: "در انتظار بررسی",
-    description: "درخواست تایید مربی ثبت شده و هنوز در حال بررسی است."
-  }
 };
 
 const quickActions = [
@@ -92,20 +68,25 @@ const todayOverview = [
 const workspaceCards: DashboardCard[] = [
   {
     title: "ورزشکاران",
-    description: "مدیریت فهرست ورزشکاران، اطلاعات پایه و وضعیت ارتباط از این بخش شروع می‌شود.",
-    href: "/coach/athletes"
+    description:
+      "مدیریت فهرست ورزشکاران، اطلاعات پایه و وضعیت ارتباط از این بخش شروع می‌شود.",
+    href: "/coach/athletes",
+    gated: true
   },
   {
     title: "جلسات",
-    description: "ساخت، زمان‌بندی و مرور جلسه‌های تمرینی بعدا از اینجا انجام می‌شود."
+    description:
+      "ساخت، زمان‌بندی و مرور جلسه‌های تمرینی بعدا از اینجا انجام می‌شود."
   },
   {
     title: "حضور و غیاب",
-    description: "ثبت حضور، غیبت و پیگیری جلسه‌ها در مرحله بعد فعال می‌شود."
+    description:
+      "ثبت حضور، غیبت و پیگیری جلسه‌ها در مرحله بعد فعال می‌شود."
   },
   {
     title: "پیام‌ها",
-    description: "ارتباط ساده با ورزشکاران و اعلان‌های کاری بعدا اینجا قرار می‌گیرد."
+    description:
+      "ارتباط ساده با ورزشکاران و اعلان‌های کاری بعدا اینجا قرار می‌گیرد."
   }
 ];
 
@@ -167,32 +148,34 @@ function CoachDashboardContent({ accessToken }: { accessToken: string }) {
         />
       ) : null}
 
-      {!isLoading && status ? <DashboardState status={status} /> : null}
+      {!isLoading && status ? <DashboardHome status={status} /> : null}
     </div>
   );
 }
 
-function DashboardState({
+function DashboardHome({
   status
 }: {
   status: CoachVerificationStatusResponse;
 }) {
-  if (status.verification.status === "APPROVED") {
-    return <ApprovedCoachHome status={status} />;
+  const router = useRouter();
+  const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
+  const isApproved = status.verification.status === "APPROVED";
+
+  function handleInviteAction() {
+    if (isApproved) {
+      router.push("/coach/athletes");
+      return;
+    }
+
+    setIsVerificationModalOpen(true);
   }
 
-  if (status.verification.status === "SUSPENDED") {
-    return <SuspendedState status={status} />;
+  function handleVerificationRoute() {
+    setIsVerificationModalOpen(false);
+    router.push("/coach/verification");
   }
 
-  return <VerificationRequiredState status={status} />;
-}
-
-function ApprovedCoachHome({
-  status
-}: {
-  status: CoachVerificationStatusResponse;
-}) {
   return (
     <>
       <PageHeader
@@ -202,27 +185,34 @@ function ApprovedCoachHome({
         action={<StatusBadge status={status} />}
       />
 
+      {!isApproved ? <VerificationBanner status={status} /> : null}
+
       <LinkButton href="/coach/verification">
-        مشاهده وضعیت تایید مربی
+        مشاهده وضعیت احراز هویت
       </LinkButton>
 
       <DashboardSection title="اقدام‌های سریع">
         <div className="grid gap-3 sm:grid-cols-2">
-          {quickActions.map((title) => (
-            <button
-              className="min-h-20 rounded-card border border-border bg-surface-soft p-card text-right opacity-75"
-              disabled
-              key={title}
-              type="button"
-            >
-              <span className="block text-ql-card-title text-foreground">
-                {title}
-              </span>
-              <span className="mt-2 inline-flex rounded-badge border border-border bg-surface px-2 text-ql-badge text-secondary">
-                به‌زودی
-              </span>
-            </button>
-          ))}
+          {quickActions.map((title, index) => {
+            const isInviteAction = index === 0;
+
+            return (
+              <button
+                className="min-h-20 rounded-card border border-border bg-surface-soft p-card text-right transition-colors hover:border-action disabled:cursor-not-allowed disabled:opacity-75"
+                disabled={!isInviteAction}
+                key={title}
+                onClick={isInviteAction ? handleInviteAction : undefined}
+                type="button"
+              >
+                <span className="block text-ql-card-title text-foreground">
+                  {title}
+                </span>
+                <span className="mt-2 inline-flex rounded-badge border border-border bg-surface px-2 text-ql-badge text-secondary">
+                  {isInviteAction ? (isApproved ? "ورود" : "احراز هویت") : "به‌زودی"}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </DashboardSection>
 
@@ -232,7 +222,7 @@ function ApprovedCoachHome({
             <Card key={title}>
               <p className="text-ql-card-title text-foreground">{title}</p>
               <p className="mt-2 text-ql-body text-secondary">
-                بعدا فعال می‌شود.
+                هنوز داده‌ای نمایش داده نمی‌شود.
               </p>
             </Card>
           ))}
@@ -241,89 +231,106 @@ function ApprovedCoachHome({
 
       <DashboardSection title="فضای کاری">
         <div className="grid gap-3 sm:grid-cols-2">
-          {workspaceCards.map((card) =>
-            card.href ? (
-              <Link href={card.href} key={card.title}>
-                <Card className="transition-colors hover:border-action">
-                  <WorkspaceCardContent card={card} />
-                </Card>
-              </Link>
-            ) : (
+          {workspaceCards.map((card) => {
+            if (card.href && (!card.gated || isApproved)) {
+              return (
+                <Link href={card.href} key={card.title}>
+                  <Card className="transition-colors hover:border-action">
+                    <WorkspaceCardContent card={card} actionLabel="ورود" />
+                  </Card>
+                </Link>
+              );
+            }
+
+            if (card.gated) {
+              return (
+                <button
+                  className="text-right"
+                  key={card.title}
+                  onClick={() => setIsVerificationModalOpen(true)}
+                  type="button"
+                >
+                  <Card className="transition-colors hover:border-action">
+                    <WorkspaceCardContent card={card} actionLabel="نیازمند احراز هویت" />
+                  </Card>
+                </button>
+              );
+            }
+
+            return (
               <Card className="opacity-80" key={card.title}>
-                <WorkspaceCardContent card={card} />
+                <WorkspaceCardContent card={card} actionLabel="در مرحله بعد فعال می‌شود." />
               </Card>
-            )
-          )}
+            );
+          })}
         </div>
       </DashboardSection>
 
       <Card className="border-accent/20 bg-accent/10">
         <p className="text-ql-body text-secondary">
-          بعد از ساخت ماژول ورزشکاران و جلسات، این صفحه به مرکز عملیاتی مربی تبدیل می‌شود.
+          با تکمیل ماژول‌های ورزشکاران و جلسات، این صفحه به مرکز عملیاتی مربی تبدیل می‌شود.
         </p>
       </Card>
+
+      <VerificationRequiredModal
+        open={isVerificationModalOpen}
+        onClose={() => setIsVerificationModalOpen(false)}
+        onConfirm={handleVerificationRoute}
+      />
     </>
   );
 }
 
-function VerificationRequiredState({
+function VerificationBanner({
   status
 }: {
   status: CoachVerificationStatusResponse;
 }) {
-  const copy = pendingCopy[status.verification.status as VerificationActionStatus];
-
   return (
-    <>
-      <PageHeader
-        kicker="مرکز مربی"
-        title="دسترسی مرکز مربی"
-        description="ورود به مرکز مربی بعد از تکمیل تایید مربی فعال می‌شود."
-        action={<StatusBadge status={status} />}
-      />
-      <Card className="border-warning/30 bg-warning/10">
-        <p className="text-ql-card-title text-foreground">{copy.title}</p>
-        <p className="mt-2 text-ql-body text-secondary">{copy.description}</p>
-        {status.verification.reviewReason ? (
-          <p className="mt-3 text-ql-body text-secondary">
-            دلیل بررسی: {status.verification.reviewReason}
+    <Card className="border-warning/30 bg-warning/10">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-ql-card-title text-foreground">
+            احراز هویت مربی لازم است
           </p>
-        ) : null}
-        <div className="mt-4">
-          <LinkButton href="/coach/verification">
-            رفتن به تایید مربی
-          </LinkButton>
+          <p className="mt-2 text-ql-body text-secondary">
+            برای استفاده از امکانات عملیاتی مثل دعوت ورزشکار، احراز هویت مربی لازم است.
+          </p>
+          {status.verification.reviewReason ? (
+            <p className="mt-3 text-ql-body text-secondary">
+              دلیل بررسی: {status.verification.reviewReason}
+            </p>
+          ) : null}
         </div>
-      </Card>
-    </>
+
+      </div>
+    </Card>
   );
 }
 
-function SuspendedState({
-  status
+function VerificationRequiredModal({
+  onClose,
+  onConfirm,
+  open
 }: {
-  status: CoachVerificationStatusResponse;
+  onClose: () => void;
+  onConfirm: () => void;
+  open: boolean;
 }) {
   return (
-    <>
-      <PageHeader
-        kicker="مرکز مربی"
-        title="دسترسی مسدود است"
-        description="حساب مربی فعلا تعلیق شده و محتوای مرکز مربی نمایش داده نمی‌شود."
-        action={<StatusBadge status={status} />}
-      />
-      <Card className="border-danger/30 bg-danger/10">
-        <p className="text-ql-card-title text-foreground">حساب مربی تعلیق شده است</p>
-        <p className="mt-2 text-ql-body text-secondary">
-          برای پیگیری، از مسیرهای رسمی QuestLine با پشتیبانی هماهنگ شو.
-        </p>
-        {status.verification.reviewReason ? (
-          <p className="mt-3 text-ql-body text-secondary">
-            دلیل بررسی: {status.verification.reviewReason}
-          </p>
-        ) : null}
-      </Card>
-    </>
+    <Modal
+      description="برای دعوت ورزشکار و استفاده از امکانات عملیاتی، ابتدا مدارک و اطلاعات مربی را تکمیل کن."
+      footer={
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>
+            بعداً
+          </Button>
+          <Button onClick={onConfirm}>احراز هویت</Button>
+        </div>
+      }
+      open={open}
+      title="احراز هویت مربی لازم است"
+    />
   );
 }
 
@@ -342,16 +349,18 @@ function DashboardSection({
   );
 }
 
-function WorkspaceCardContent({ card }: { card: DashboardCard }) {
+function WorkspaceCardContent({
+  actionLabel,
+  card
+}: {
+  actionLabel: string;
+  card: DashboardCard;
+}) {
   return (
     <>
       <p className="text-ql-card-title text-foreground">{card.title}</p>
       <p className="mt-2 text-ql-body text-secondary">{card.description}</p>
-      {card.href ? (
-        <p className="mt-3 text-ql-body font-medium text-action">ورود</p>
-      ) : (
-        <p className="mt-3 text-ql-body text-muted">در مرحله بعد فعال می‌شود.</p>
-      )}
+      <p className="mt-3 text-ql-body font-medium text-action">{actionLabel}</p>
     </>
   );
 }
@@ -384,3 +393,4 @@ function LinkButton({
     </Link>
   );
 }
+

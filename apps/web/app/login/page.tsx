@@ -5,11 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { AuthShell } from "../../components/shells";
 import { Button, Card, Input, PageHeader, Toast } from "../../components/ui";
-import {
-  getCoachVerificationStatus,
-  login,
-  type AuthSession
-} from "../../lib/auth-client";
+import { login, type AuthSession } from "../../lib/auth-client";
 import { saveAuthSession } from "../../lib/auth-storage";
 
 const copy = {
@@ -49,7 +45,7 @@ export default function LoginPage() {
       });
 
       saveAuthSession(session);
-      await routeAfterLogin(session, router.replace, setNotReady);
+      routeAfterLogin(session, router.replace, setNotReady);
     } catch (loginError) {
       setError(loginError instanceof Error ? loginError.message : copy.loginError);
     } finally {
@@ -116,7 +112,7 @@ export default function LoginPage() {
   );
 }
 
-async function routeAfterLogin(
+function routeAfterLogin(
   session: AuthSession,
   navigate: (href: string) => void,
   setNotReady: (message: string) => void
@@ -127,13 +123,7 @@ async function routeAfterLogin(
   }
 
   if (session.user.role === "COACH") {
-    const status = await getCoachVerificationStatus(session.accessToken);
-
-    navigate(
-      status.verification.status === "APPROVED"
-        ? "/coach/dashboard"
-        : "/coach/verification"
-    );
+    navigate("/coach/dashboard");
     return;
   }
 
