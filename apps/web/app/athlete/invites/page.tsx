@@ -232,9 +232,19 @@ function InviteCard({
         قبول دعوت فقط رابطه را وارد مرحله تکمیل اطلاعات می‌کند.
       </p>
       {invite.status === "PENDING_SETUP" ? (
-        <p className="mt-2 text-ql-body text-secondary">
-          رابطه هنوز فعال نیست و مرحله تکمیل اطلاعات بعداً فعال می‌شود.
-        </p>
+        <>
+          <p className="mt-2 text-ql-body text-secondary">
+            رابطه هنوز فعال نیست و مرحله تکمیل اطلاعات برای آماده‌سازی رابطه تمرینی است.
+          </p>
+          <div className="mt-4">
+            <Link
+              className="inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
+              href={`/athlete/relationships/${invite.id}/setup`}
+            >
+              تکمیل اطلاعات
+            </Link>
+          </div>
+        </>
       ) : null}
       {invite.localDisplayName ? (
         <p className="mt-2 text-ql-meta text-muted">

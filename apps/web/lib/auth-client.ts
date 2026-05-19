@@ -270,6 +270,39 @@ export type RespondAthleteInvitePayload = {
   reason?: string;
 };
 
+export type AthleteRelationshipExperienceLevel =
+  | "BEGINNER"
+  | "INTERMEDIATE"
+  | "ADVANCED";
+
+export type AthleteRelationshipSetupData = {
+  goal: string;
+  experienceLevel: AthleteRelationshipExperienceLevel;
+  limitations: string | null;
+  notes: string | null;
+  persisted: boolean;
+};
+
+export type AthleteRelationshipSetup = {
+  id: string;
+  status: CoachAthleteConnectionStatus;
+  localDisplayName: string;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  sportDiscipline: SportDisciplineOption;
+  setupData: AthleteRelationshipSetupData | null;
+};
+
+export type SubmitAthleteRelationshipSetupPayload = {
+  goal: string;
+  experienceLevel: AthleteRelationshipExperienceLevel;
+  limitations?: string;
+  notes?: string;
+};
+
 export type UpdateCoachAthletePayload = {
   localDisplayName?: string;
   status?: Extract<
@@ -516,6 +549,33 @@ export async function respondAthleteInvite(
     accessToken,
     body: payload
   });
+}
+
+export async function getAthleteRelationshipSetup(
+  accessToken: string,
+  id: string
+) {
+  return request<AthleteRelationshipSetup>(
+    `/athlete/relationships/${id}/setup`,
+    {
+      accessToken
+    }
+  );
+}
+
+export async function submitAthleteRelationshipSetup(
+  accessToken: string,
+  id: string,
+  payload: SubmitAthleteRelationshipSetupPayload
+) {
+  return request<AthleteRelationshipSetup>(
+    `/athlete/relationships/${id}/setup`,
+    {
+      method: "POST",
+      accessToken,
+      body: payload
+    }
+  );
 }
 
 async function request<T>(
