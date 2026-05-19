@@ -13,6 +13,7 @@ import {
   Input,
   LoadingSkeleton,
   PageHeader,
+  Textarea,
   Toast
 } from "../../../components/ui";
 import {
@@ -24,6 +25,7 @@ import {
   type CoachAthleteConnectionStatus,
   type CoachAthletesListResponse,
   type CoachVerificationStatusResponse,
+  type CreateCoachAthleteResponse,
   type SportDisciplineOption
 } from "../../../lib/auth-client";
 
@@ -31,6 +33,7 @@ type FormState = {
   localDisplayName: string;
   phone: string;
   sportDisciplineId: string;
+  message: string;
 };
 
 const statusLabels: Record<CoachAthleteConnectionStatus, string> = {
@@ -62,6 +65,7 @@ const statusTones: Record<
 
 const initialForm: FormState = {
   localDisplayName: "",
+  message: "",
   phone: "",
   sportDisciplineId: ""
 };
@@ -81,11 +85,15 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
     useState<CoachVerificationStatusResponse | null>(null);
   const [data, setData] = useState<CoachAthletesListResponse | null>(null);
   const [disciplines, setDisciplines] = useState<SportDisciplineOption[]>([]);
-  const [statusFilter, setStatusFilter] = useState<CoachAthleteConnectionStatus | "">("");
+  const [statusFilter, setStatusFilter] = useState<
+    CoachAthleteConnectionStatus | ""
+  >("");
   const [form, setForm] = useState<FormState>(initialForm);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
+  const [inviteResult, setInviteResult] =
+    useState<CreateCoachAthleteResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -126,7 +134,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
       setError(
         pageError instanceof Error
           ? pageError.message
-          : "اطلاعات ورزشکاران دریافت نشد."
+          : "اطلاعات دعوت‌ها دریافت نشد."
       );
     } finally {
       setIsLoading(false);
@@ -155,24 +163,36 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
       return;
     }
 
+    if (form.message.length > 500) {
+      setFormError("متن دعوت حداکثر ۵۰۰ کاراکتر است.");
+      return;
+    }
+
     setIsSubmitting(true);
     setFormError("");
     setSuccess("");
+    setInviteResult(null);
 
     try {
-      await createCoachAthlete(accessToken, {
+      const result = await createCoachAthlete(accessToken, {
         localDisplayName: form.localDisplayName.trim(),
+        message: form.message.trim() || undefined,
         phone: form.phone.trim(),
         sportDisciplineId: form.sportDisciplineId
       });
       setForm(initialForm);
-      setSuccess("ورزشکار به فهرست مربی اضافه شد.");
+      setInviteResult(result);
+      setSuccess(
+        result.existingUser
+          ? "دعوت داخل QuestLine ارسال شد."
+          : "دعوت ثبت شد. متن پیامک توسعه را بررسی کن."
+      );
       await loadPage(statusFilter);
     } catch (createError) {
       setFormError(
         createError instanceof Error
           ? readFriendlyError(createError.message)
-          : "افزودن ورزشکار انجام نشد."
+          : "ارسال دعوت انجام نشد."
       );
     } finally {
       setIsSubmitting(false);
@@ -183,8 +203,8 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
     <div className="flex flex-col gap-section">
       <PageHeader
         kicker="مرکز مربی"
-        title="ورزشکاران"
-        description="ورزشکارانی را که با آن‌ها کار می‌کنی از اینجا مدیریت کن."
+        title="دعوت ورزشکار"
+        description="دعوت به معنی مدیریت کامل نیست. بعد از پذیرش و فعال‌سازی، عملیات کامل باز می‌شود."
         action={
           <Link className="text-ql-body font-medium text-secondary" href="/coach/dashboard">
             مرکز مربی
@@ -213,10 +233,11 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
 
       {!isLoading && !error && verification?.verification.status === "APPROVED" ? (
         <>
-          <CreateAthleteCard
+          <InviteAthleteCard
             disciplines={disciplines}
             form={form}
             formError={formError}
+            inviteResult={inviteResult}
             isSubmitting={isSubmitting}
             success={success}
             onChange={updateForm}
@@ -253,8 +274,8 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
             </div>
           ) : (
             <EmptyState
-              title="هنوز ورزشکاری اضافه نشده است."
-              description="با فرم افزودن ورزشکار، اولین ارتباط مربی و ورزشکار را ثبت کن."
+              title="هنوز دعوتی ثبت نشده است."
+              description="با فرم دعوت ورزشکار، درخواست ارتباط را ثبت کن. مدیریت کامل فقط بعد از پذیرش و فعال‌سازی باز می‌شود."
             />
           )}
         </>
@@ -263,10 +284,11 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
   );
 }
 
-function CreateAthleteCard({
+function InviteAthleteCard({
   disciplines,
   form,
   formError,
+  inviteResult,
   isSubmitting,
   onChange,
   onSubmit,
@@ -275,6 +297,7 @@ function CreateAthleteCard({
   disciplines: SportDisciplineOption[];
   form: FormState;
   formError: string;
+  inviteResult: CreateCoachAthleteResponse | null;
   isSubmitting: boolean;
   onChange: (field: keyof FormState, value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -282,13 +305,20 @@ function CreateAthleteCard({
 }) {
   return (
     <Card>
-      <p className="text-ql-card-title text-foreground">افزودن ورزشکار</p>
+      <p className="text-ql-card-title text-foreground">دعوت ورزشکار</p>
+      <p className="mt-2 text-ql-body text-secondary">
+        دعوت فقط درخواست ارتباط می‌سازد. تا پذیرش و فعال‌سازی، دسترسی عملیاتی باز نمی‌شود.
+      </p>
       <form className="mt-4 grid gap-3" onSubmit={onSubmit}>
         {formError ? (
           <Toast description={formError} title="خطا" tone="danger" />
         ) : null}
         {success ? (
-          <Toast description={success} title="ثبت شد" tone="success" />
+          <Toast
+            description={<InviteSuccessDetails inviteResult={inviteResult} />}
+            title={success}
+            tone="success"
+          />
         ) : null}
         <Field label="نام نمایشی نزد مربی">
           <Input
@@ -318,15 +348,53 @@ function CreateAthleteCard({
             ))}
           </select>
         </Field>
+        <Field label="پیام دعوت اختیاری">
+          <Textarea
+            maxLength={500}
+            value={form.message}
+            onChange={(event) => onChange("message", event.target.value)}
+          />
+          <span className="text-ql-meta text-muted">
+            {form.message.length}/500
+          </span>
+        </Field>
         <Button disabled={isSubmitting} type="submit">
-          {isSubmitting ? "در حال ثبت..." : "افزودن ورزشکار"}
+          {isSubmitting ? "در حال ارسال..." : "ارسال دعوت"}
         </Button>
       </form>
     </Card>
   );
 }
 
+function InviteSuccessDetails({
+  inviteResult
+}: {
+  inviteResult: CreateCoachAthleteResponse | null;
+}) {
+  if (!inviteResult || inviteResult.delivery === "IN_APP") {
+    return "رابطه در وضعیت انتظار پذیرش ثبت شد.";
+  }
+
+  return (
+    <span className="grid gap-2">
+      <span>این شماره هنوز در QuestLine ثبت‌نام نکرده است.</span>
+      {inviteResult.registrationLink ? (
+        <span className="break-all text-left font-latin" dir="ltr">
+          {inviteResult.registrationLink}
+        </span>
+      ) : null}
+      {inviteResult.devSmsText ? (
+        <span className="whitespace-pre-line rounded-control bg-surface-soft p-3 text-right">
+          {inviteResult.devSmsText}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function AthleteListItem({ athlete }: { athlete: CoachAthleteConnection }) {
+  const isActive = athlete.status === "ACTIVE";
+
   return (
     <Link href={`/coach/athletes/${athlete.id}`}>
       <Card className="transition-colors hover:border-action">
@@ -347,6 +415,11 @@ function AthleteListItem({ athlete }: { athlete: CoachAthleteConnection }) {
           {athlete.sportDiscipline.nameFa}
         </p>
         <p className="mt-2 text-ql-meta text-muted">
+          {isActive
+            ? "رابطه فعال است."
+            : "مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."}
+        </p>
+        <p className="mt-2 text-ql-meta text-muted">
           {athlete.invitedAt
             ? `دعوت: ${formatDate(athlete.invitedAt)}`
             : `ثبت: ${formatDate(athlete.createdAt)}`}
@@ -365,7 +438,7 @@ function VerificationRequiredState({
     <Card className="border-warning/30 bg-warning/10">
       <Badge tone="warning">تایید مربی لازم است</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">
-        برای مدیریت ورزشکاران، حساب مربی باید تایید شده باشد.
+        برای دعوت ورزشکار، حساب مربی باید تایید شده باشد.
       </p>
       {verification?.verification.reviewReason ? (
         <p className="mt-2 text-ql-body text-secondary">
@@ -399,7 +472,7 @@ function readFriendlyError(message: string) {
   }
 
   if (message.includes("already exists")) {
-    return "برای این شماره و رشته، ارتباط فعالی وجود دارد.";
+    return "برای این شماره و رشته، دعوت یا ارتباط باز وجود دارد.";
   }
 
   return message;

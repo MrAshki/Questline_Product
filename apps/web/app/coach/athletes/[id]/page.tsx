@@ -12,6 +12,7 @@ import {
   ErrorState,
   Input,
   LoadingSkeleton,
+  LockedState,
   PageHeader,
   Toast
 } from "../../../../components/ui";
@@ -57,10 +58,14 @@ const statusTones: Record<
   CANCELLED: "danger"
 };
 
-const manualStatusActions: Array<{ status: ManualStatus; label: string }> = [
+const activeStatusActions: Array<{ status: ManualStatus; label: string }> = [
   { status: "PAUSED", label: "توقف موقت" },
   { status: "ENDED", label: "پایان ارتباط" },
   { status: "CANCELLED", label: "لغو ارتباط" }
+];
+
+const pendingStatusActions: Array<{ status: ManualStatus; label: string }> = [
+  { status: "CANCELLED", label: "لغو دعوت" }
 ];
 
 const placeholderCards = [
@@ -71,7 +76,7 @@ const placeholderCards = [
 
 export default function CoachAthleteDetailPage() {
   return (
-    <CoachAppShell title="جزئیات ورزشکار">
+    <CoachAppShell title="جزئیات دعوت">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachAthleteDetailContent accessToken={accessToken} />
@@ -115,7 +120,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
       setError(
         pageError instanceof Error
           ? pageError.message
-          : "اطلاعات ورزشکار دریافت نشد."
+          : "اطلاعات دعوت دریافت نشد."
       );
     } finally {
       setIsLoading(false);
@@ -165,7 +170,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
     try {
       const result = await updateCoachAthlete(accessToken, athlete.id, { status });
       setAthlete(result);
-      setSuccess("وضعیت ورزشکار به‌روزرسانی شد.");
+      setSuccess("وضعیت ارتباط به‌روزرسانی شد.");
     } catch (statusError) {
       setError(
         statusError instanceof Error ? statusError.message : "تغییر وضعیت انجام نشد."
@@ -194,12 +199,18 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
     }
   }
 
+  const isActive = athlete?.status === "ACTIVE";
+
   return (
     <div className="flex flex-col gap-section">
       <PageHeader
         kicker="ورزشکاران"
-        title={athlete?.localDisplayName || "جزئیات ورزشکار"}
-        description="اطلاعات ارتباط مربی و ورزشکار را مدیریت کن."
+        title={athlete?.localDisplayName || "جزئیات دعوت"}
+        description={
+          isActive
+            ? "رابطه فعال است و عملیات مربی از اینجا مدیریت می‌شود."
+            : "رابطه هنوز فعال نیست. مدیریت کامل بعد از پذیرش و فعال‌سازی باز می‌شود."
+        }
         action={
           <Link className="text-ql-body font-medium text-secondary" href="/coach/athletes">
             بازگشت
@@ -235,6 +246,13 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
 
           <OverviewCard athlete={athlete} />
 
+          {!isActive ? (
+            <LockedState
+              title="رابطه هنوز فعال نیست."
+              description="این دعوت هنوز به رابطه عملیاتی تبدیل نشده است. جلسات، پرداخت، حضور و پیام‌رسانی بعد از پذیرش و فعال‌سازی باز می‌شود."
+            />
+          ) : null}
+
           <Card>
             <p className="text-ql-card-title text-foreground">ویرایش نام نمایشی</p>
             <form className="mt-4 grid gap-3" onSubmit={handleSave}>
@@ -253,7 +271,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
           <Card>
             <p className="text-ql-card-title text-foreground">اقدام‌های وضعیت</p>
             <div className="mt-4 grid gap-3">
-              {manualStatusActions.map((action) => (
+              {(isActive ? activeStatusActions : pendingStatusActions).map((action) => (
                 <Button
                   disabled={isSaving || athlete.status === action.status}
                   key={action.status}
@@ -268,10 +286,15 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
 
           <div className="grid gap-3 sm:grid-cols-3">
             {placeholderCards.map((title) => (
-              <Card key={title}>
+              <Card
+                className={!isActive ? "border-border/70 bg-surface-soft opacity-80" : undefined}
+                key={title}
+              >
                 <p className="text-ql-card-title text-foreground">{title}</p>
                 <p className="mt-2 text-ql-body text-secondary">
-                  در مرحله بعد فعال می‌شود.
+                  {isActive
+                    ? "در مرحله بعد فعال می‌شود."
+                    : "بعد از فعال شدن رابطه در دسترس قرار می‌گیرد."}
                 </p>
               </Card>
             ))}
@@ -313,8 +336,12 @@ function OverviewCard({ athlete }: { athlete: CoachAthleteConnection }) {
           value={athlete.invitedAt ? formatDate(athlete.invitedAt) : null}
         />
         <InfoLine
-          label="ایجاد"
-          value={athlete.createdAt ? formatDate(athlete.createdAt) : null}
+          label="پذیرش"
+          value={athlete.acceptedAt ? formatDate(athlete.acceptedAt) : null}
+        />
+        <InfoLine
+          label="فعال‌سازی"
+          value={athlete.activatedAt ? formatDate(athlete.activatedAt) : null}
         />
         <InfoLine
           label="کاربر متصل"
@@ -338,7 +365,7 @@ function VerificationRequiredState({
     <Card className="border-warning/30 bg-warning/10">
       <Badge tone="warning">تایید مربی لازم است</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">
-        برای مدیریت ورزشکاران، حساب مربی باید تایید شده باشد.
+        برای دعوت و مدیریت ارتباط ورزشکار، حساب مربی باید تایید شده باشد.
       </p>
       {verification?.verification.reviewReason ? (
         <p className="mt-2 text-ql-body text-secondary">

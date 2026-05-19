@@ -233,6 +233,15 @@ export type CreateCoachAthletePayload = {
   localDisplayName: string;
   phone: string;
   sportDisciplineId: string;
+  message?: string;
+};
+
+export type CreateCoachAthleteResponse = {
+  connection: CoachAthleteConnection;
+  existingUser: boolean;
+  delivery: "IN_APP" | "DEV_SMS_LINK";
+  registrationLink?: string;
+  devSmsText?: string;
 };
 
 export type UpdateCoachAthletePayload = {
@@ -433,7 +442,7 @@ export async function createCoachAthlete(
   accessToken: string,
   payload: CreateCoachAthletePayload
 ) {
-  return request<CoachAthleteConnection>("/coach/athletes", {
+  return request<CreateCoachAthleteResponse>("/coach/athletes", {
     method: "POST",
     accessToken,
     body: payload

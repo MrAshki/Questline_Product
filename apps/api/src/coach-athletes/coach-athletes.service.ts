@@ -1,4 +1,4 @@
-import {
+﻿import {
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -35,6 +35,8 @@ const connectionInclude = {
 type ConnectionWithRelations = Prisma.CoachAthleteConnectionGetPayload<{
   include: typeof connectionInclude;
 }>;
+
+type InviteDelivery = "IN_APP" | "DEV_SMS_LINK";
 
 @Injectable()
 export class CoachAthletesService {
@@ -77,6 +79,7 @@ export class CoachAthletesService {
     const coachProfile = await this.readApprovedCoachProfile(user);
     const localDisplayName = dto.localDisplayName.trim();
     const phone = dto.phone.trim();
+    const message = dto.message?.trim();
 
     await this.assertApprovedDiscipline(coachProfile.id, dto.sportDisciplineId);
 
@@ -97,7 +100,7 @@ export class CoachAthletesService {
 
     if (duplicate) {
       throw new ConflictException(
-        "Active coach-athlete connection already exists"
+        "Pending or active coach-athlete invite already exists"
       );
     }
 
@@ -111,6 +114,11 @@ export class CoachAthletesService {
       }
     });
     const now = new Date();
+    const existingUser = Boolean(athleteUser);
+    const delivery: InviteDelivery = existingUser ? "IN_APP" : "DEV_SMS_LINK";
+    const status = existingUser
+      ? CoachAthleteConnectionStatus.PENDING_ACCEPTANCE
+      : CoachAthleteConnectionStatus.INVITED;
     const connection = await this.prisma.coachAthleteConnection.create({
       data: {
         coachProfileId: coachProfile.id,
@@ -122,13 +130,29 @@ export class CoachAthletesService {
         localDisplayName,
         phone,
         sportDisciplineId: dto.sportDisciplineId,
-        status: CoachAthleteConnectionStatus.INVITED,
+        status,
         invitedAt: now
       },
       include: connectionInclude
     });
+    const registrationLink = !existingUser
+      ? `/register?invite=${connection.id}&phone=${encodeURIComponent(phone)}`
+      : undefined;
+    const devSmsText = registrationLink
+      ? this.buildDevSmsText({
+          localDisplayName,
+          message,
+          registrationLink
+        })
+      : undefined;
 
-    return this.toConnectionResponse(connection);
+    return {
+      connection: this.toConnectionResponse(connection),
+      existingUser,
+      delivery,
+      ...(registrationLink ? { registrationLink } : {}),
+      ...(devSmsText ? { devSmsText } : {})
+    };
   }
 
   async getById(user: SafeUser, id: string) {
@@ -142,6 +166,14 @@ export class CoachAthletesService {
   async update(user: SafeUser, id: string, dto: UpdateCoachAthleteDto) {
     const coachProfile = await this.readApprovedCoachProfile(user);
     const connection = await this.readOwnedConnectionOrThrow(coachProfile.id, id);
+    if (
+      dto.status &&
+      connection.status !== CoachAthleteConnectionStatus.ACTIVE &&
+      dto.status !== CoachAthleteConnectionStatus.CANCELLED
+    ) {
+      throw new ForbiddenException("Pending invite can only be cancelled");
+    }
+
     const shouldEnd =
       dto.status === CoachAthleteConnectionStatus.ENDED ||
       dto.status === CoachAthleteConnectionStatus.CANCELLED;
@@ -306,4 +338,23 @@ export class CoachAthletesService {
         : null
     };
   }
+
+  private buildDevSmsText({
+    localDisplayName,
+    message,
+    registrationLink
+  }: {
+    localDisplayName: string;
+    message?: string;
+    registrationLink: string;
+  }) {
+    return [
+      `دعوت QuestLine برای ${localDisplayName}`,
+      message || undefined,
+      `برای ثبت‌نام و بررسی دعوت وارد شو: ${registrationLink}`
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
 }
+
