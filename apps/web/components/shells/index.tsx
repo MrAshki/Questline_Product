@@ -36,7 +36,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 const coachNavItems: NavItem[] = [
   { href: "/coach/dashboard", icon: "calendar-days", label: "امروز" },
   { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
-  { disabled: true, icon: "calendar-clock", label: "جلسات" },
+  { href: "/coach/sessions", icon: "calendar-clock", label: "جلسات" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
   { href: "/coach/verification", icon: "more-horizontal", label: "بیشتر" }
 ];

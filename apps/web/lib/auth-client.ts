@@ -74,6 +74,13 @@ export type RenewalStatus =
 
 export type AccessStatus = "ACTIVE" | "LIMITED" | "ENDED";
 
+export type SessionStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
 export type SportDisciplineOption = {
   id: string;
   code: string;
@@ -268,6 +275,41 @@ export type CoachRenewalAlert = {
 
 export type CoachRenewalAlertsListResponse = {
   items: CoachRenewalAlert[];
+  total: number;
+};
+
+export type CoachTrainingSession = {
+  id: string;
+  status: SessionStatus;
+  startsAt: string;
+  endsAt: string;
+  coachNote: string | null;
+  cancellationReason: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  relationship: {
+    id: string;
+    localDisplayName: string;
+    phone: string;
+    status: CoachAthleteConnectionStatus;
+    accessStatus: AccessStatus;
+    renewalStatus: RenewalStatus;
+  };
+  athlete: {
+    userId: string | null;
+    profileId: string | null;
+    displayName: string | null;
+    publicName: string | null;
+  };
+  sportDiscipline: SportDisciplineOption;
+};
+
+export type CoachSessionsListResponse = {
+  items: CoachTrainingSession[];
+  page: number;
+  limit: number;
   total: number;
 };
 
@@ -541,6 +583,50 @@ export async function listCoachAthletes(
 
 export async function listCoachRenewalAlerts(accessToken: string) {
   return request<CoachRenewalAlertsListResponse>("/coach/renewal-alerts", {
+    accessToken
+  });
+}
+
+export async function listCoachSessions(
+  accessToken: string,
+  query: {
+    status?: SessionStatus | "";
+    relationshipId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.relationshipId) {
+    searchParams.set("relationshipId", query.relationshipId);
+  }
+
+  if (query.from) {
+    searchParams.set("from", query.from);
+  }
+
+  if (query.to) {
+    searchParams.set("to", query.to);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<CoachSessionsListResponse>(`/coach/sessions${suffix}`, {
     accessToken
   });
 }
