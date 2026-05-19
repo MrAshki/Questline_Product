@@ -247,9 +247,12 @@ function SessionCard({ session }: { session: CoachTrainingSession }) {
         <p className="text-ql-meta text-muted" dir="ltr">
           {session.relationship.phone}
         </p>
-        <Button disabled size="sm" variant="secondary">
-          جزئیات در مرحله بعد
-        </Button>
+        <Link
+          className="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-foreground shadow-surface"
+          href={`/coach/sessions/${session.id}`}
+        >
+          مشاهده جزئیات
+        </Link>
       </div>
     </Card>
   );
@@ -330,5 +333,6 @@ function readFriendlyError(message: string): string {
 
   return "فهرست جلسات دریافت نشد. دوباره تلاش کن.";
 }
+
 
 

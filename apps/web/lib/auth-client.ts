@@ -320,6 +320,14 @@ export type CreateCoachSessionPayload = {
   coachNote?: string;
 };
 
+export type UpdateCoachSessionStatusPayload = {
+  status: Extract<
+    SessionStatus,
+    "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW"
+  >;
+  cancellationReason?: string;
+};
+
 export type CreateCoachAthletePayload = {
   localDisplayName: string;
   phone: string;
@@ -649,6 +657,24 @@ export async function createCoachSession(
   });
 }
 
+export async function getCoachSession(accessToken: string, id: string) {
+  return request<CoachTrainingSession>(`/coach/sessions/${id}`, {
+    accessToken
+  });
+}
+
+export async function updateCoachSessionStatus(
+  accessToken: string,
+  id: string,
+  payload: UpdateCoachSessionStatusPayload
+) {
+  return request<CoachTrainingSession>(`/coach/sessions/${id}/status`, {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
+}
+
 export async function createCoachAthlete(
   accessToken: string,
   payload: CreateCoachAthletePayload
@@ -766,4 +792,5 @@ function readApiError(result: ApiResponse<unknown> | null): string {
 
   return "درخواست انجام نشد. دوباره تلاش کن.";
 }
+
 
