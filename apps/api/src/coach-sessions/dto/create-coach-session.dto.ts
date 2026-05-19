@@ -1,4 +1,4 @@
-import {
+﻿import {
   IsDateString,
   IsOptional,
   IsString,
@@ -21,3 +21,4 @@ export class CreateCoachSessionDto {
   @MaxLength(1000)
   coachNote?: string;
 }
+

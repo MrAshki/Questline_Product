@@ -1,4 +1,4 @@
-import {
+﻿import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
@@ -117,9 +117,10 @@ export class CoachSessionsService {
 
     this.assertConnectionCanReceiveSessions(connection);
     await this.assertNoSessionOverlap({
+      athleteUserId: connection.athleteUserId,
       coachAthleteConnectionId: connection.id,
-      coachProfileId: coachProfile.id,
       endsAt,
+      phone: connection.phone,
       startsAt
     });
 
@@ -254,14 +255,16 @@ export class CoachSessionsService {
   }
 
   private async assertNoSessionOverlap({
+    athleteUserId,
     coachAthleteConnectionId,
-    coachProfileId,
     endsAt,
+    phone,
     startsAt
   }: {
+    athleteUserId: string | null;
     coachAthleteConnectionId: string;
-    coachProfileId: string;
     endsAt: Date;
+    phone: string;
     startsAt: Date;
   }) {
     const overlapWhere = {
@@ -277,22 +280,6 @@ export class CoachSessionsService {
       }
     } satisfies Prisma.TrainingSessionWhereInput;
 
-    const coachOverlap = await this.prisma.trainingSession.findFirst({
-      where: {
-        ...overlapWhere,
-        coachProfileId
-      },
-      select: {
-        id: true
-      }
-    });
-
-    if (coachOverlap) {
-      throw new ConflictException(
-        "Coach already has a session in this time range"
-      );
-    }
-
     const relationshipOverlap = await this.prisma.trainingSession.findFirst({
       where: {
         ...overlapWhere,
@@ -305,8 +292,45 @@ export class CoachSessionsService {
 
     if (relationshipOverlap) {
       throw new ConflictException(
-        "Athlete relationship already has a session in this time range"
+        "Relationship already has a session in this time range"
       );
+    }
+
+    const athleteOverlap = await this.prisma.trainingSession.findFirst({
+      where: {
+        ...overlapWhere,
+        coachAthleteConnectionId: {
+          not: coachAthleteConnectionId
+        },
+        ...(athleteUserId
+          ? { athleteUserId }
+          : {
+              coachAthleteConnection: {
+                phone
+              }
+            })
+      },
+      select: {
+        startsAt: true,
+        endsAt: true,
+        sportDiscipline: {
+          select: {
+            nameFa: true
+          }
+        }
+      }
+    });
+
+    if (athleteOverlap) {
+      throw new ConflictException({
+        code: "ATHLETE_HAS_OVERLAPPING_SESSION",
+        message: "Athlete already has another session in this time range",
+        overlappingSession: {
+          startsAt: athleteOverlap.startsAt,
+          endsAt: athleteOverlap.endsAt,
+          sportDisciplineNameFa: athleteOverlap.sportDiscipline.nameFa
+        }
+      });
     }
   }
 
@@ -371,3 +395,4 @@ export class CoachSessionsService {
     };
   }
 }
+

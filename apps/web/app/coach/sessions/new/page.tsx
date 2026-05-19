@@ -13,6 +13,7 @@ import {
   Input,
   LoadingSkeleton,
   LockedState,
+  Modal,
   PageHeader,
   Textarea,
   Toast
@@ -39,6 +40,9 @@ const initialForm: FormState = {
   coachNote: ""
 };
 
+const athleteConflictFollowUpMessage =
+  "سلام، برای این بازه زمانی یک جلسه دیگر در برنامه‌ات ثبت شده است. لطفاً برای هماهنگی زمان جلسه با من تماس بگیر.";
+
 export default function NewCoachSessionPage() {
   return (
     <CoachAppShell title="جلسه جدید">
@@ -62,6 +66,10 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isAthleteConflictModalOpen, setIsAthleteConflictModalOpen] =
+    useState(false);
+  const [isFollowUpModalOpen, setIsFollowUpModalOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"copied" | "">("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -127,14 +135,28 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
       setSuccess("جلسه ساخته شد.");
       window.setTimeout(() => router.push("/coach/sessions"), 700);
     } catch (submitError) {
-      setFormError(
-        submitError instanceof Error
-          ? readCreateSessionError(submitError.message)
-          : "ساخت جلسه انجام نشد. دوباره تلاش کن."
-      );
+      const message = submitError instanceof Error ? submitError.message : "";
+
+      if (isAthleteOverlapError(message)) {
+        setIsAthleteConflictModalOpen(true);
+      } else {
+        setFormError(readCreateSessionError(message));
+      }
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function handleOpenFollowUpModal() {
+    setIsAthleteConflictModalOpen(false);
+    setIsFollowUpModalOpen(true);
+    setCopyState("");
+  }
+
+  async function handleCopyFollowUpMessage() {
+    await navigator.clipboard.writeText(athleteConflictFollowUpMessage);
+    setCopyState("copied");
+    window.setTimeout(() => setCopyState(""), 1600);
   }
 
   const isApproved = verification?.verification.status === "APPROVED";
@@ -200,6 +222,46 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
           onSubmit={handleSubmit}
         />
       ) : null}
+
+      <Modal
+        description="برای این بازه زمانی، این ورزشکار از قبل جلسه دیگری دارد. بهتر است قبل از ثبت جلسه، زمان را با ورزشکار هماهنگ کنی."
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => setIsAthleteConflictModalOpen(false)}
+            >
+              برگشت
+            </Button>
+            <Button onClick={handleOpenFollowUpModal}>پیگیری</Button>
+          </div>
+        }
+        open={isAthleteConflictModalOpen}
+        title="این ورزشکار در این ساعت جلسه دیگری دارد"
+      />
+
+      <Modal
+        description="می‌توانی این پیام آماده را برای ورزشکار ارسال یا کپی کنی و از او بخواهی درباره تداخل ساعت با تو تماس بگیرد."
+        footer={
+          <div className="grid grid-cols-2 gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => setIsFollowUpModalOpen(false)}
+            >
+              بستن
+            </Button>
+            <Button onClick={() => void handleCopyFollowUpMessage()}>
+              {copyState === "copied" ? "کپی شد" : "کپی متن"}
+            </Button>
+          </div>
+        }
+        open={isFollowUpModalOpen}
+        title="پیگیری با ورزشکار"
+      >
+        <div className="rounded-control border border-border bg-surface-soft p-3 text-ql-body text-secondary">
+          {athleteConflictFollowUpMessage}
+        </div>
+      </Modal>
     </div>
   );
 }
@@ -348,6 +410,13 @@ function readCreateSessionError(message: string): string {
   const lowerMessage = message.toLowerCase();
 
   if (
+    lowerMessage.includes("relationship already has a session") ||
+    lowerMessage.includes("same relationship")
+  ) {
+    return "برای این ورزشکار در همین رابطه، جلسه هم‌زمان دیگری ثبت شده است.";
+  }
+
+  if (
     lowerMessage.includes("relationship") ||
     lowerMessage.includes("connection") ||
     lowerMessage.includes("access") ||
@@ -365,5 +434,14 @@ function readCreateSessionError(message: string): string {
   }
 
   return "ساخت جلسه انجام نشد. دوباره تلاش کن.";
+}
+
+function isAthleteOverlapError(message: string): boolean {
+  const lowerMessage = message.toLowerCase();
+
+  return (
+    message.includes("ATHLETE_HAS_OVERLAPPING_SESSION") ||
+    lowerMessage.includes("athlete already has another session")
+  );
 }
 
