@@ -307,7 +307,7 @@ export type UpdateCoachAthletePayload = {
   localDisplayName?: string;
   status?: Extract<
     CoachAthleteConnectionStatus,
-    "PAUSED" | "ENDED" | "CANCELLED"
+    "ACTIVE" | "PAUSED" | "ENDED" | "CANCELLED"
   >;
 };
 

@@ -166,8 +166,20 @@ export class CoachAthletesService {
   async update(user: SafeUser, id: string, dto: UpdateCoachAthleteDto) {
     const coachProfile = await this.readApprovedCoachProfile(user);
     const connection = await this.readOwnedConnectionOrThrow(coachProfile.id, id);
+    const isActivating = dto.status === CoachAthleteConnectionStatus.ACTIVE;
+
+    if (
+      isActivating &&
+      connection.status !== CoachAthleteConnectionStatus.PENDING_SETUP
+    ) {
+      throw new ForbiddenException(
+        "Only pending setup connections can be activated"
+      );
+    }
+
     if (
       dto.status &&
+      !isActivating &&
       connection.status !== CoachAthleteConnectionStatus.ACTIVE &&
       dto.status !== CoachAthleteConnectionStatus.CANCELLED
     ) {
@@ -187,6 +199,9 @@ export class CoachAthletesService {
           ? { localDisplayName: dto.localDisplayName.trim() }
           : {}),
         ...(dto.status ? { status: dto.status } : {}),
+        ...(isActivating && !connection.activatedAt
+          ? { activatedAt: new Date() }
+          : {}),
         ...(shouldEnd && !connection.endedAt ? { endedAt: new Date() } : {})
       },
       include: connectionInclude

@@ -13,6 +13,7 @@ import {
   Input,
   LoadingSkeleton,
   LockedState,
+  Modal,
   PageHeader,
   Toast
 } from "../../../../components/ui";
@@ -28,7 +29,7 @@ import {
 
 type ManualStatus = Extract<
   CoachAthleteConnectionStatus,
-  "PAUSED" | "ENDED" | "CANCELLED"
+  "ACTIVE" | "PAUSED" | "ENDED" | "CANCELLED"
 >;
 
 const statusLabels: Record<CoachAthleteConnectionStatus, string> = {
@@ -97,6 +98,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
   const [localDisplayName, setLocalDisplayName] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [isActivateModalOpen, setIsActivateModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -175,6 +177,33 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
     } catch (statusError) {
       setError(
         statusError instanceof Error ? statusError.message : "تغییر وضعیت انجام نشد."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleActivate() {
+    if (!athlete) {
+      return;
+    }
+
+    setIsSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const result = await updateCoachAthlete(accessToken, athlete.id, {
+        status: "ACTIVE"
+      });
+      setAthlete(result);
+      setIsActivateModalOpen(false);
+      setSuccess("رابطه فعال شد.");
+    } catch (activateError) {
+      setError(
+        activateError instanceof Error
+          ? activateError.message
+          : "فعال‌سازی رابطه انجام نشد."
       );
     } finally {
       setIsSaving(false);
@@ -280,10 +309,14 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
             <Card className="border-border/70 bg-surface-soft">
               <p className="text-ql-card-title text-foreground">فعال‌سازی رابطه</p>
               <p className="mt-2 text-ql-body text-secondary">
-                فعال‌سازی رابطه در مرحله بعد اضافه می‌شود.
+                بعد از فعال‌سازی، این رابطه فعال ثبت می‌شود. امکانات عملیاتی در مراحل بعد اضافه می‌شوند.
               </p>
-              <Button className="mt-4 w-full" disabled variant="secondary">
-                به‌زودی
+              <Button
+                className="mt-4 w-full"
+                disabled={isSaving}
+                onClick={() => setIsActivateModalOpen(true)}
+              >
+                فعال‌سازی رابطه
               </Button>
             </Card>
           ) : (
@@ -327,6 +360,29 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
           >
             {isDeleting ? "در حال حذف..." : "حذف ارتباط"}
           </Button>
+
+          <Modal
+            description="بعد از فعال‌سازی، این رابطه به عنوان رابطه فعال مربی و ورزشکار ثبت می‌شود. امکانات عملیاتی در مراحل بعد اضافه می‌شوند."
+            footer={
+              <div className="grid grid-cols-2 gap-3">
+                <Button
+                  disabled={isSaving}
+                  variant="secondary"
+                  onClick={() => setIsActivateModalOpen(false)}
+                >
+                  لغو
+                </Button>
+                <Button
+                  disabled={isSaving}
+                  onClick={() => void handleActivate()}
+                >
+                  فعال‌سازی
+                </Button>
+              </div>
+            }
+            open={isActivateModalOpen}
+            title="فعال‌سازی رابطه"
+          />
         </>
       ) : null}
     </div>
