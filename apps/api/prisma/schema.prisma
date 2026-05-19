@@ -80,6 +80,14 @@ enum AccessStatus {
   ENDED
 }
 
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -99,6 +107,7 @@ model User {
   reviewedCoachVerifications       CoachVerification[]            @relation("CoachVerificationReviewer")
   reviewedCoachDisciplineApprovals CoachSportDisciplineApproval[] @relation("CoachDisciplineApprovalReviewer")
   athleteConnections               CoachAthleteConnection[]       @relation("AthleteConnectionUser")
+  athleteTrainingSessions          TrainingSession[]              @relation("AthleteTrainingSessionUser")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -158,6 +167,7 @@ model CoachProfile {
   verification        CoachVerification?
   disciplineApprovals CoachSportDisciplineApproval[]
   athleteConnections  CoachAthleteConnection[]
+  trainingSessions    TrainingSession[]
 
   @@index([nationalId])
   @@index([deletedAt])
@@ -177,6 +187,7 @@ model AthleteProfile {
   deletedAt        DateTime?
   user             User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
   coachConnections CoachAthleteConnection[]
+  trainingSessions TrainingSession[]
 
   @@index([deletedAt])
 }
@@ -193,6 +204,7 @@ model SportDiscipline {
   coachApprovals     CoachSportDisciplineApproval[]
   documents          CoachVerificationDocument[]
   athleteConnections CoachAthleteConnection[]
+  trainingSessions   TrainingSession[]
 
   @@index([isActive])
   @@index([deletedAt])
@@ -284,6 +296,7 @@ model CoachAthleteConnection {
   athleteUser          User?                        @relation("AthleteConnectionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
   athleteProfile       AthleteProfile?              @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
   sportDiscipline      SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  trainingSessions     TrainingSession[]
 
   @@index([coachProfileId])
   @@index([coachProfileId, status])
@@ -297,6 +310,43 @@ model CoachAthleteConnection {
   @@index([accessStatus])
   @@index([currentPeriodEndsAt])
   @@index([deletedAt])
+}
+
+model TrainingSession {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  coachProfileId           String                 @db.Uuid
+  coachAthleteConnectionId String                 @db.Uuid
+  athleteUserId            String?                @db.Uuid
+  athleteProfileId         String?                @db.Uuid
+  sportDisciplineId        String                 @db.Uuid
+  status                   SessionStatus          @default(SCHEDULED)
+  startsAt                 DateTime
+  endsAt                   DateTime
+  coachNote                String?
+  cancellationReason       String?
+  completedAt              DateTime?
+  cancelledAt              DateTime?
+  createdAt                DateTime               @default(now())
+  updatedAt                DateTime               @updatedAt
+  deletedAt                DateTime?
+  coachProfile             CoachProfile           @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  coachAthleteConnection   CoachAthleteConnection @relation(fields: [coachAthleteConnectionId], references: [id], onDelete: Restrict)
+  athleteUser              User?                  @relation("AthleteTrainingSessionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
+  athleteProfile           AthleteProfile?        @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  sportDiscipline          SportDiscipline        @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+
+  @@index([coachProfileId])
+  @@index([coachAthleteConnectionId])
+  @@index([athleteUserId])
+  @@index([athleteProfileId])
+  @@index([sportDisciplineId])
+  @@index([status])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([deletedAt])
+  @@index([coachProfileId, startsAt])
+  @@index([coachAthleteConnectionId, startsAt])
+  @@index([athleteUserId, startsAt])
 }
 
 model AuditLog {
