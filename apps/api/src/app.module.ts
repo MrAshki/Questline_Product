@@ -5,6 +5,7 @@ import { AthleteRelationshipSetupModule } from "./athlete-relationship-setup/ath
 import { HealthController } from "./health.controller";
 import { AuthModule } from "./auth/auth.module";
 import { CoachAthletesModule } from "./coach-athletes/coach-athletes.module";
+import { CoachRenewalAlertsModule } from "./coach-renewal-alerts/coach-renewal-alerts.module";
 import { CoachVerificationModule } from "./coach-verification/coach-verification.module";
 import { ApiConfigModule } from "./config/api-config.module";
 import { PrismaModule } from "./prisma/prisma.module";
@@ -17,6 +18,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     AuthModule,
     CoachVerificationModule,
     CoachAthletesModule,
+    CoachRenewalAlertsModule,
     AthleteInvitesModule,
     AthleteRelationshipSetupModule,
     AdminCoachVerificationsModule,
