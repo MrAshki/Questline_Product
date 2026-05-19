@@ -12,6 +12,7 @@ import {
   ErrorState,
   Input,
   LoadingSkeleton,
+  Modal,
   PageHeader,
   Textarea,
   Toast
@@ -94,6 +95,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
   const [success, setSuccess] = useState("");
   const [inviteResult, setInviteResult] =
     useState<CreateCoachAthleteResponse | null>(null);
+  const [isInviteResultOpen, setIsInviteResultOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -172,6 +174,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
     setFormError("");
     setSuccess("");
     setInviteResult(null);
+    setIsInviteResultOpen(false);
 
     try {
       const result = await createCoachAthlete(accessToken, {
@@ -182,10 +185,11 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
       });
       setForm(initialForm);
       setInviteResult(result);
+      setIsInviteResultOpen(result.delivery === "DEV_SMS_LINK");
       setSuccess(
         result.existingUser
-          ? "دعوت داخل QuestLine ارسال شد."
-          : "دعوت ثبت شد. متن پیامک توسعه را بررسی کن."
+          ? "دعوت داخل QuestLine ثبت شد."
+          : "لینک دعوت آماده شد."
       );
       await loadPage(statusFilter);
     } catch (createError) {
@@ -237,12 +241,18 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
             disciplines={disciplines}
             form={form}
             formError={formError}
-            inviteResult={inviteResult}
             isSubmitting={isSubmitting}
             success={success}
             onChange={updateForm}
             onSubmit={handleCreate}
           />
+          {inviteResult ? (
+            <InviteResultModal
+              inviteResult={inviteResult}
+              open={isInviteResultOpen}
+              onClose={() => setIsInviteResultOpen(false)}
+            />
+          ) : null}
 
           <Card>
             <label className="grid gap-2">
@@ -288,7 +298,6 @@ function InviteAthleteCard({
   disciplines,
   form,
   formError,
-  inviteResult,
   isSubmitting,
   onChange,
   onSubmit,
@@ -297,7 +306,6 @@ function InviteAthleteCard({
   disciplines: SportDisciplineOption[];
   form: FormState;
   formError: string;
-  inviteResult: CreateCoachAthleteResponse | null;
   isSubmitting: boolean;
   onChange: (field: keyof FormState, value: string) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -314,11 +322,7 @@ function InviteAthleteCard({
           <Toast description={formError} title="خطا" tone="danger" />
         ) : null}
         {success ? (
-          <Toast
-            description={<InviteSuccessDetails inviteResult={inviteResult} />}
-            title={success}
-            tone="success"
-          />
+          <Toast description={success} title="ثبت شد" tone="success" />
         ) : null}
         <Field label="نام نمایشی نزد مربی">
           <Input
@@ -366,29 +370,89 @@ function InviteAthleteCard({
   );
 }
 
-function InviteSuccessDetails({
-  inviteResult
+function InviteResultModal({
+  inviteResult,
+  onClose,
+  open
 }: {
-  inviteResult: CreateCoachAthleteResponse | null;
+  inviteResult: CreateCoachAthleteResponse;
+  onClose: () => void;
+  open: boolean;
 }) {
-  if (!inviteResult || inviteResult.delivery === "IN_APP") {
-    return "رابطه در وضعیت انتظار پذیرش ثبت شد.";
+  const [copied, setCopied] = useState<"link" | "text" | "">("");
+
+  async function copyValue(value: string, type: "link" | "text") {
+    await navigator.clipboard.writeText(value);
+    setCopied(type);
+    window.setTimeout(() => setCopied(""), 1600);
   }
 
   return (
-    <span className="grid gap-2">
-      <span>این شماره هنوز در QuestLine ثبت‌نام نکرده است.</span>
-      {inviteResult.registrationLink ? (
-        <span className="break-all text-left font-latin" dir="ltr">
-          {inviteResult.registrationLink}
-        </span>
-      ) : null}
-      {inviteResult.devSmsText ? (
-        <span className="whitespace-pre-line rounded-control bg-surface-soft p-3 text-right">
-          {inviteResult.devSmsText}
-        </span>
-      ) : null}
-    </span>
+    <Modal
+      description="این شماره هنوز ثبت‌نام نکرده است. فعلاً لینک زیر را دستی برای ورزشکار ارسال کن."
+      footer={
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onClose}>
+            بستن
+          </Button>
+          <Button
+            disabled={!inviteResult.registrationLink}
+            onClick={() =>
+              void copyValue(inviteResult.registrationLink ?? "", "link")
+            }
+          >
+            {copied === "link" ? "کپی شد" : "کپی لینک"}
+          </Button>
+        </div>
+      }
+      open={open && inviteResult.delivery === "DEV_SMS_LINK"}
+      title="لینک دعوت آماده است"
+    >
+      <div className="grid gap-3">
+        {inviteResult.registrationLink ? (
+          <div className="grid gap-2">
+            <p className="text-ql-meta font-medium text-muted">لینک ثبت‌نام</p>
+            <div
+              className="break-all rounded-control border border-border bg-surface-soft px-3 py-2 text-left font-latin text-ql-meta text-foreground"
+              dir="ltr"
+            >
+              {inviteResult.registrationLink}
+            </div>
+            <Button
+              className="justify-self-start"
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                void copyValue(inviteResult.registrationLink ?? "", "link")
+              }
+            >
+              {copied === "link" ? "کپی شد" : "کپی لینک"}
+            </Button>
+          </div>
+        ) : null}
+
+        {inviteResult.devSmsText ? (
+          <div className="grid gap-2 rounded-control border border-border bg-surface p-3">
+            <p className="text-ql-meta font-medium text-muted">
+              متن پیشنهادی دعوت
+            </p>
+            <div className="max-h-36 overflow-auto whitespace-pre-line rounded-control border border-border bg-surface-soft p-3 text-ql-body text-secondary">
+              {inviteResult.devSmsText}
+            </div>
+            <Button
+              className="justify-self-start"
+              size="sm"
+              variant="secondary"
+              onClick={() =>
+                void copyValue(inviteResult.devSmsText ?? "", "text")
+              }
+            >
+              {copied === "text" ? "کپی شد" : "کپی متن"}
+            </Button>
+          </div>
+        ) : null}
+      </div>
+    </Modal>
   );
 }
 
