@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException
@@ -50,6 +51,11 @@ const allowedStatusTransitions: Record<SessionStatus, readonly SessionStatus[]> 
   [SessionStatus.CANCELLED]: [],
   [SessionStatus.NO_SHOW]: []
 };
+
+const overlapBlockingStatuses = [
+  SessionStatus.SCHEDULED,
+  SessionStatus.IN_PROGRESS
+] satisfies SessionStatus[];
 
 @Injectable()
 export class CoachSessionsService {
@@ -110,6 +116,12 @@ export class CoachSessionsService {
     }
 
     this.assertConnectionCanReceiveSessions(connection);
+    await this.assertNoSessionOverlap({
+      coachAthleteConnectionId: connection.id,
+      coachProfileId: coachProfile.id,
+      endsAt,
+      startsAt
+    });
 
     const session = await this.prisma.trainingSession.create({
       data: {
@@ -238,6 +250,63 @@ export class CoachSessionsService {
       connection.renewalStatus === RenewalStatus.ENDED
     ) {
       throw new ForbiddenException("Relationship renewal is required");
+    }
+  }
+
+  private async assertNoSessionOverlap({
+    coachAthleteConnectionId,
+    coachProfileId,
+    endsAt,
+    startsAt
+  }: {
+    coachAthleteConnectionId: string;
+    coachProfileId: string;
+    endsAt: Date;
+    startsAt: Date;
+  }) {
+    const overlapWhere = {
+      deletedAt: null,
+      status: {
+        in: overlapBlockingStatuses
+      },
+      startsAt: {
+        lt: endsAt
+      },
+      endsAt: {
+        gt: startsAt
+      }
+    } satisfies Prisma.TrainingSessionWhereInput;
+
+    const coachOverlap = await this.prisma.trainingSession.findFirst({
+      where: {
+        ...overlapWhere,
+        coachProfileId
+      },
+      select: {
+        id: true
+      }
+    });
+
+    if (coachOverlap) {
+      throw new ConflictException(
+        "Coach already has a session in this time range"
+      );
+    }
+
+    const relationshipOverlap = await this.prisma.trainingSession.findFirst({
+      where: {
+        ...overlapWhere,
+        coachAthleteConnectionId
+      },
+      select: {
+        id: true
+      }
+    });
+
+    if (relationshipOverlap) {
+      throw new ConflictException(
+        "Athlete relationship already has a session in this time range"
+      );
     }
   }
 
