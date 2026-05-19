@@ -1,4 +1,4 @@
-export type UserRole =
+﻿export type UserRole =
   | "ATHLETE"
   | "COACH"
   | "CLUB_ADMIN"
@@ -311,6 +311,13 @@ export type CoachSessionsListResponse = {
   page: number;
   limit: number;
   total: number;
+};
+
+export type CreateCoachSessionPayload = {
+  coachAthleteConnectionId: string;
+  startsAt: string;
+  endsAt: string;
+  coachNote?: string;
 };
 
 export type CreateCoachAthletePayload = {
@@ -631,6 +638,17 @@ export async function listCoachSessions(
   });
 }
 
+export async function createCoachSession(
+  accessToken: string,
+  payload: CreateCoachSessionPayload
+) {
+  return request<CoachTrainingSession>("/coach/sessions", {
+    method: "POST",
+    accessToken,
+    body: payload
+  });
+}
+
 export async function createCoachAthlete(
   accessToken: string,
   payload: CreateCoachAthletePayload
@@ -748,3 +766,4 @@ function readApiError(result: ApiResponse<unknown> | null): string {
 
   return "درخواست انجام نشد. دوباره تلاش کن.";
 }
+

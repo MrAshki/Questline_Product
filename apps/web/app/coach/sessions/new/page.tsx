@@ -1,0 +1,369 @@
+﻿"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { RequireRole } from "../../../../components/auth";
+import { CoachAppShell } from "../../../../components/shells";
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  LoadingSkeleton,
+  LockedState,
+  PageHeader,
+  Textarea,
+  Toast
+} from "../../../../components/ui";
+import {
+  createCoachSession,
+  getCoachVerificationStatus,
+  listCoachAthletes,
+  type CoachAthleteConnection,
+  type CoachVerificationStatusResponse
+} from "../../../../lib/auth-client";
+
+type FormState = {
+  coachAthleteConnectionId: string;
+  startsAt: string;
+  endsAt: string;
+  coachNote: string;
+};
+
+const initialForm: FormState = {
+  coachAthleteConnectionId: "",
+  startsAt: "",
+  endsAt: "",
+  coachNote: ""
+};
+
+export default function NewCoachSessionPage() {
+  return (
+    <CoachAppShell title="جلسه جدید">
+      <RequireRole allowedRoles={["COACH"]}>
+        {({ accessToken }) => (
+          <NewCoachSessionContent accessToken={accessToken} />
+        )}
+      </RequireRole>
+    </CoachAppShell>
+  );
+}
+
+function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
+  const router = useRouter();
+  const [verification, setVerification] =
+    useState<CoachVerificationStatusResponse | null>(null);
+  const [relationships, setRelationships] = useState<CoachAthleteConnection[]>(
+    []
+  );
+  const [form, setForm] = useState<FormState>(initialForm);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function loadPage() {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      const verificationResult = await getCoachVerificationStatus(accessToken);
+      setVerification(verificationResult);
+
+      if (verificationResult.verification.status !== "APPROVED") {
+        setRelationships([]);
+        return;
+      }
+
+      const activeRelationships = await listCoachAthletes(accessToken, {
+        status: "ACTIVE",
+        limit: 50
+      });
+      setRelationships(activeRelationships.items);
+    } catch (pageError) {
+      setError(
+        pageError instanceof Error
+          ? pageError.message
+          : "اطلاعات ساخت جلسه دریافت نشد."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    void loadPage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken]);
+
+  function updateForm(field: keyof FormState, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const validationError = validateForm(form);
+
+    if (validationError) {
+      setFormError(validationError);
+      return;
+    }
+
+    setIsSubmitting(true);
+    setFormError("");
+    setSuccess("");
+
+    try {
+      await createCoachSession(accessToken, {
+        coachAthleteConnectionId: form.coachAthleteConnectionId,
+        startsAt: new Date(form.startsAt).toISOString(),
+        endsAt: new Date(form.endsAt).toISOString(),
+        coachNote: form.coachNote.trim() || undefined
+      });
+      setSuccess("جلسه ساخته شد.");
+      window.setTimeout(() => router.push("/coach/sessions"), 700);
+    } catch (submitError) {
+      setFormError(
+        submitError instanceof Error
+          ? readCreateSessionError(submitError.message)
+          : "ساخت جلسه انجام نشد. دوباره تلاش کن."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  const isApproved = verification?.verification.status === "APPROVED";
+
+  return (
+    <div className="flex flex-col gap-section">
+      <PageHeader
+        kicker="مرکز مربی"
+        title="جلسه جدید"
+        description="برای یک رابطه فعال، زمان شروع و پایان جلسه تمرینی را ثبت کن."
+        action={
+          <Link
+            className="text-ql-body font-medium text-secondary"
+            href="/coach/sessions"
+          >
+            بازگشت
+          </Link>
+        }
+      />
+
+      {isLoading ? (
+        <div className="grid gap-3">
+          <LoadingSkeleton />
+          <LoadingSkeleton className="h-56 w-full" />
+        </div>
+      ) : null}
+
+      {!isLoading && error ? (
+        <ErrorState
+          action={<Button onClick={() => void loadPage()}>تلاش دوباره</Button>}
+          description={error}
+          title="خطا"
+        />
+      ) : null}
+
+      {!isLoading && !error && verification && !isApproved ? (
+        <VerificationLockedState verification={verification} />
+      ) : null}
+
+      {!isLoading && !error && isApproved && !relationships.length ? (
+        <EmptyState
+          action={
+            <Link
+              className="inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
+              href="/coach/athletes"
+            >
+              مشاهده ورزشکاران
+            </Link>
+          }
+          title="رابطه فعالی نداری"
+          description="برای ساخت جلسه، ابتدا باید رابطه مربی و ورزشکار فعال شده باشد."
+        />
+      ) : null}
+
+      {!isLoading && !error && isApproved && relationships.length ? (
+        <CreateSessionForm
+          form={form}
+          formError={formError}
+          isSubmitting={isSubmitting}
+          relationships={relationships}
+          success={success}
+          onChange={updateForm}
+          onSubmit={handleSubmit}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function CreateSessionForm({
+  form,
+  formError,
+  isSubmitting,
+  onChange,
+  onSubmit,
+  relationships,
+  success
+}: {
+  form: FormState;
+  formError: string;
+  isSubmitting: boolean;
+  onChange: (field: keyof FormState, value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  relationships: CoachAthleteConnection[];
+  success: string;
+}) {
+  return (
+    <Card>
+      <form className="grid gap-4" onSubmit={onSubmit}>
+        {formError ? (
+          <Toast description={formError} title="خطا" tone="danger" />
+        ) : null}
+        {success ? (
+          <Toast description={success} title="ثبت شد" tone="success" />
+        ) : null}
+
+        <Field label="ورزشکار">
+          <select
+            className="min-h-control w-full rounded-control border border-border bg-surface-soft px-3 text-right text-ql-body text-foreground outline-none transition-colors focus:border-action"
+            value={form.coachAthleteConnectionId}
+            onChange={(event) =>
+              onChange("coachAthleteConnectionId", event.target.value)
+            }
+          >
+            <option value="">انتخاب ورزشکار</option>
+            {relationships.map((relationship) => (
+              <option key={relationship.id} value={relationship.id}>
+                {relationship.localDisplayName} -{" "}
+                {relationship.sportDiscipline.nameFa}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field label="زمان شروع">
+          <Input
+            dir="ltr"
+            type="datetime-local"
+            value={form.startsAt}
+            onChange={(event) => onChange("startsAt", event.target.value)}
+          />
+        </Field>
+
+        <Field label="زمان پایان">
+          <Input
+            dir="ltr"
+            type="datetime-local"
+            value={form.endsAt}
+            onChange={(event) => onChange("endsAt", event.target.value)}
+          />
+        </Field>
+
+        <Field label="یادداشت مربی">
+          <Textarea
+            maxLength={1000}
+            value={form.coachNote}
+            onChange={(event) => onChange("coachNote", event.target.value)}
+          />
+          <span className="text-ql-meta text-muted">
+            {form.coachNote.length}/1000
+          </span>
+        </Field>
+
+        <Button disabled={isSubmitting} type="submit">
+          {isSubmitting ? "در حال ساخت..." : "ساخت جلسه"}
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function VerificationLockedState({
+  verification
+}: {
+  verification: CoachVerificationStatusResponse;
+}) {
+  return (
+    <LockedState
+      action={
+        <Link
+          className="inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
+          href="/coach/verification"
+        >
+          احراز هویت
+        </Link>
+      }
+      description={
+        verification.verification.reviewReason
+          ? `دلیل بررسی: ${verification.verification.reviewReason}`
+          : "برای ساخت جلسه، احراز هویت مربی باید تایید شده باشد."
+      }
+      title="ساخت جلسه پس از تایید مربی فعال می‌شود."
+    />
+  );
+}
+
+function Field({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <label className="grid gap-2">
+      <span className="text-ql-body font-medium text-foreground">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function validateForm(form: FormState): string {
+  if (!form.coachAthleteConnectionId) {
+    return "انتخاب ورزشکار لازم است.";
+  }
+
+  if (!form.startsAt) {
+    return "زمان شروع لازم است.";
+  }
+
+  if (!form.endsAt) {
+    return "زمان پایان لازم است.";
+  }
+
+  if (new Date(form.startsAt).getTime() >= new Date(form.endsAt).getTime()) {
+    return "زمان شروع باید قبل از زمان پایان باشد.";
+  }
+
+  if (form.coachNote.length > 1000) {
+    return "یادداشت مربی حداکثر ۱۰۰۰ کاراکتر است.";
+  }
+
+  return "";
+}
+
+function readCreateSessionError(message: string): string {
+  const lowerMessage = message.toLowerCase();
+
+  if (
+    lowerMessage.includes("relationship") ||
+    lowerMessage.includes("connection") ||
+    lowerMessage.includes("access") ||
+    lowerMessage.includes("renewal")
+  ) {
+    return "برای این رابطه امکان ساخت جلسه فعال نیست. وضعیت دسترسی یا تمدید را بررسی کن.";
+  }
+
+  if (
+    lowerMessage.includes("unauthorized") ||
+    lowerMessage.includes("token") ||
+    lowerMessage.includes("auth")
+  ) {
+    return "برای ساخت جلسه دوباره وارد حساب شو.";
+  }
+
+  return "ساخت جلسه انجام نشد. دوباره تلاش کن.";
+}
+

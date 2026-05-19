@@ -12,8 +12,7 @@ import {
   ErrorState,
   LoadingSkeleton,
   LockedState,
-  PageHeader,
-  Toast
+  PageHeader
 } from "../../../components/ui";
 import {
   getCoachVerificationStatus,
@@ -68,7 +67,6 @@ function CoachSessionsContent({ accessToken }: { accessToken: string }) {
   const [data, setData] = useState<CoachSessionsListResponse | null>(null);
   const [statusFilter, setStatusFilter] = useState<SessionStatus | "">("");
   const [error, setError] = useState("");
-  const [toast, setToast] = useState("");
   const [isLoading, setIsLoading] = useState(true);
 
   async function loadPage(nextStatus = statusFilter) {
@@ -110,11 +108,6 @@ function CoachSessionsContent({ accessToken }: { accessToken: string }) {
     await loadPage(nextStatus);
   }
 
-  function handleCreatePlaceholder() {
-    setToast("ساخت جلسه در مرحله بعد فعال می‌شود.");
-    window.setTimeout(() => setToast(""), 2200);
-  }
-
   const isApproved = verification?.verification.status === "APPROVED";
 
   return (
@@ -124,15 +117,14 @@ function CoachSessionsContent({ accessToken }: { accessToken: string }) {
         title="جلسات"
         description="جلسات فعال و برنامه‌ریزی‌شده رابطه‌های مربی و ورزشکار از اینجا مدیریت می‌شود."
         action={
-          <Button onClick={handleCreatePlaceholder} size="sm">
+          <Link
+            className="inline-flex min-h-10 items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white"
+            href="/coach/sessions/new"
+          >
             جلسه جدید
-          </Button>
+          </Link>
         }
       />
-
-      {toast ? (
-        <Toast description={toast} title="در مرحله بعد" tone="accent" />
-      ) : null}
 
       {isLoading ? <SessionsLoadingState /> : null}
 
@@ -338,4 +330,5 @@ function readFriendlyError(message: string): string {
 
   return "فهرست جلسات دریافت نشد. دوباره تلاش کن.";
 }
+
 
