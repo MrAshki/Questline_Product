@@ -81,6 +81,13 @@ export type SessionStatus =
   | "CANCELLED"
   | "NO_SHOW";
 
+export type AttendanceStatus =
+  | "PRESENT"
+  | "ABSENT"
+  | "LATE"
+  | "CANCELLED"
+  | "EXCUSED";
+
 export type SportDisciplineOption = {
   id: string;
   code: string;
@@ -311,6 +318,36 @@ export type CoachSessionsListResponse = {
   page: number;
   limit: number;
   total: number;
+};
+
+export type AttendanceRecordSummary = {
+  id: string;
+  status: AttendanceStatus;
+  note: string | null;
+  markedByUserId: string;
+  markedAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CoachAttendanceSession = {
+  session: Pick<
+    CoachTrainingSession,
+    "id" | "status" | "startsAt" | "endsAt" | "relationship" | "athlete" | "sportDiscipline"
+  >;
+  attendance: AttendanceRecordSummary | null;
+};
+
+export type CoachAttendanceListResponse = {
+  items: CoachAttendanceSession[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type MarkSessionAttendancePayload = {
+  status: AttendanceStatus;
+  note?: string;
 };
 
 export type AthleteTrainingSession = {
@@ -705,6 +742,66 @@ export async function updateCoachSessionStatus(
     method: "PATCH",
     accessToken,
     body: payload
+  });
+}
+
+export async function listCoachAttendance(
+  accessToken: string,
+  query: {
+    status?: AttendanceStatus | "";
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.from) {
+    searchParams.set("from", query.from);
+  }
+
+  if (query.to) {
+    searchParams.set("to", query.to);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<CoachAttendanceListResponse>(`/coach/attendance${suffix}`, {
+    accessToken
+  });
+}
+
+export async function markSessionAttendance(
+  accessToken: string,
+  sessionId: string,
+  payload: MarkSessionAttendancePayload
+) {
+  return request<CoachAttendanceSession>(`/sessions/${sessionId}/attendance`, {
+    method: "POST",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function getSessionAttendance(
+  accessToken: string,
+  sessionId: string
+) {
+  return request<CoachAttendanceSession>(`/sessions/${sessionId}/attendance`, {
+    accessToken
   });
 }
 

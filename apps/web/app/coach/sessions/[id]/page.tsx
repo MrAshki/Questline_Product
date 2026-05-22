@@ -18,8 +18,12 @@ import {
   Toast
 } from "../../../../components/ui";
 import {
+  getSessionAttendance,
   getCoachSession,
   getCoachVerificationStatus,
+  markSessionAttendance,
+  type AttendanceStatus,
+  type CoachAttendanceSession,
   updateCoachSessionStatus,
   type CoachTrainingSession,
   type CoachVerificationStatusResponse,
@@ -63,6 +67,25 @@ const successMessages: Record<ManualSessionStatus, string> = {
   NO_SHOW: "عدم حضور ثبت شد."
 };
 
+const attendanceOptions: Array<{ value: AttendanceStatus; label: string }> = [
+  { value: "PRESENT", label: "حاضر" },
+  { value: "ABSENT", label: "غایب" },
+  { value: "LATE", label: "دیرکرد" },
+  { value: "CANCELLED", label: "لغو شده" },
+  { value: "EXCUSED", label: "موجه" }
+];
+
+const attendanceTones: Record<
+  AttendanceStatus,
+  "neutral" | "success" | "warning" | "danger" | "accent"
+> = {
+  PRESENT: "success",
+  ABSENT: "danger",
+  LATE: "warning",
+  CANCELLED: "neutral",
+  EXCUSED: "accent"
+};
+
 export default function CoachSessionDetailPage() {
   return (
     <CoachAppShell maxWidth="mobile" title="جزئیات جلسه">
@@ -81,10 +104,17 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
   const [verification, setVerification] =
     useState<CoachVerificationStatusResponse | null>(null);
   const [session, setSession] = useState<CoachTrainingSession | null>(null);
+  const [attendance, setAttendance] = useState<CoachAttendanceSession | null>(
+    null
+  );
   const [error, setError] = useState("");
+  const [attendanceError, setAttendanceError] = useState("");
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
+  const [isAttendanceLoading, setIsAttendanceLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [markingAttendanceStatus, setMarkingAttendanceStatus] =
+    useState<AttendanceStatus | "">("");
   const [pendingAction, setPendingAction] = useState<StatusAction | null>(null);
   const [cancellationReason, setCancellationReason] = useState("");
 
@@ -99,10 +129,13 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
 
       if (verificationResult.verification.status !== "APPROVED") {
         setSession(null);
+        setAttendance(null);
         return;
       }
 
-      setSession(await getCoachSession(accessToken, sessionId));
+      const sessionResult = await getCoachSession(accessToken, sessionId);
+      setSession(sessionResult);
+      await loadAttendance(sessionResult.id);
     } catch (pageError) {
       setError(
         pageError instanceof Error
@@ -111,6 +144,24 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
       );
     } finally {
       setIsLoading(false);
+    }
+  }
+
+  async function loadAttendance(targetSessionId = sessionId) {
+    setIsAttendanceLoading(true);
+    setAttendanceError("");
+
+    try {
+      setAttendance(await getSessionAttendance(accessToken, targetSessionId));
+    } catch (attendanceLoadError) {
+      setAttendance(null);
+      setAttendanceError(
+        attendanceLoadError instanceof Error
+          ? readAttendanceError(attendanceLoadError.message)
+          : "وضعیت حضور دریافت نشد."
+      );
+    } finally {
+      setIsAttendanceLoading(false);
     }
   }
 
@@ -168,6 +219,34 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
     }
   }
 
+  async function handleAttendanceMark(status: AttendanceStatus) {
+    if (!session) {
+      return;
+    }
+
+    setMarkingAttendanceStatus(status);
+    setAttendanceError("");
+    setSuccess("");
+
+    try {
+      const updatedAttendance = await markSessionAttendance(
+        accessToken,
+        session.id,
+        { status }
+      );
+      setAttendance(updatedAttendance);
+      setSuccess("حضور ثبت شد.");
+    } catch (attendanceSubmitError) {
+      setAttendanceError(
+        attendanceSubmitError instanceof Error
+          ? readAttendanceError(attendanceSubmitError.message)
+          : "ثبت حضور انجام نشد. دوباره تلاش کن."
+      );
+    } finally {
+      setMarkingAttendanceStatus("");
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
@@ -175,12 +254,22 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
         title={athleteName}
         description="جزئیات جلسه تمرینی و وضعیت آن."
         action={
-          <Link
-            className="text-ql-body font-medium text-secondary"
-            href="/coach/sessions"
-          >
-            بازگشت
-          </Link>
+          <div className="grid gap-1 text-left">
+            {session?.relationship.id ? (
+              <Link
+                className="text-ql-body font-medium text-action"
+                href={`/coach/athletes/${session.relationship.id}`}
+              >
+                پرونده ورزشکار
+              </Link>
+            ) : null}
+            <Link
+              className="text-ql-body font-medium text-secondary"
+              href="/coach/sessions"
+            >
+              بازگشت
+            </Link>
+          </div>
         }
       />
 
@@ -207,6 +296,15 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
           {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
           <SessionOverviewCard session={session} />
           <CoachNoteCard note={session.coachNote} />
+          <AttendancePanel
+            attendance={attendance}
+            error={attendanceError}
+            isLoading={isAttendanceLoading}
+            markingStatus={markingAttendanceStatus}
+            session={session}
+            onMark={(status) => void handleAttendanceMark(status)}
+            onRetry={() => void loadAttendance(session.id)}
+          />
           <StatusActionsCard
             session={session}
             onActionSelect={openAction}
@@ -275,6 +373,96 @@ function CoachNoteCard({ note }: { note: string | null }) {
   );
 }
 
+function AttendancePanel({
+  attendance,
+  error,
+  isLoading,
+  markingStatus,
+  onMark,
+  onRetry,
+  session
+}: {
+  attendance: CoachAttendanceSession | null;
+  error: string;
+  isLoading: boolean;
+  markingStatus: AttendanceStatus | "";
+  onMark: (status: AttendanceStatus) => void;
+  onRetry: () => void;
+  session: CoachTrainingSession;
+}) {
+  const isLocked = !session.athlete.profileId;
+  const currentStatus = attendance?.attendance?.status ?? null;
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-ql-card-title text-foreground">حضور ورزشکار</p>
+          <p className="mt-1 text-ql-meta text-secondary">
+            ثبت سریع وضعیت همین جلسه
+          </p>
+        </div>
+        <Badge tone={currentStatus ? attendanceTones[currentStatus] : "neutral"}>
+          {currentStatus ? readAttendanceLabel(currentStatus) : "ثبت نشده"}
+        </Badge>
+      </div>
+
+      {isLocked ? (
+        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
+          برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.
+        </p>
+      ) : null}
+
+      {error ? (
+        <div className="mt-3 grid gap-2 rounded-control border border-danger/20 bg-danger/5 p-3">
+          <p className="text-ql-body text-danger">{error}</p>
+          <Button variant="secondary" onClick={onRetry}>
+            تلاش دوباره
+          </Button>
+        </div>
+      ) : null}
+
+      {isLoading ? (
+        <div className="mt-3">
+          <LoadingSkeleton className="h-20 w-full" />
+        </div>
+      ) : null}
+
+      {!isLoading && !isLocked ? (
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {attendanceOptions.map((option) => {
+            const isActive = currentStatus === option.value;
+            const isMarking = markingStatus === option.value;
+
+            return (
+              <button
+                className={[
+                  "min-h-10 rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                  isActive
+                    ? "border-action bg-action text-white"
+                    : "border-border bg-white text-secondary"
+                ].join(" ")}
+                disabled={Boolean(markingStatus)}
+                key={option.value}
+                onClick={() => onMark(option.value)}
+                type="button"
+              >
+                {isMarking ? "در حال ثبت..." : option.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+
+      {currentStatus ? (
+        <p className="mt-3 text-ql-meta text-muted">
+          بعد از تکمیل جریان بازخورد، فرم نظر‌سنجی برای ورزشکار ارسال می‌شود.
+        </p>
+      ) : null}
+    </Card>
+  );
+}
+
 function StatusActionsCard({
   onActionSelect,
   session
@@ -310,8 +498,8 @@ function StatusActionsCard({
 
 function PlaceholderCards() {
   return (
-    <section className="grid gap-3 sm:grid-cols-3">
-      {["حضور و غیاب", "پرداخت", "پیام‌ها"].map((title) => (
+    <section className="grid gap-3 sm:grid-cols-2">
+      {["پرداخت", "پیام‌ها"].map((title) => (
         <Card className="bg-surface-soft" key={title}>
           <p className="text-ql-card-title text-foreground">{title}</p>
           <p className="mt-2 text-ql-body text-secondary">
@@ -496,6 +684,13 @@ function readAthleteName(session: CoachTrainingSession): string {
   );
 }
 
+function readAttendanceLabel(status: AttendanceStatus): string {
+  return (
+    attendanceOptions.find((option) => option.value === status)?.label ??
+    "ثبت شده"
+  );
+}
+
 function formatSessionDate(value: string): string {
   return new Intl.DateTimeFormat("fa-IR", {
     dateStyle: "medium"
@@ -531,5 +726,29 @@ function readStatusError(message: string): string {
   }
 
   return "تغییر وضعیت انجام نشد. دوباره تلاش کن.";
+}
+
+function readAttendanceError(message: string): string {
+  if (message.includes("Unauthorized")) {
+    return "برای ثبت حضور دوباره وارد حساب شو.";
+  }
+
+  if (
+    message.includes("Forbidden") ||
+    message.includes("required") ||
+    message.includes("verification")
+  ) {
+    return "دسترسی ثبت حضور برای این حساب فعال نیست.";
+  }
+
+  if (message.includes("not found")) {
+    return "جلسه پیدا نشد یا به این حساب تعلق ندارد.";
+  }
+
+  if (message.includes("athlete profile")) {
+    return "برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.";
+  }
+
+  return "ثبت حضور انجام نشد. دوباره تلاش کن.";
 }
 

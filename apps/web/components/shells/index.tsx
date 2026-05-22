@@ -150,7 +150,9 @@ function isNavItemActive(pathname: string, item: NavItem) {
 
   return (
     (item.href === "/coach/athletes" && pathname.startsWith("/coach/athletes/")) ||
-    (item.href === "/coach/sessions" && pathname.startsWith("/coach/sessions/")) ||
+    (item.href === "/coach/sessions" &&
+      (pathname.startsWith("/coach/sessions/") ||
+        pathname === "/coach/attendance")) ||
     (item.href === "/athlete/sessions" && pathname.startsWith("/athlete/sessions/"))
   );
 }

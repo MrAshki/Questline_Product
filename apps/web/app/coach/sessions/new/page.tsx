@@ -25,18 +25,21 @@ import {
   type CoachAthleteConnection,
   type CoachVerificationStatusResponse
 } from "../../../../lib/auth-client";
+import { parsePersianDateTime } from "../../../../lib/persian-date";
 
 type FormState = {
   coachAthleteConnectionId: string;
-  startsAt: string;
-  endsAt: string;
+  sessionDate: string;
+  startsAtTime: string;
+  endsAtTime: string;
   coachNote: string;
 };
 
 const initialForm: FormState = {
   coachAthleteConnectionId: "",
-  startsAt: "",
-  endsAt: "",
+  sessionDate: "",
+  startsAtTime: "",
+  endsAtTime: "",
   coachNote: ""
 };
 
@@ -90,7 +93,22 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
         status: "ACTIVE",
         limit: 50
       });
-      setRelationships(activeRelationships.items);
+      const nextRelationships = activeRelationships.items;
+      const requestedRelationshipId = new URLSearchParams(
+        window.location.search
+      ).get("relationshipId");
+      const selectedRelationship = nextRelationships.find(
+        (relationship) => relationship.id === requestedRelationshipId
+      );
+
+      setRelationships(nextRelationships);
+
+      if (selectedRelationship) {
+        setForm((current) => ({
+          ...current,
+          coachAthleteConnectionId: selectedRelationship.id
+        }));
+      }
     } catch (pageError) {
       setError(
         pageError instanceof Error
@@ -121,6 +139,13 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
       return;
     }
 
+    const dateTimes = buildSessionDateTimes(form);
+
+    if (!dateTimes.ok) {
+      setFormError(dateTimes.error);
+      return;
+    }
+
     setIsSubmitting(true);
     setFormError("");
     setSuccess("");
@@ -128,8 +153,8 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
     try {
       await createCoachSession(accessToken, {
         coachAthleteConnectionId: form.coachAthleteConnectionId,
-        startsAt: new Date(form.startsAt).toISOString(),
-        endsAt: new Date(form.endsAt).toISOString(),
+        startsAt: dateTimes.startsAt.toISOString(),
+        endsAt: dateTimes.endsAt.toISOString(),
         coachNote: form.coachNote.trim() || undefined
       });
       setSuccess("جلسه ساخته شد.");
@@ -311,21 +336,35 @@ function CreateSessionForm({
           </select>
         </Field>
 
+        <Field
+          helper="تاریخ را به شمسی وارد کن؛ مثال: ۱۴۰۳/۱۲/۱۰"
+          label="تاریخ جلسه"
+        >
+          <Input
+            dir="ltr"
+            inputMode="numeric"
+            placeholder="مثلاً ۱۴۰۳/۱۲/۱۰"
+            type="text"
+            value={form.sessionDate}
+            onChange={(event) => onChange("sessionDate", event.target.value)}
+          />
+        </Field>
+
         <Field label="زمان شروع">
           <Input
             dir="ltr"
-            type="datetime-local"
-            value={form.startsAt}
-            onChange={(event) => onChange("startsAt", event.target.value)}
+            type="time"
+            value={form.startsAtTime}
+            onChange={(event) => onChange("startsAtTime", event.target.value)}
           />
         </Field>
 
         <Field label="زمان پایان">
           <Input
             dir="ltr"
-            type="datetime-local"
-            value={form.endsAt}
-            onChange={(event) => onChange("endsAt", event.target.value)}
+            type="time"
+            value={form.endsAtTime}
+            onChange={(event) => onChange("endsAtTime", event.target.value)}
           />
         </Field>
 
@@ -373,11 +412,20 @@ function VerificationLockedState({
   );
 }
 
-function Field({ children, label }: { children: ReactNode; label: string }) {
+function Field({
+  children,
+  helper,
+  label
+}: {
+  children: ReactNode;
+  helper?: string;
+  label: string;
+}) {
   return (
     <label className="grid gap-2">
       <span className="text-ql-body font-medium text-foreground">{label}</span>
       {children}
+      {helper ? <span className="text-ql-meta text-muted">{helper}</span> : null}
     </label>
   );
 }
@@ -387,16 +435,22 @@ function validateForm(form: FormState): string {
     return "انتخاب ورزشکار لازم است.";
   }
 
-  if (!form.startsAt) {
+  if (!form.sessionDate.trim()) {
+    return "تاریخ جلسه لازم است.";
+  }
+
+  if (!form.startsAtTime) {
     return "زمان شروع لازم است.";
   }
 
-  if (!form.endsAt) {
+  if (!form.endsAtTime) {
     return "زمان پایان لازم است.";
   }
 
-  if (new Date(form.startsAt).getTime() >= new Date(form.endsAt).getTime()) {
-    return "زمان شروع باید قبل از زمان پایان باشد.";
+  const dateTimes = buildSessionDateTimes(form);
+
+  if (!dateTimes.ok) {
+    return dateTimes.error;
   }
 
   if (form.coachNote.length > 1000) {
@@ -404,6 +458,46 @@ function validateForm(form: FormState): string {
   }
 
   return "";
+}
+
+function buildSessionDateTimes(form: FormState):
+  | {
+      ok: true;
+      startsAt: Date;
+      endsAt: Date;
+    }
+  | {
+      ok: false;
+      error: string;
+    } {
+  const startsAt = parsePersianDateTime(form.sessionDate, form.startsAtTime);
+  const endsAt = parsePersianDateTime(form.sessionDate, form.endsAtTime);
+
+  if (!startsAt.ok || !endsAt.ok) {
+    const hasInvalidDate =
+      (!startsAt.ok && startsAt.error === "INVALID_DATE") ||
+      (!endsAt.ok && endsAt.error === "INVALID_DATE");
+
+    return {
+      ok: false,
+      error: hasInvalidDate
+        ? "تاریخ جلسه معتبر نیست. مثال درست: ۱۴۰۳/۱۲/۱۰"
+        : "زمان جلسه معتبر نیست."
+    };
+  }
+
+  if (startsAt.date.getTime() >= endsAt.date.getTime()) {
+    return {
+      ok: false,
+      error: "زمان شروع باید قبل از زمان پایان باشد."
+    };
+  }
+
+  return {
+    ok: true,
+    startsAt: startsAt.date,
+    endsAt: endsAt.date
+  };
 }
 
 function readCreateSessionError(message: string): string {
