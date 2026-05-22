@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { RequireRole } from "../../../../components/auth";
 import { CoachAppShell } from "../../../../components/shells";
 import {
@@ -15,6 +15,7 @@ import {
   LockedState,
   Modal,
   PageHeader,
+  Textarea,
   Toast
 } from "../../../../components/ui";
 import {
@@ -23,23 +24,52 @@ import {
   cancelCoachQuest,
   cancelQuestParticipant,
   closeCoachQuest,
+  createCoachQuestSession,
   getCoachQuest,
   getCoachVerificationStatus,
+  listCoachQuestSessions,
   listQuestParticipants,
   publishCoachQuest,
   type CoachQuest,
+  type CoachQuestSession,
   type CoachQuestStatus,
   type CoachQuestVisibility,
   type CoachVerificationStatusResponse,
   type CreateQuestParticipantResponse,
   type QuestParticipant,
   type QuestParticipantPaymentStatus,
-  type QuestParticipantStatus
+  type QuestParticipantStatus,
+  type SessionStatus,
+  type UpdateCoachSessionStatusPayload,
+  updateCoachQuestSessionStatus
 } from "../../../../lib/auth-client";
+import { parsePersianDateTime } from "../../../../lib/persian-date";
 
 type ParticipantForm = {
   phone: string;
   localDisplayName: string;
+};
+
+type QuestSessionForm = {
+  questParticipantId: string;
+  sessionDate: string;
+  startsAtTime: string;
+  endsAtTime: string;
+  coachNote: string;
+};
+
+type QuestSessionAction = {
+  label: string;
+  status: UpdateCoachSessionStatusPayload["status"];
+  tone?: "primary" | "secondary" | "danger";
+};
+
+const initialQuestSessionForm: QuestSessionForm = {
+  questParticipantId: "",
+  sessionDate: "",
+  startsAtTime: "",
+  endsAtTime: "",
+  coachNote: ""
 };
 
 const statusLabels: Record<CoachQuestStatus, string> = {
@@ -86,6 +116,35 @@ const inviteStateLabels: Record<CreateQuestParticipantResponse["inviteState"], s
   PHONE_ONLY_INVITE: "دعوت فقط با شماره"
 };
 
+const sessionStatusLabels: Record<SessionStatus, string> = {
+  SCHEDULED: "برنامه‌ریزی‌شده",
+  IN_PROGRESS: "در حال انجام",
+  COMPLETED: "تکمیل‌شده",
+  CANCELLED: "لغو‌شده",
+  NO_SHOW: "عدم حضور"
+};
+
+const sessionStatusTones: Record<
+  SessionStatus,
+  "neutral" | "success" | "warning" | "danger" | "accent"
+> = {
+  SCHEDULED: "accent",
+  IN_PROGRESS: "warning",
+  COMPLETED: "success",
+  CANCELLED: "danger",
+  NO_SHOW: "danger"
+};
+
+const questSessionSuccessMessages: Record<
+  UpdateCoachSessionStatusPayload["status"],
+  string
+> = {
+  IN_PROGRESS: "جلسه شروع شد.",
+  COMPLETED: "جلسه تکمیل شد.",
+  CANCELLED: "جلسه لغو شد.",
+  NO_SHOW: "عدم حضور ثبت شد."
+};
+
 export default function CoachQuestDetailPage() {
   return (
     <CoachAppShell maxWidth="mobile" title="جزئیات کوئست">
@@ -107,12 +166,17 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     useState<CoachVerificationStatusResponse | null>(null);
   const [quest, setQuest] = useState<CoachQuest | null>(null);
   const [participants, setParticipants] = useState<QuestParticipant[]>([]);
+  const [questSessions, setQuestSessions] = useState<CoachQuestSession[]>([]);
   const [form, setForm] = useState<ParticipantForm>({
     phone: prefillPhone,
     localDisplayName: ""
   });
+  const [sessionForm, setSessionForm] = useState<QuestSessionForm>(
+    initialQuestSessionForm
+  );
   const [error, setError] = useState("");
   const [participantError, setParticipantError] = useState("");
+  const [sessionError, setSessionError] = useState("");
   const [success, setSuccess] = useState("");
   const [inviteState, setInviteState] =
     useState<CreateQuestParticipantResponse["inviteState"] | null>(null);
@@ -122,6 +186,7 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isParticipantSubmitting, setIsParticipantSubmitting] = useState(false);
+  const [isSessionSubmitting, setIsSessionSubmitting] = useState(false);
 
   async function loadPage() {
     setIsLoading(true);
@@ -134,16 +199,19 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       if (verificationResult.verification.status !== "APPROVED") {
         setQuest(null);
         setParticipants([]);
+        setQuestSessions([]);
         return;
       }
 
-      const [questResult, participantsResult] = await Promise.all([
+      const [questResult, participantsResult, sessionsResult] = await Promise.all([
         getCoachQuest(accessToken, questId),
-        listQuestParticipants(accessToken, questId)
+        listQuestParticipants(accessToken, questId),
+        listCoachQuestSessions(accessToken, questId, { limit: 50 })
       ]);
 
       setQuest(questResult);
       setParticipants(participantsResult.items);
+      setQuestSessions(sortQuestSessions(sessionsResult.items));
       setForm((current) => ({
         ...current,
         phone: current.phone || prefillPhone
@@ -165,13 +233,15 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
   }, [accessToken, questId]);
 
   async function refreshQuestAndParticipants() {
-    const [questResult, participantsResult] = await Promise.all([
+    const [questResult, participantsResult, sessionsResult] = await Promise.all([
       getCoachQuest(accessToken, questId),
-      listQuestParticipants(accessToken, questId)
+      listQuestParticipants(accessToken, questId),
+      listCoachQuestSessions(accessToken, questId, { limit: 50 })
     ]);
 
     setQuest(questResult);
     setParticipants(participantsResult.items);
+    setQuestSessions(sortQuestSessions(sessionsResult.items));
   }
 
   async function submitLifecycleAction() {
@@ -272,7 +342,91 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     }
   }
 
+  function updateSessionForm(field: keyof QuestSessionForm, value: string) {
+    setSessionForm((current) => ({ ...current, [field]: value }));
+  }
+
+  async function handleCreateQuestSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!quest) {
+      return;
+    }
+
+    const validationError = validateQuestSessionForm(sessionForm);
+
+    if (validationError) {
+      setSessionError(validationError);
+      return;
+    }
+
+    const dateTimes = buildQuestSessionDateTimes(sessionForm);
+
+    if (!dateTimes.ok) {
+      setSessionError(dateTimes.error);
+      return;
+    }
+
+    setIsSessionSubmitting(true);
+    setSessionError("");
+    setSuccess("");
+
+    try {
+      await createCoachQuestSession(accessToken, quest.id, {
+        questParticipantId: sessionForm.questParticipantId,
+        startsAt: dateTimes.startsAt.toISOString(),
+        endsAt: dateTimes.endsAt.toISOString(),
+        coachNote: sessionForm.coachNote.trim() || undefined
+      });
+      setSessionForm(initialQuestSessionForm);
+      await refreshQuestAndParticipants();
+      setSuccess("جلسه کوئست ساخته شد.");
+    } catch (createError) {
+      setSessionError(
+        createError instanceof Error
+          ? readQuestSessionError(createError.message)
+          : "ساخت جلسه کوئست انجام نشد. دوباره تلاش کن."
+      );
+    } finally {
+      setIsSessionSubmitting(false);
+    }
+  }
+
+  async function handleQuestSessionStatusAction(
+    session: CoachQuestSession,
+    action: QuestSessionAction
+  ) {
+    if (!quest) {
+      return;
+    }
+
+    setIsSessionSubmitting(true);
+    setSessionError("");
+    setSuccess("");
+
+    try {
+      await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
+        status: action.status
+      });
+      await refreshQuestAndParticipants();
+      setSuccess(questSessionSuccessMessages[action.status]);
+    } catch (statusError) {
+      setSessionError(
+        statusError instanceof Error
+          ? readQuestSessionError(statusError.message)
+          : "تغییر وضعیت انجام نشد. دوباره تلاش کن."
+      );
+    } finally {
+      setIsSessionSubmitting(false);
+    }
+  }
+
   const isApproved = verification?.verification.status === "APPROVED";
+  const eligibleParticipants = quest
+    ? participants.filter((participant) =>
+        isEligibleQuestSessionParticipant(participant, quest)
+      )
+    : [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -328,6 +482,20 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
             }
             onChange={setForm}
             onSubmit={handleAddParticipant}
+          />
+          <QuestSessionsCard
+            eligibleParticipants={eligibleParticipants}
+            form={sessionForm}
+            isSubmitting={isSessionSubmitting}
+            participants={participants}
+            quest={quest}
+            sessionError={sessionError}
+            sessions={questSessions}
+            onChange={updateSessionForm}
+            onStatusAction={(session, action) =>
+              void handleQuestSessionStatusAction(session, action)
+            }
+            onSubmit={handleCreateQuestSession}
           />
           <FutureCards />
         </>
@@ -605,17 +773,241 @@ function ParticipantItem({
   );
 }
 
+function QuestSessionsCard({
+  eligibleParticipants,
+  form,
+  isSubmitting,
+  onChange,
+  onStatusAction,
+  onSubmit,
+  participants,
+  quest,
+  sessionError,
+  sessions
+}: {
+  eligibleParticipants: QuestParticipant[];
+  form: QuestSessionForm;
+  isSubmitting: boolean;
+  onChange: (field: keyof QuestSessionForm, value: string) => void;
+  onStatusAction: (session: CoachQuestSession, action: QuestSessionAction) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  participants: QuestParticipant[];
+  quest: CoachQuest;
+  sessionError: string;
+  sessions: CoachQuestSession[];
+}) {
+  const isCreateDisabled = !eligibleParticipants.length || isQuestTerminal(quest);
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-ql-card-title text-foreground">جلسه‌های کوئست</p>
+          <p className="mt-1 text-ql-body text-secondary">
+            ساخت جلسه کوئست برای شرکت‌کننده‌های فعال.
+          </p>
+        </div>
+        <Badge tone="accent">{toPersianNumber(sessions.length)} جلسه</Badge>
+      </div>
+
+      {sessionError ? (
+        <Toast
+          className="mt-3"
+          description={sessionError}
+          title="خطا"
+          tone="danger"
+        />
+      ) : null}
+
+      {!eligibleParticipants.length ? (
+        <p className="mt-4 rounded-control border border-border bg-surface-soft px-3 py-3 text-ql-body text-secondary">
+          برای ساخت جلسه، حداقل یک شرکت‌کننده فعال لازم است.
+        </p>
+      ) : null}
+
+      <form className="mt-4 grid gap-3" onSubmit={onSubmit}>
+        <Field label="شرکت‌کننده">
+          <select
+            className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors focus:border-action disabled:cursor-not-allowed disabled:opacity-60"
+            disabled={isCreateDisabled}
+            value={form.questParticipantId}
+            onChange={(event) =>
+              onChange("questParticipantId", event.target.value)
+            }
+          >
+            <option value="">انتخاب شرکت‌کننده</option>
+            {eligibleParticipants.map((participant) => (
+              <option key={participant.id} value={participant.id}>
+                {readParticipantDisplayName(participant)}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field
+          helper="تاریخ را به شمسی وارد کن؛ مثال: ۱۴۰۳/۱۲/۱۰"
+          label="تاریخ جلسه"
+        >
+          <Input
+            dir="ltr"
+            disabled={isCreateDisabled}
+            inputMode="numeric"
+            placeholder="مثلاً ۱۴۰۳/۱۲/۱۰"
+            type="text"
+            value={form.sessionDate}
+            onChange={(event) => onChange("sessionDate", event.target.value)}
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="زمان شروع">
+            <Input
+              dir="ltr"
+              disabled={isCreateDisabled}
+              type="time"
+              value={form.startsAtTime}
+              onChange={(event) =>
+                onChange("startsAtTime", event.target.value)
+              }
+            />
+          </Field>
+          <Field label="زمان پایان">
+            <Input
+              dir="ltr"
+              disabled={isCreateDisabled}
+              type="time"
+              value={form.endsAtTime}
+              onChange={(event) =>
+                onChange("endsAtTime", event.target.value)
+              }
+            />
+          </Field>
+        </div>
+
+        <Field label="یادداشت مربی">
+          <Textarea
+            disabled={isCreateDisabled}
+            maxLength={1000}
+            value={form.coachNote}
+            onChange={(event) => onChange("coachNote", event.target.value)}
+          />
+          <span className="text-ql-meta text-muted">
+            {form.coachNote.length}/1000
+          </span>
+        </Field>
+
+        <Button disabled={isSubmitting || isCreateDisabled} type="submit">
+          {isSubmitting ? "در حال ساخت..." : "ساخت جلسه کوئست"}
+        </Button>
+      </form>
+
+      <div className="mt-5 grid gap-3">
+        {sessions.length ? (
+          sessions.map((session) => (
+            <QuestSessionItem
+              isSubmitting={isSubmitting}
+              key={session.id}
+              participants={participants}
+              session={session}
+              onStatusAction={onStatusAction}
+            />
+          ))
+        ) : (
+          <p className="rounded-control border border-border bg-surface-soft px-3 py-3 text-center text-ql-body text-secondary">
+            جلسه‌ای برای این کوئست ثبت نشده است.
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function QuestSessionItem({
+  isSubmitting,
+  onStatusAction,
+  participants,
+  session
+}: {
+  isSubmitting: boolean;
+  onStatusAction: (session: CoachQuestSession, action: QuestSessionAction) => void;
+  participants: QuestParticipant[];
+  session: CoachQuestSession;
+}) {
+  const actions = readQuestSessionActions(session.status);
+  const participant = findParticipantForSession(participants, session);
+
+  return (
+    <div className="rounded-control border border-border/70 bg-surface-soft p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-ql-body font-semibold text-foreground">
+            {participant
+              ? readParticipantDisplayName(participant)
+              : readSessionAthleteName(session)}
+          </p>
+          <p className="mt-1 text-ql-meta text-secondary">
+            {formatDate(session.startsAt)}
+          </p>
+          <p className="mt-1 text-ql-meta text-secondary" dir="ltr">
+            {formatTime(session.startsAt)} - {formatTime(session.endsAt)}
+          </p>
+          <p className="mt-1 text-ql-meta text-secondary" dir="ltr">
+            {session.relationship.phone}
+          </p>
+        </div>
+        <Badge tone={sessionStatusTones[session.status]}>
+          {sessionStatusLabels[session.status]}
+        </Badge>
+      </div>
+
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link
+          className="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-white px-3 text-ql-meta font-semibold text-secondary shadow-soft"
+          href={`/coach/sessions/${session.id}`}
+        >
+          جزئیات و حضور
+        </Link>
+        {actions.map((action) => (
+          <Button
+            disabled={isSubmitting}
+            key={action.status}
+            size="sm"
+            variant={action.tone ?? "secondary"}
+            onClick={() => onStatusAction(session, action)}
+          >
+            {action.label}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Field({
+  children,
+  helper,
+  label
+}: {
+  children: ReactNode;
+  helper?: string;
+  label: string;
+}) {
+  return (
+    <label className="grid gap-2">
+      <span className="text-ql-body font-medium text-foreground">{label}</span>
+      {children}
+      {helper ? <span className="text-ql-meta text-muted">{helper}</span> : null}
+    </label>
+  );
+}
+
 function FutureCards() {
   return (
     <section className="grid gap-3">
       {[
         {
-          title: "جلسه‌های کوئست",
-          description: "ساخت جلسه از روی کوئست در مرحله بعد فعال می‌شود."
-        },
-        {
           title: "حضور گروهی",
-          description: "حضور و غیاب گروهی هنوز فعال نیست."
+          description: "حضور گروهی در مرحله بعد فعال می‌شود."
         }
       ].map((card) => (
         <Card className="border-border/70 bg-surface-soft opacity-75" key={card.title}>
@@ -668,6 +1060,87 @@ function DarkInfoLine({ label, value }: { label: string; value: string }) {
       </span>
     </div>
   );
+}
+
+function isEligibleQuestSessionParticipant(
+  participant: QuestParticipant,
+  quest: CoachQuest
+) {
+  const relationship = participant.relationship;
+
+  return (
+    participant.status === "ACTIVE" &&
+    (participant.paymentStatus === "PAID" ||
+      participant.paymentStatus === "WAIVED") &&
+    Boolean(relationship) &&
+    relationship?.status === "ACTIVE" &&
+    relationship.accessStatus === "ACTIVE" &&
+    relationship.renewalStatus !== "RENEWAL_REQUIRED" &&
+    relationship.renewalStatus !== "ENDED" &&
+    relationship.sportDisciplineId === quest.sportDiscipline.id
+  );
+}
+
+function isQuestTerminal(quest: CoachQuest) {
+  return (
+    quest.status === "CLOSED" ||
+    quest.status === "CANCELLED" ||
+    quest.status === "COMPLETED"
+  );
+}
+
+function sortQuestSessions(sessions: CoachQuestSession[]) {
+  return [...sessions].sort(
+    (first, second) =>
+      new Date(first.startsAt).getTime() - new Date(second.startsAt).getTime()
+  );
+}
+
+function readParticipantDisplayName(participant: QuestParticipant) {
+  return (
+    participant.localDisplayName ||
+    participant.relationship?.localDisplayName ||
+    participant.athleteUser?.displayName ||
+    participant.athleteProfile?.publicName ||
+    "شرکت‌کننده"
+  );
+}
+
+function readSessionAthleteName(session: CoachQuestSession) {
+  return (
+    session.athlete.displayName ||
+    session.athlete.publicName ||
+    session.relationship.localDisplayName ||
+    "شرکت‌کننده"
+  );
+}
+
+function findParticipantForSession(
+  participants: QuestParticipant[],
+  session: CoachQuestSession
+) {
+  return participants.find(
+    (participant) => participant.relationship?.id === session.relationship.id
+  );
+}
+
+function readQuestSessionActions(status: SessionStatus): QuestSessionAction[] {
+  if (status === "SCHEDULED") {
+    return [
+      { label: "شروع جلسه", status: "IN_PROGRESS" },
+      { label: "لغو", status: "CANCELLED", tone: "danger" },
+      { label: "عدم حضور", status: "NO_SHOW", tone: "secondary" }
+    ];
+  }
+
+  if (status === "IN_PROGRESS") {
+    return [
+      { label: "تکمیل", status: "COMPLETED" },
+      { label: "لغو", status: "CANCELLED", tone: "danger" }
+    ];
+  }
+
+  return [];
 }
 
 function readLifecycleActions(
@@ -766,10 +1239,87 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
+function formatTime(value: string) {
+  return new Intl.DateTimeFormat("fa-IR", {
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(new Date(value));
+}
+
 function toPersianNumber(value: number) {
   return new Intl.NumberFormat("fa-IR", {
     maximumFractionDigits: 0
   }).format(value);
+}
+
+function validateQuestSessionForm(form: QuestSessionForm): string {
+  if (!form.questParticipantId) {
+    return "انتخاب شرکت‌کننده لازم است.";
+  }
+
+  if (!form.sessionDate.trim()) {
+    return "تاریخ جلسه لازم است.";
+  }
+
+  if (!form.startsAtTime) {
+    return "زمان شروع لازم است.";
+  }
+
+  if (!form.endsAtTime) {
+    return "زمان پایان لازم است.";
+  }
+
+  const dateTimes = buildQuestSessionDateTimes(form);
+
+  if (!dateTimes.ok) {
+    return dateTimes.error;
+  }
+
+  if (form.coachNote.length > 1000) {
+    return "یادداشت مربی حداکثر ۱۰۰۰ کاراکتر است.";
+  }
+
+  return "";
+}
+
+function buildQuestSessionDateTimes(form: QuestSessionForm):
+  | {
+      ok: true;
+      startsAt: Date;
+      endsAt: Date;
+    }
+  | {
+      ok: false;
+      error: string;
+    } {
+  const startsAt = parsePersianDateTime(form.sessionDate, form.startsAtTime);
+  const endsAt = parsePersianDateTime(form.sessionDate, form.endsAtTime);
+
+  if (!startsAt.ok || !endsAt.ok) {
+    const hasInvalidDate =
+      (!startsAt.ok && startsAt.error === "INVALID_DATE") ||
+      (!endsAt.ok && endsAt.error === "INVALID_DATE");
+
+    return {
+      ok: false,
+      error: hasInvalidDate
+        ? "تاریخ جلسه معتبر نیست. مثال درست: ۱۴۰۳/۱۲/۱۰"
+        : "زمان جلسه معتبر نیست."
+    };
+  }
+
+  if (startsAt.date.getTime() >= endsAt.date.getTime()) {
+    return {
+      ok: false,
+      error: "زمان شروع باید قبل از زمان پایان باشد."
+    };
+  }
+
+  return {
+    ok: true,
+    startsAt: startsAt.date,
+    endsAt: endsAt.date
+  };
 }
 
 function readFriendlyError(message: string) {
@@ -798,6 +1348,53 @@ function readActionError(message: string) {
   }
 
   return "تغییر وضعیت کوئست انجام نشد.";
+}
+
+function readQuestSessionError(message: string) {
+  const lowerMessage = message.toLowerCase();
+
+  if (
+    lowerMessage.includes("transition") ||
+    lowerMessage.includes("allowed") ||
+    lowerMessage.includes("status")
+  ) {
+    return "تغییر وضعیت این جلسه مجاز نیست.";
+  }
+
+  if (
+    lowerMessage.includes("relationship") ||
+    lowerMessage.includes("connection") ||
+    lowerMessage.includes("access") ||
+    lowerMessage.includes("renewal")
+  ) {
+    return "برای این جلسه، وضعیت رابطه یا دسترسی معتبر نیست.";
+  }
+
+  if (
+    lowerMessage.includes("participant") ||
+    lowerMessage.includes("paid") ||
+    lowerMessage.includes("waived")
+  ) {
+    return "برای ساخت جلسه، حداقل یک شرکت‌کننده فعال لازم است.";
+  }
+
+  if (
+    lowerMessage.includes("overlap") ||
+    lowerMessage.includes("time range") ||
+    lowerMessage.includes("another session")
+  ) {
+    return "برای این بازه زمانی، جلسه هم‌زمان دیگری ثبت شده است.";
+  }
+
+  if (
+    lowerMessage.includes("unauthorized") ||
+    lowerMessage.includes("token") ||
+    lowerMessage.includes("auth")
+  ) {
+    return "برای تغییر وضعیت دوباره وارد حساب شو.";
+  }
+
+  return "عملیات جلسه کوئست انجام نشد. دوباره تلاش کن.";
 }
 
 function readParticipantError(message: string) {
