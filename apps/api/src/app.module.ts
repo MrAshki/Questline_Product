@@ -4,6 +4,7 @@ import { AthleteInvitesModule } from "./athlete-invites/athlete-invites.module";
 import { AthleteRelationshipSetupModule } from "./athlete-relationship-setup/athlete-relationship-setup.module";
 import { AthleteSessionsModule } from "./athlete-sessions/athlete-sessions.module";
 import { HealthController } from "./health.controller";
+import { AttendanceModule } from "./attendance/attendance.module";
 import { AuthModule } from "./auth/auth.module";
 import { CoachAthletesModule } from "./coach-athletes/coach-athletes.module";
 import { CoachRenewalAlertsModule } from "./coach-renewal-alerts/coach-renewal-alerts.module";
@@ -22,6 +23,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     CoachAthletesModule,
     CoachSessionsModule,
     CoachRenewalAlertsModule,
+    AttendanceModule,
     AthleteInvitesModule,
     AthleteSessionsModule,
     AthleteRelationshipSetupModule,
