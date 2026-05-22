@@ -88,6 +88,14 @@ enum SessionStatus {
   NO_SHOW
 }
 
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  CANCELLED
+  EXCUSED
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -108,6 +116,7 @@ model User {
   reviewedCoachDisciplineApprovals CoachSportDisciplineApproval[] @relation("CoachDisciplineApprovalReviewer")
   athleteConnections               CoachAthleteConnection[]       @relation("AthleteConnectionUser")
   athleteTrainingSessions          TrainingSession[]              @relation("AthleteTrainingSessionUser")
+  markedAttendanceRecords          AttendanceRecord[]             @relation("AttendanceMarkedByUser")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -168,6 +177,7 @@ model CoachProfile {
   disciplineApprovals CoachSportDisciplineApproval[]
   athleteConnections  CoachAthleteConnection[]
   trainingSessions    TrainingSession[]
+  attendanceRecords   AttendanceRecord[]
 
   @@index([nationalId])
   @@index([deletedAt])
@@ -188,6 +198,7 @@ model AthleteProfile {
   user             User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
   coachConnections CoachAthleteConnection[]
   trainingSessions TrainingSession[]
+  attendanceRecords AttendanceRecord[]
 
   @@index([deletedAt])
 }
@@ -334,6 +345,7 @@ model TrainingSession {
   athleteUser              User?                  @relation("AthleteTrainingSessionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
   athleteProfile           AthleteProfile?        @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
   sportDiscipline          SportDiscipline        @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  attendanceRecords        AttendanceRecord[]
 
   @@index([coachProfileId])
   @@index([coachAthleteConnectionId])
@@ -347,6 +359,33 @@ model TrainingSession {
   @@index([coachProfileId, startsAt])
   @@index([coachAthleteConnectionId, startsAt])
   @@index([athleteUserId, startsAt])
+}
+
+model AttendanceRecord {
+  id               String           @id @default(uuid()) @db.Uuid
+  sessionId        String           @db.Uuid
+  athleteProfileId String           @db.Uuid
+  coachProfileId   String           @db.Uuid
+  status           AttendanceStatus
+  markedByUserId   String           @db.Uuid
+  markedAt         DateTime         @default(now())
+  note             String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  session          TrainingSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  athleteProfile   AthleteProfile   @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  coachProfile     CoachProfile     @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  markedByUser     User             @relation("AttendanceMarkedByUser", fields: [markedByUserId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, athleteProfileId])
+  @@index([sessionId])
+  @@index([athleteProfileId])
+  @@index([coachProfileId])
+  @@index([markedByUserId])
+  @@index([status])
+  @@index([markedAt])
+  @@index([coachProfileId, markedAt])
+  @@index([athleteProfileId, markedAt])
 }
 
 model AuditLog {
