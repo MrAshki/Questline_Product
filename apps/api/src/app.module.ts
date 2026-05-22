@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { AdminCoachVerificationsModule } from "./admin-coach-verifications/admin-coach-verifications.module";
 import { AthleteInvitesModule } from "./athlete-invites/athlete-invites.module";
+import { AthleteQuestsModule } from "./athlete-quests/athlete-quests.module";
 import { AthleteRelationshipSetupModule } from "./athlete-relationship-setup/athlete-relationship-setup.module";
 import { AthleteSessionsModule } from "./athlete-sessions/athlete-sessions.module";
 import { HealthController } from "./health.controller";
@@ -27,6 +28,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     CoachRenewalAlertsModule,
     AttendanceModule,
     AthleteInvitesModule,
+    AthleteQuestsModule,
     AthleteSessionsModule,
     AthleteRelationshipSetupModule,
     AdminCoachVerificationsModule,
