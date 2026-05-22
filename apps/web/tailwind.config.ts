@@ -14,6 +14,8 @@ const config: Config = {
         surface: "var(--ql-color-surface)",
         "surface-soft": "var(--ql-color-surface-soft)",
         elevated: "var(--ql-color-elevated)",
+        priority: "var(--ql-color-priority)",
+        "priority-soft": "var(--ql-color-priority-soft)",
         border: "var(--ql-color-border)",
         foreground: "var(--ql-color-text-primary)",
         secondary: "var(--ql-color-text-secondary)",
@@ -56,7 +58,9 @@ const config: Config = {
         xs: "375px"
       },
       boxShadow: {
-        surface: "var(--ql-shadow-surface)"
+        surface: "var(--ql-shadow-surface)",
+        soft: "var(--ql-shadow-soft)",
+        nav: "var(--ql-shadow-nav)"
       }
     }
   },

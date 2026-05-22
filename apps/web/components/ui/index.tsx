@@ -27,13 +27,13 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded-control font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-        size === "sm" ? "min-h-10 px-3 text-ql-meta" : "min-h-control px-card text-ql-body",
-        variant === "primary" && "bg-action text-white",
+        "inline-flex items-center justify-center rounded-control font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+        size === "sm" ? "min-h-10 px-3 text-ql-meta" : "min-h-control px-4 text-ql-body",
+        variant === "primary" && "bg-action text-white hover:bg-action/90",
         variant === "secondary" &&
-          "border border-border bg-surface text-foreground shadow-surface",
-        variant === "ghost" && "bg-transparent text-secondary",
-        variant === "danger" && "bg-danger text-white",
+          "border border-border bg-surface text-foreground hover:bg-surface-soft",
+        variant === "ghost" && "bg-transparent text-secondary shadow-none hover:bg-surface-soft",
+        variant === "danger" && "bg-danger text-white hover:bg-danger/90",
         className
       )}
       type={type}
@@ -48,7 +48,7 @@ export function Input({ className, ...props }: InputProps) {
   return (
     <input
       className={cn(
-        "min-h-control w-full rounded-control border border-border bg-surface-soft px-3 text-right text-ql-body text-foreground outline-none transition-colors placeholder:text-muted focus:border-action disabled:cursor-not-allowed disabled:opacity-60",
+        "min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-white disabled:cursor-not-allowed disabled:opacity-60",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ export function Textarea({ className, ...props }: TextareaProps) {
   return (
     <textarea
       className={cn(
-        "min-h-28 w-full resize-y rounded-control border border-border bg-surface-soft px-3 py-3 text-right text-ql-body text-foreground outline-none transition-colors placeholder:text-muted focus:border-action disabled:cursor-not-allowed disabled:opacity-60",
+        "min-h-24 w-full resize-y rounded-control border border-border bg-surface px-3 py-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-white disabled:cursor-not-allowed disabled:opacity-60",
         className
       )}
       {...props}
@@ -74,7 +74,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "w-full rounded-card border border-border bg-surface p-card shadow-surface",
+        "w-full rounded-card border border-border/90 bg-surface p-card shadow-surface",
         className
       )}
       {...props}
@@ -90,7 +90,7 @@ export function Badge({ className, tone = "neutral", ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center rounded-badge border px-2 text-ql-badge",
+        "inline-flex min-h-6 items-center rounded-badge border px-2.5 text-ql-badge",
         tone === "neutral" && "border-border bg-surface-soft text-secondary",
         tone === "accent" &&
           "border-accent/20 bg-accent/10 text-accent",
@@ -119,7 +119,7 @@ export function Tabs({ activeValue, className, tabs, ...props }: TabsProps) {
   return (
     <div
       className={cn(
-        "flex gap-2 overflow-x-auto rounded-control bg-surface-soft p-1",
+        "flex gap-1 overflow-x-auto rounded-card border border-border/80 bg-surface p-1 shadow-soft",
         className
       )}
       role="tablist"
@@ -130,7 +130,7 @@ export function Tabs({ activeValue, className, tabs, ...props }: TabsProps) {
           aria-selected={tab.value === activeValue}
           className={cn(
             "min-h-10 shrink-0 rounded-control px-3 text-ql-meta font-semibold text-secondary",
-            tab.value === activeValue && "bg-surface text-foreground shadow-surface",
+            tab.value === activeValue && "bg-action text-white shadow-soft",
             tab.disabled && "cursor-not-allowed opacity-50"
           )}
           disabled={tab.disabled}
@@ -169,7 +169,7 @@ export function Sheet({
     <div className="fixed inset-0 z-50 flex items-end bg-foreground/30 p-page">
       <section
         className={cn(
-          "w-full rounded-card border border-border bg-surface p-card shadow-surface",
+          "w-full rounded-card border border-border bg-surface p-4 shadow-surface",
           className
         )}
         role="dialog"
@@ -203,7 +203,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/30 p-page">
       <section
         className={cn(
-          "w-full max-w-md rounded-card border border-border bg-surface p-card shadow-surface",
+          "w-full max-w-md rounded-card border border-border bg-surface p-4 shadow-surface",
           className
         )}
         role="dialog"
@@ -236,12 +236,12 @@ export function Toast({
   return (
     <div
       className={cn(
-        "rounded-card border bg-surface p-card shadow-surface",
-        tone === "neutral" && "border-border",
-        tone === "accent" && "border-accent/30",
-        tone === "success" && "border-success/30",
-        tone === "warning" && "border-warning/30",
-        tone === "danger" && "border-danger/30",
+        "rounded-card border p-card shadow-surface",
+        tone === "neutral" && "border-border bg-surface",
+        tone === "accent" && "border-accent/20 bg-accent/5",
+        tone === "success" && "border-success/20 bg-success/5",
+        tone === "warning" && "border-warning/20 bg-warning/5",
+        tone === "danger" && "border-danger/20 bg-danger/5",
         className
       )}
       role="status"
@@ -276,7 +276,7 @@ export function EmptyState({
           {description}
         </p>
       ) : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </Card>
   );
 }
@@ -289,13 +289,13 @@ export function LockedState({
   ...props
 }: StateProps) {
   return (
-    <Card className={cn("border-warning/30 bg-warning/10", className)} {...props}>
+    <Card className={cn("border-warning/25 bg-warning/5", className)} {...props}>
       <Badge tone="warning">{"\u0642\u0641\u0644 \u0634\u062f\u0647"}</Badge>
-      <p className="mt-3 text-ql-card-title text-foreground">{title}</p>
+      <p className="mt-2 text-ql-card-title text-foreground">{title}</p>
       {description ? (
         <p className="mt-2 text-ql-body text-secondary">{description}</p>
       ) : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </Card>
   );
 }
@@ -307,8 +307,8 @@ export function LoadingSkeleton({
   return (
     <div
       className={cn(
-        "animate-pulse rounded-card bg-surface-soft",
-        className ?? "h-24 w-full"
+        "animate-pulse rounded-card border border-border/60 bg-surface-soft shadow-soft",
+        className ?? "h-20 w-full"
       )}
       aria-busy="true"
       {...props}
@@ -324,13 +324,13 @@ export function ErrorState({
   ...props
 }: StateProps) {
   return (
-    <Card className={cn("border-danger/30 bg-danger/10", className)} {...props}>
+    <Card className={cn("border-danger/25 bg-danger/5", className)} {...props}>
       <Badge tone="danger">{"\u062e\u0637\u0627"}</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">{title}</p>
       {description ? (
         <p className="mt-2 text-ql-body text-secondary">{description}</p>
       ) : null}
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-3">{action}</div> : null}
     </Card>
   );
 }
@@ -401,10 +401,10 @@ export function PageHeader({
   ...props
 }: PageHeaderProps) {
   return (
-    <header className={cn("space-y-3", className)} {...props}>
-      {kicker ? <p className="text-ql-body font-medium text-accent">{kicker}</p> : null}
+    <header className={cn("space-y-2", className)} {...props}>
+      {kicker ? <p className="text-ql-meta font-semibold text-accent">{kicker}</p> : null}
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0 space-y-1">
           <h1 className="font-heading text-ql-title text-foreground">{title}</h1>
           {description ? (
             <p className="text-ql-body text-secondary">{description}</p>

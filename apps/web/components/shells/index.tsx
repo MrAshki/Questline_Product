@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { HTMLAttributes, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { BrandLogo } from "../brand/BrandLogo";
 import { Badge } from "../ui";
 
 type ShellProps = HTMLAttributes<HTMLDivElement> & {
@@ -13,20 +13,23 @@ type ShellProps = HTMLAttributes<HTMLDivElement> & {
 type AppShellProps = ShellProps & {
   title?: ReactNode;
   status?: ReactNode;
+  maxWidth?: "mobile" | "content" | "wide";
 };
 
-type CoachNavIconName =
+type NavIconName =
   | "calendar-days"
   | "users"
   | "calendar-clock"
   | "message-circle"
-  | "more-horizontal";
+  | "more-horizontal"
+  | "home"
+  | "credit-card";
 
 type NavItem = {
   href?: string;
   label: string;
   disabled?: boolean;
-  icon?: CoachNavIconName;
+  icon?: NavIconName;
 };
 
 function cn(...classes: Array<string | false | null | undefined>) {
@@ -34,7 +37,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 }
 
 const coachNavItems: NavItem[] = [
-  { href: "/coach/dashboard", icon: "calendar-days", label: "امروز" },
+  { href: "/coach/dashboard", icon: "home", label: "امروز" },
   { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
   { href: "/coach/sessions", icon: "calendar-clock", label: "جلسات" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
@@ -42,11 +45,11 @@ const coachNavItems: NavItem[] = [
 ];
 
 const athleteNavItems: NavItem[] = [
-  { href: "/athlete", label: "خانه" },
-  { href: "/athlete/sessions", label: "جلسات" },
-  { href: "/athlete/payments", label: "پرداخت‌ها" },
-  { href: "/athlete/messages", label: "پیام‌ها" },
-  { href: "/athlete/more", label: "بیشتر" }
+  { href: "/athlete/dashboard", icon: "home", label: "خانه" },
+  { href: "/athlete/sessions", icon: "calendar-days", label: "جلسات" },
+  { disabled: true, icon: "credit-card", label: "پرداخت‌ها" },
+  { disabled: true, icon: "message-circle", label: "پیام‌ها" },
+  { disabled: true, icon: "more-horizontal", label: "بیشتر" }
 ];
 
 const adminNavItems: NavItem[] = [
@@ -55,15 +58,18 @@ const adminNavItems: NavItem[] = [
   { href: "/admin/users", label: "کاربران" }
 ];
 
-const coachIconPaths: Record<
-  CoachNavIconName,
-  { path: string; strokeWidth?: string }
-> = {
+const navIconPaths: Record<NavIconName, { path: string; strokeWidth?: string }> = {
   "calendar-clock": {
     path: "M8 2v4M16 2v4M3.5 9.5h17M8 21H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5M17 14v3l2 1M22 17a5 5 0 1 1-10 0 5 5 0 0 1 10 0Z"
   },
   "calendar-days": {
     path: "M8 2v4M16 2v4M3.5 9.5h17M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+  },
+  "credit-card": {
+    path: "M3.5 7.5h17M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 15h4"
+  },
+  home: {
+    path: "M3.5 11.5 12 4l8.5 7.5M5.5 10.5V20h13v-9.5M9.5 20v-5h5v5"
   },
   "message-circle": {
     path: "M21 11.5a8.4 8.4 0 0 1-8.6 8.3 9.2 9.2 0 0 1-3.2-.6L4 21l1.8-4.7A8 8 0 0 1 4 11.5a8.5 8.5 0 0 1 17 0Z"
@@ -77,17 +83,17 @@ const coachIconPaths: Record<
   }
 };
 
-function CoachNavIcon({ className, name }: { className?: string; name: CoachNavIconName }) {
-  const icon = coachIconPaths[name];
+function NavIcon({ className, name }: { className?: string; name: NavIconName }) {
+  const icon = navIconPaths[name];
 
   return (
     <svg
       aria-hidden="true"
       className={className}
       fill="none"
-      height="20"
+      height="22"
       viewBox="0 0 24 24"
-      width="20"
+      width="22"
       xmlns="http://www.w3.org/2000/svg"
     >
       <path
@@ -95,7 +101,7 @@ function CoachNavIcon({ className, name }: { className?: string; name: CoachNavI
         stroke="currentColor"
         strokeLinecap="round"
         strokeLinejoin="round"
-        strokeWidth={icon.strokeWidth ?? "1.8"}
+        strokeWidth={icon.strokeWidth ?? "1.9"}
       />
     </svg>
   );
@@ -118,12 +124,12 @@ export function PublicShell({ children, className, ...props }: ShellProps) {
 export function AuthShell({ children, className, ...props }: ShellProps) {
   return (
     <main
-      className="flex min-h-dvh w-full px-4 py-6 sm:px-6 md:grid md:place-items-center md:py-section"
+      className="flex min-h-dvh w-full bg-background md:grid md:place-items-center md:p-6"
       {...props}
     >
       <div
         className={cn(
-          "mx-auto flex min-h-[calc(100dvh-3rem)] w-full max-w-[420px] flex-col md:min-h-0",
+          "mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background md:min-h-[760px] md:overflow-hidden md:rounded-[2rem] md:shadow-surface",
           className
         )}
       >
@@ -133,124 +139,54 @@ export function AuthShell({ children, className, ...props }: ShellProps) {
   );
 }
 
+function isNavItemActive(pathname: string, item: NavItem) {
+  if (!item.href) {
+    return false;
+  }
+
+  if (pathname === item.href) {
+    return true;
+  }
+
+  return (
+    (item.href === "/coach/athletes" && pathname.startsWith("/coach/athletes/")) ||
+    (item.href === "/coach/sessions" && pathname.startsWith("/coach/sessions/")) ||
+    (item.href === "/athlete/sessions" && pathname.startsWith("/athlete/sessions/"))
+  );
+}
+
 function MobileBottomNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-2 pb-[max(env(safe-area-inset-bottom),0.5rem)] pt-2 shadow-surface backdrop-blur">
-      <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-white/96 px-4 pb-[max(env(safe-area-inset-bottom),0.55rem)] pt-2 shadow-nav backdrop-blur">
+      <div className="mx-auto grid max-w-[480px] grid-cols-5 gap-0.5">
         {items.map((item) => {
-          const isActive =
-            Boolean(item.href) &&
-            (pathname === item.href ||
-              (item.href === "/coach/athletes" &&
-                pathname.startsWith("/coach/athletes/")));
-
-          if (item.disabled) {
-            return (
-              <button
-                className="flex min-h-12 cursor-not-allowed flex-col items-center justify-center rounded-control px-1 text-center text-ql-meta font-semibold text-muted opacity-70"
-                disabled
-                key={item.label}
-                type="button"
-              >
-                <span>{item.label}</span>
-                <span className="mt-0.5 text-[10px] leading-none">به‌زودی</span>
-              </button>
-            );
-          }
-
-          return (
-            <Link
-              aria-current={isActive ? "page" : undefined}
-              className={cn(
-                "flex min-h-12 flex-col items-center justify-center rounded-control px-1 text-center text-ql-meta font-semibold text-secondary transition-colors",
-                isActive && "bg-surface-soft text-action"
-              )}
-              href={item.href ?? "#"}
-              key={item.label}
-            >
-              {item.label}
-            </Link>
+          const isActive = isNavItemActive(pathname, item);
+          const label = item.disabled ? `${item.label}، به‌زودی` : item.label;
+          const content = (
+            <>
+              {isActive ? (
+                <span className="absolute top-0 h-1 w-5 rounded-full bg-accent" />
+              ) : null}
+              {item.icon ? <NavIcon className="size-5" name={item.icon} /> : null}
+              <span className="mt-1 truncate text-[11px] font-semibold leading-4">
+                {item.label}
+              </span>
+            </>
           );
-        })}
-      </div>
-    </nav>
-  );
-}
-
-function CoachFloatingNav({ items }: { items: NavItem[] }) {
-  const pathname = usePathname();
-  const [isVisible, setIsVisible] = useState(true);
-  const lastScrollY = useRef(0);
-  const ticking = useRef(false);
-
-  useEffect(() => {
-    lastScrollY.current = window.scrollY;
-
-    function updateNavVisibility() {
-      const currentScrollY = window.scrollY;
-      const scrollDelta = currentScrollY - lastScrollY.current;
-
-      if (currentScrollY < 24) {
-        setIsVisible(true);
-      } else if (Math.abs(scrollDelta) > 8) {
-        setIsVisible(scrollDelta < 0);
-      }
-
-      lastScrollY.current = currentScrollY;
-      ticking.current = false;
-    }
-
-    function handleScroll() {
-      if (!ticking.current) {
-        window.requestAnimationFrame(updateNavVisibility);
-        ticking.current = true;
-      }
-    }
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-
-    return () => {
-      window.removeEventListener("scroll", handleScroll);
-    };
-  }, []);
-
-  return (
-    <nav
-      aria-label="ناوبری مربی"
-      className={cn(
-        "fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(env(safe-area-inset-bottom),0.75rem)] transition-transform duration-300 ease-out",
-        isVisible ? "translate-y-0" : "translate-y-[calc(100%+1rem)]"
-      )}
-    >
-      <div className="grid w-[min(68vw,19rem)] min-w-60 grid-cols-5 items-center gap-1 rounded-full border border-border/80 bg-surface/95 p-1.5 shadow-[0_18px_45px_rgba(15,23,42,0.18)] backdrop-blur">
-        {items.map((item) => {
-          const isActive =
-            Boolean(item.href) &&
-            (pathname === item.href ||
-              (item.href === "/coach/athletes" &&
-                pathname.startsWith("/coach/athletes/")));
-          const label = item.disabled
-            ? `${item.label}، به‌زودی`
-            : item.label;
 
           if (item.disabled) {
             return (
               <button
                 aria-label={label}
-                className="relative flex h-11 cursor-not-allowed items-center justify-center rounded-full text-muted opacity-70"
+                className="relative flex min-h-[3.25rem] cursor-not-allowed flex-col items-center justify-center px-1 text-center text-muted opacity-55"
                 disabled
                 key={item.label}
                 title={label}
                 type="button"
               >
-                {item.icon ? (
-                  <CoachNavIcon className="size-5" name={item.icon} />
-                ) : null}
-                <span className="absolute -top-0.5 rounded-full bg-muted/15 px-1 text-[8px] font-semibold leading-3 text-muted">
-                  به‌زودی
-                </span>
+                {content}
               </button>
             );
           }
@@ -260,16 +196,14 @@ function CoachFloatingNav({ items }: { items: NavItem[] }) {
               aria-current={isActive ? "page" : undefined}
               aria-label={label}
               className={cn(
-                "flex h-11 items-center justify-center rounded-full text-secondary transition-colors duration-200 hover:bg-surface-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-surface",
-                isActive && "bg-action/10 text-action shadow-inner"
+                "relative flex min-h-[3.25rem] flex-col items-center justify-center px-1 text-center text-secondary transition-colors",
+                isActive && "text-accent"
               )}
               href={item.href ?? "#"}
               key={item.label}
               title={label}
             >
-              {item.icon ? (
-                <CoachNavIcon className="size-5" name={item.icon} />
-              ) : null}
+              {content}
             </Link>
           );
         })}
@@ -282,30 +216,43 @@ function RoleAppShell({
   children,
   className,
   items,
-  navigation,
+  maxWidth = "content",
   status,
   title,
   ...props
-}: AppShellProps & { items: NavItem[]; navigation?: ReactNode }) {
+}: AppShellProps & { items: NavItem[] }) {
+  const widthClass =
+    maxWidth === "mobile"
+      ? "max-w-[480px]"
+      : maxWidth === "wide"
+        ? "max-w-5xl"
+        : "max-w-3xl";
+
   return (
     <div className="min-h-dvh bg-background" dir="rtl" {...props}>
-      <header className="sticky top-0 z-30 border-b border-border bg-background/95 px-4 py-3 backdrop-blur sm:px-6">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
-          <p className="font-heading text-ql-card-title text-foreground">
-            {title}
-          </p>
+      <header className="sticky top-0 z-30 bg-background/95 px-4 pb-1.5 pt-2 backdrop-blur sm:px-6">
+        <div className={cn("mx-auto flex items-center justify-between gap-3", widthClass)}>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white shadow-soft">
+              <BrandLogo size="md" tone="dark" variant="mark" />
+            </span>
+            <p className="truncate font-heading text-ql-meta font-bold text-secondary">
+              {title}
+            </p>
+          </div>
           {status ? <div className="shrink-0">{status}</div> : null}
         </div>
       </header>
       <main
         className={cn(
-          "mx-auto flex min-h-[calc(100dvh-57px)] max-w-3xl flex-col px-4 py-4 pb-32 sm:px-6",
+          "mx-auto flex min-h-[calc(100dvh-53px)] flex-col px-4 pb-24 pt-2 sm:px-5",
+          widthClass,
           className
         )}
       >
         {children}
       </main>
-      {navigation ?? <MobileBottomNav items={items} />}
+      <MobileBottomNav items={items} />
     </div>
   );
 }
@@ -318,7 +265,7 @@ export function CoachAppShell({
   return (
     <RoleAppShell
       items={coachNavItems}
-      navigation={<CoachFloatingNav items={coachNavItems} />}
+      maxWidth="mobile"
       status={status}
       title={title}
       {...props}
@@ -334,6 +281,7 @@ export function AthleteAppShell({
   return (
     <RoleAppShell
       items={athleteNavItems}
+      maxWidth="mobile"
       status={status}
       title={title}
       {...props}
@@ -349,7 +297,7 @@ export function AdminShell({
   ...props
 }: AppShellProps) {
   return (
-    <div className="min-h-dvh bg-background md:grid md:grid-cols-[16rem_1fr]" dir="rtl" {...props}>
+    <div className="min-h-dvh bg-background md:grid md:grid-cols-[15rem_1fr]" dir="rtl" {...props}>
       <aside className="border-b border-border bg-shell p-page md:min-h-dvh md:border-b-0 md:border-l">
         <div className="flex items-center justify-between gap-3 md:block">
           <p className="font-heading text-ql-card-title text-foreground">
@@ -360,7 +308,7 @@ export function AdminShell({
         <nav className="mt-4 flex gap-2 overflow-x-auto md:grid">
           {adminNavItems.map((item) => (
             <Link
-              className="min-h-10 shrink-0 rounded-control px-3 py-2 text-ql-body font-medium text-secondary hover:bg-surface-soft hover:text-foreground"
+              className="min-h-10 shrink-0 rounded-control px-3 py-2 text-ql-body font-medium text-secondary hover:bg-surface hover:text-foreground"
               href={item.href ?? "#"}
               key={item.label}
             >
@@ -375,4 +323,3 @@ export function AdminShell({
     </div>
   );
 }
-

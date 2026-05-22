@@ -4,47 +4,36 @@
 
 :root {
   color-scheme: light;
-  --ql-color-background: #f8fafc;
-  --ql-color-shell: #f8fafc;
+  --ql-color-background: #f6f8fb;
+  --ql-color-shell: #f7f9fc;
   --ql-color-surface: #ffffff;
-  --ql-color-surface-soft: #f9fafb;
+  --ql-color-surface-soft: #f8fafc;
   --ql-color-elevated: #ffffff;
-  --ql-color-border: #e2e8f0;
-  --ql-color-text-primary: #0f172a;
-  --ql-color-text-secondary: #475569;
-  --ql-color-text-muted: #64748b;
-  --ql-color-accent-teal: #14b8a6;
-  --ql-color-action-blue: #2563eb;
+  --ql-color-priority: #071426;
+  --ql-color-priority-soft: #0d2036;
+  --ql-color-border: #e7edf4;
+  --ql-color-text-primary: #091326;
+  --ql-color-text-secondary: #516071;
+  --ql-color-text-muted: #7a8797;
+  --ql-color-accent-teal: #10a99a;
+  --ql-color-action-blue: #10a99a;
   --ql-color-success: #22c55e;
   --ql-color-warning: #f59e0b;
   --ql-color-error: #ef4444;
   --ql-space-page: 1rem;
-  --ql-space-card: 1rem;
-  --ql-space-section: 1.5rem;
+  --ql-space-card: 0.875rem;
+  --ql-space-section: 1.125rem;
   --ql-size-control: 2.75rem;
-  --ql-radius-card: 1.25rem;
-  --ql-radius-control: 0.875rem;
+  --ql-radius-card: 1.375rem;
+  --ql-radius-control: 0.9rem;
   --ql-radius-badge: 999px;
   --ql-font-body: Vazirmatn, Inter, ui-sans-serif, system-ui, sans-serif;
   --ql-font-heading: Estedad, Vazirmatn, Inter, ui-sans-serif, system-ui,
     sans-serif;
   --ql-font-latin: Inter, ui-sans-serif, system-ui, sans-serif;
-  --ql-shadow-surface: 0 1px 2px rgb(15 23 42 / 0.04);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color-scheme: dark;
-    --ql-color-background: #0b1220;
-    --ql-color-shell: #07111f;
-    --ql-color-surface: #111827;
-    --ql-color-surface-soft: #161b26;
-    --ql-color-elevated: #1d2430;
-    --ql-color-border: #243042;
-    --ql-color-text-primary: #f8fafc;
-    --ql-color-text-secondary: #cbd5e1;
-    --ql-color-text-muted: #94a3b8;
-  }
+  --ql-shadow-surface: 0 10px 30px rgb(15 23 42 / 0.06);
+  --ql-shadow-soft: 0 2px 12px rgb(15 23 42 / 0.04);
+  --ql-shadow-nav: 0 -10px 30px rgb(15 23 42 / 0.08);
 }
 
 html {
@@ -68,6 +57,13 @@ body {
     "Segoe UI",
     sans-serif;
   text-align: right;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
 }
 
 h1,
