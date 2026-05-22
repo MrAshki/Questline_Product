@@ -27,9 +27,13 @@ import {
   createCoachQuestSession,
   getCoachQuest,
   getCoachVerificationStatus,
+  getSessionAttendance,
   listCoachQuestSessions,
   listQuestParticipants,
+  markSessionAttendance,
   publishCoachQuest,
+  type AttendanceStatus,
+  type CoachAttendanceSession,
   type CoachQuest,
   type CoachQuestSession,
   type CoachQuestStatus,
@@ -63,6 +67,14 @@ type QuestSessionAction = {
   status: UpdateCoachSessionStatusPayload["status"];
   tone?: "primary" | "secondary" | "danger";
 };
+
+type QuestAttendanceState = Record<string, CoachAttendanceSession | null>;
+
+type QuestAttendanceTextState = Record<string, string>;
+
+type QuestAttendanceLoadingState = Record<string, boolean>;
+
+type QuestAttendanceMarkingState = Record<string, AttendanceStatus | "">;
 
 const initialQuestSessionForm: QuestSessionForm = {
   questParticipantId: "",
@@ -135,6 +147,25 @@ const sessionStatusTones: Record<
   NO_SHOW: "danger"
 };
 
+const attendanceOptions: Array<{ value: AttendanceStatus; label: string }> = [
+  { value: "PRESENT", label: "حاضر" },
+  { value: "ABSENT", label: "غایب" },
+  { value: "LATE", label: "دیرکرد" },
+  { value: "EXCUSED", label: "موجه" },
+  { value: "CANCELLED", label: "لغو شده" }
+];
+
+const attendanceTones: Record<
+  AttendanceStatus,
+  "neutral" | "success" | "warning" | "danger" | "accent"
+> = {
+  PRESENT: "success",
+  ABSENT: "danger",
+  LATE: "warning",
+  EXCUSED: "accent",
+  CANCELLED: "neutral"
+};
+
 const questSessionSuccessMessages: Record<
   UpdateCoachSessionStatusPayload["status"],
   string
@@ -178,6 +209,14 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
   const [participantError, setParticipantError] = useState("");
   const [sessionError, setSessionError] = useState("");
   const [success, setSuccess] = useState("");
+  const [attendanceBySessionId, setAttendanceBySessionId] =
+    useState<QuestAttendanceState>({});
+  const [attendanceErrorBySessionId, setAttendanceErrorBySessionId] =
+    useState<QuestAttendanceTextState>({});
+  const [attendanceLoadingBySessionId, setAttendanceLoadingBySessionId] =
+    useState<QuestAttendanceLoadingState>({});
+  const [markingAttendanceBySessionId, setMarkingAttendanceBySessionId] =
+    useState<QuestAttendanceMarkingState>({});
   const [inviteState, setInviteState] =
     useState<CreateQuestParticipantResponse["inviteState"] | null>(null);
   const [pendingAction, setPendingAction] = useState<
@@ -200,6 +239,10 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
         setQuest(null);
         setParticipants([]);
         setQuestSessions([]);
+        setAttendanceBySessionId({});
+        setAttendanceErrorBySessionId({});
+        setAttendanceLoadingBySessionId({});
+        setMarkingAttendanceBySessionId({});
         return;
       }
 
@@ -209,9 +252,12 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
         listCoachQuestSessions(accessToken, questId, { limit: 50 })
       ]);
 
+      const sortedSessions = sortQuestSessions(sessionsResult.items);
+
       setQuest(questResult);
       setParticipants(participantsResult.items);
-      setQuestSessions(sortQuestSessions(sessionsResult.items));
+      setQuestSessions(sortedSessions);
+      void loadAttendanceForSessions(sortedSessions);
       setForm((current) => ({
         ...current,
         phone: current.phone || prefillPhone
@@ -239,9 +285,59 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       listCoachQuestSessions(accessToken, questId, { limit: 50 })
     ]);
 
+    const sortedSessions = sortQuestSessions(sessionsResult.items);
+
     setQuest(questResult);
     setParticipants(participantsResult.items);
-    setQuestSessions(sortQuestSessions(sessionsResult.items));
+    setQuestSessions(sortedSessions);
+    void loadAttendanceForSessions(sortedSessions);
+  }
+
+  async function loadAttendanceForSessions(sessions: CoachQuestSession[]) {
+    const sessionIds = sessions.map((session) => session.id);
+
+    if (!sessionIds.length) {
+      setAttendanceBySessionId({});
+      setAttendanceErrorBySessionId({});
+      setAttendanceLoadingBySessionId({});
+      setMarkingAttendanceBySessionId({});
+      return;
+    }
+
+    setAttendanceErrorBySessionId({});
+    setAttendanceLoadingBySessionId(
+      buildSessionRecord(sessionIds, () => true)
+    );
+
+    const results = await Promise.allSettled(
+      sessions.map((session) => getSessionAttendance(accessToken, session.id))
+    );
+    const nextAttendance: QuestAttendanceState = {};
+    const nextErrors: QuestAttendanceTextState = {};
+
+    results.forEach((result, index) => {
+      const sessionId = sessionIds[index];
+
+      if (!sessionId) {
+        return;
+      }
+
+      if (result.status === "fulfilled") {
+        nextAttendance[sessionId] = result.value;
+        return;
+      }
+
+      nextAttendance[sessionId] = null;
+      nextErrors[sessionId] = readAttendanceError(
+        result.reason instanceof Error ? result.reason.message : ""
+      );
+    });
+
+    setAttendanceBySessionId(nextAttendance);
+    setAttendanceErrorBySessionId(nextErrors);
+    setAttendanceLoadingBySessionId(
+      buildSessionRecord(sessionIds, () => false)
+    );
   }
 
   async function submitLifecycleAction() {
@@ -405,12 +501,22 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     setSuccess("");
 
     try {
-      await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
-        status: action.status
-      });
+      if (session.status === "SCHEDULED" && action.status === "COMPLETED") {
+        await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
+          status: "IN_PROGRESS"
+        });
+        await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
+          status: "COMPLETED"
+        });
+      } else {
+        await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
+          status: action.status
+        });
+      }
       await refreshQuestAndParticipants();
       setSuccess(questSessionSuccessMessages[action.status]);
     } catch (statusError) {
+      await refreshQuestAndParticipants().catch(() => undefined);
       setSessionError(
         statusError instanceof Error
           ? readQuestSessionError(statusError.message)
@@ -418,6 +524,54 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       );
     } finally {
       setIsSessionSubmitting(false);
+    }
+  }
+
+  async function handleAttendanceMark(
+    session: CoachQuestSession,
+    status: AttendanceStatus
+  ) {
+    if (!session.athlete.profileId) {
+      setAttendanceErrorBySessionId((current) => ({
+        ...current,
+        [session.id]: "برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد."
+      }));
+      return;
+    }
+
+    setMarkingAttendanceBySessionId((current) => ({
+      ...current,
+      [session.id]: status
+    }));
+    setAttendanceErrorBySessionId((current) => ({
+      ...current,
+      [session.id]: ""
+    }));
+    setSuccess("");
+
+    try {
+      const updatedAttendance = await markSessionAttendance(
+        accessToken,
+        session.id,
+        { status }
+      );
+      setAttendanceBySessionId((current) => ({
+        ...current,
+        [session.id]: updatedAttendance
+      }));
+      setSuccess("حضور و غیاب ثبت شد.");
+    } catch (attendanceError) {
+      setAttendanceErrorBySessionId((current) => ({
+        ...current,
+        [session.id]: readAttendanceError(
+          attendanceError instanceof Error ? attendanceError.message : ""
+        )
+      }));
+    } finally {
+      setMarkingAttendanceBySessionId((current) => ({
+        ...current,
+        [session.id]: ""
+      }));
     }
   }
 
@@ -491,7 +645,14 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
             quest={quest}
             sessionError={sessionError}
             sessions={questSessions}
+            attendanceBySessionId={attendanceBySessionId}
+            attendanceErrorBySessionId={attendanceErrorBySessionId}
+            attendanceLoadingBySessionId={attendanceLoadingBySessionId}
+            markingAttendanceBySessionId={markingAttendanceBySessionId}
             onChange={updateSessionForm}
+            onAttendanceMark={(session, status) =>
+              void handleAttendanceMark(session, status)
+            }
             onStatusAction={(session, action) =>
               void handleQuestSessionStatusAction(session, action)
             }
@@ -774,9 +935,14 @@ function ParticipantItem({
 }
 
 function QuestSessionsCard({
+  attendanceBySessionId,
+  attendanceErrorBySessionId,
+  attendanceLoadingBySessionId,
   eligibleParticipants,
   form,
   isSubmitting,
+  markingAttendanceBySessionId,
+  onAttendanceMark,
   onChange,
   onStatusAction,
   onSubmit,
@@ -785,9 +951,17 @@ function QuestSessionsCard({
   sessionError,
   sessions
 }: {
+  attendanceBySessionId: QuestAttendanceState;
+  attendanceErrorBySessionId: QuestAttendanceTextState;
+  attendanceLoadingBySessionId: QuestAttendanceLoadingState;
   eligibleParticipants: QuestParticipant[];
   form: QuestSessionForm;
   isSubmitting: boolean;
+  markingAttendanceBySessionId: QuestAttendanceMarkingState;
+  onAttendanceMark: (
+    session: CoachQuestSession,
+    status: AttendanceStatus
+  ) => void;
   onChange: (field: keyof QuestSessionForm, value: string) => void;
   onStatusAction: (session: CoachQuestSession, action: QuestSessionAction) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
@@ -905,10 +1079,17 @@ function QuestSessionsCard({
         {sessions.length ? (
           sessions.map((session) => (
             <QuestSessionItem
+              attendance={attendanceBySessionId[session.id] ?? null}
+              attendanceError={attendanceErrorBySessionId[session.id] ?? ""}
+              isAttendanceLoading={
+                attendanceLoadingBySessionId[session.id] ?? false
+              }
               isSubmitting={isSubmitting}
               key={session.id}
+              markingAttendance={markingAttendanceBySessionId[session.id] ?? ""}
               participants={participants}
               session={session}
+              onAttendanceMark={onAttendanceMark}
               onStatusAction={onStatusAction}
             />
           ))
@@ -923,17 +1104,32 @@ function QuestSessionsCard({
 }
 
 function QuestSessionItem({
+  attendance,
+  attendanceError,
+  isAttendanceLoading,
   isSubmitting,
+  markingAttendance,
+  onAttendanceMark,
   onStatusAction,
   participants,
   session
 }: {
+  attendance: CoachAttendanceSession | null;
+  attendanceError: string;
+  isAttendanceLoading: boolean;
   isSubmitting: boolean;
+  markingAttendance: AttendanceStatus | "";
+  onAttendanceMark: (
+    session: CoachQuestSession,
+    status: AttendanceStatus
+  ) => void;
   onStatusAction: (session: CoachQuestSession, action: QuestSessionAction) => void;
   participants: QuestParticipant[];
   session: CoachQuestSession;
 }) {
   const actions = readQuestSessionActions(session.status);
+  const currentAttendanceStatus = attendance?.attendance?.status ?? null;
+  const isAttendanceLocked = !session.athlete.profileId;
   const participant = findParticipantForSession(participants, session);
 
   return (
@@ -960,9 +1156,75 @@ function QuestSessionItem({
         </Badge>
       </div>
 
+      <div className="mt-3 rounded-control border border-border/70 bg-white px-3 py-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-ql-body font-semibold text-foreground">
+              حضور و غیاب
+            </p>
+            <p className="mt-1 text-ql-meta text-muted">
+              بعد از تکمیل جریان بازخورد، فرم نظر‌سنجی برای ورزشکار فعال می‌شود.
+            </p>
+          </div>
+          <Badge
+            tone={
+              currentAttendanceStatus
+                ? attendanceTones[currentAttendanceStatus]
+                : "neutral"
+            }
+          >
+            {isAttendanceLoading
+              ? "در حال دریافت"
+              : currentAttendanceStatus
+                ? readAttendanceLabel(currentAttendanceStatus)
+                : "ثبت نشده"}
+          </Badge>
+        </div>
+
+        {isAttendanceLocked ? (
+          <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-meta text-secondary">
+            برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.
+          </p>
+        ) : null}
+
+        {attendanceError ? (
+          <p className="mt-3 rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-ql-meta text-danger">
+            {attendanceError}
+          </p>
+        ) : null}
+
+        <div className="mt-3 flex flex-wrap gap-2">
+          {attendanceOptions.map((option) => {
+            const isActive = currentAttendanceStatus === option.value;
+            const isMarking = markingAttendance === option.value;
+
+            return (
+              <button
+                className={[
+                  "min-h-9 rounded-control border px-3 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                  isActive
+                    ? "border-action bg-action text-white"
+                    : "border-border bg-surface text-secondary"
+                ].join(" ")}
+                disabled={
+                  isAttendanceLocked ||
+                  isAttendanceLoading ||
+                  Boolean(markingAttendance)
+                }
+                key={option.value}
+                onClick={() => onAttendanceMark(session, option.value)}
+                type="button"
+              >
+                {isMarking ? "در حال ثبت..." : option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
-          className="inline-flex min-h-10 items-center justify-center rounded-control border border-border bg-white px-3 text-ql-meta font-semibold text-secondary shadow-soft"
+          className="inline-flex min-h-10 items-center justify-center rounded-control border border-action bg-action px-3 text-ql-meta font-semibold text-white shadow-soft"
           href={`/coach/sessions/${session.id}`}
         >
           جزئیات و حضور
@@ -1096,6 +1358,16 @@ function sortQuestSessions(sessions: CoachQuestSession[]) {
   );
 }
 
+function buildSessionRecord<T>(
+  sessionIds: string[],
+  readValue: (sessionId: string) => T
+): Record<string, T> {
+  return sessionIds.reduce<Record<string, T>>((record, sessionId) => {
+    record[sessionId] = readValue(sessionId);
+    return record;
+  }, {});
+}
+
 function readParticipantDisplayName(participant: QuestParticipant) {
   return (
     participant.localDisplayName ||
@@ -1115,6 +1387,13 @@ function readSessionAthleteName(session: CoachQuestSession) {
   );
 }
 
+function readAttendanceLabel(status: AttendanceStatus) {
+  return (
+    attendanceOptions.find((option) => option.value === status)?.label ??
+    "ثبت شده"
+  );
+}
+
 function findParticipantForSession(
   participants: QuestParticipant[],
   session: CoachQuestSession
@@ -1128,6 +1407,7 @@ function readQuestSessionActions(status: SessionStatus): QuestSessionAction[] {
   if (status === "SCHEDULED") {
     return [
       { label: "شروع جلسه", status: "IN_PROGRESS" },
+      { label: "تکمیل جلسه", status: "COMPLETED" },
       { label: "لغو", status: "CANCELLED", tone: "danger" },
       { label: "عدم حضور", status: "NO_SHOW", tone: "secondary" }
     ];
@@ -1135,7 +1415,7 @@ function readQuestSessionActions(status: SessionStatus): QuestSessionAction[] {
 
   if (status === "IN_PROGRESS") {
     return [
-      { label: "تکمیل", status: "COMPLETED" },
+      { label: "تکمیل جلسه", status: "COMPLETED" },
       { label: "لغو", status: "CANCELLED", tone: "danger" }
     ];
   }
@@ -1395,6 +1675,39 @@ function readQuestSessionError(message: string) {
   }
 
   return "عملیات جلسه کوئست انجام نشد. دوباره تلاش کن.";
+}
+
+function readAttendanceError(message: string) {
+  const lowerMessage = message.toLowerCase();
+
+  if (
+    lowerMessage.includes("athlete profile") ||
+    lowerMessage.includes("profile is required")
+  ) {
+    return "برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.";
+  }
+
+  if (
+    lowerMessage.includes("forbidden") ||
+    lowerMessage.includes("required") ||
+    lowerMessage.includes("verification")
+  ) {
+    return "دسترسی ثبت حضور برای این حساب فعال نیست.";
+  }
+
+  if (
+    lowerMessage.includes("unauthorized") ||
+    lowerMessage.includes("token") ||
+    lowerMessage.includes("auth")
+  ) {
+    return "برای ثبت حضور دوباره وارد حساب شو.";
+  }
+
+  if (lowerMessage.includes("not found")) {
+    return "جلسه پیدا نشد یا به این حساب تعلق ندارد.";
+  }
+
+  return "ثبت حضور انجام نشد. دوباره تلاش کن.";
 }
 
 function readParticipantError(message: string) {
