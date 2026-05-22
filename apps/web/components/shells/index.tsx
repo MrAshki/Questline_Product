@@ -47,7 +47,7 @@ const coachNavItems: NavItem[] = [
 const athleteNavItems: NavItem[] = [
   { href: "/athlete/dashboard", icon: "home", label: "خانه" },
   { href: "/athlete/sessions", icon: "calendar-days", label: "جلسات" },
-  { disabled: true, icon: "credit-card", label: "پرداخت‌ها" },
+  { href: "/athlete/quests", icon: "calendar-clock", label: "کوئست‌ها" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
   { disabled: true, icon: "more-horizontal", label: "بیشتر" }
 ];
@@ -149,11 +149,14 @@ function isNavItemActive(pathname: string, item: NavItem) {
   }
 
   return (
-    (item.href === "/coach/athletes" && pathname.startsWith("/coach/athletes/")) ||
+    (item.href === "/coach/athletes" &&
+      pathname.startsWith("/coach/athletes/")) ||
     (item.href === "/coach/sessions" &&
       (pathname.startsWith("/coach/sessions/") ||
         pathname === "/coach/attendance")) ||
-    (item.href === "/athlete/sessions" && pathname.startsWith("/athlete/sessions/"))
+    (item.href === "/athlete/sessions" &&
+      pathname.startsWith("/athlete/sessions/")) ||
+    (item.href === "/athlete/quests" && pathname.startsWith("/athlete/quests/"))
   );
 }
 

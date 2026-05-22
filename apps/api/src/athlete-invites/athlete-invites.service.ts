@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { CoachAthleteConnectionStatus, Prisma, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import type { SafeUser } from "../users/users.service";
+import { type SafeUser, UsersService } from "../users/users.service";
 import {
   AthleteInviteDecision,
   type RespondAthleteInviteDto
@@ -30,7 +30,10 @@ type AthleteInviteWithRelations = Prisma.CoachAthleteConnectionGetPayload<{
 
 @Injectable()
 export class AthleteInvitesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService
+  ) {}
 
   async list(user: SafeUser) {
     this.assertAthlete(user);
@@ -70,15 +73,10 @@ export class AthleteInvitesService {
       throw new ForbiddenException("Invite cannot be changed in this status");
     }
 
-    const athleteProfile = await this.prisma.athleteProfile.findFirst({
-      where: {
-        userId: user.id,
-        deletedAt: null
-      },
-      select: {
-        id: true
-      }
-    });
+    const athleteProfile = await this.usersService.ensureAthleteProfileForUser(
+      user.id
+    );
+    const acceptedAt = connection.acceptedAt ?? new Date();
     const updatedConnection =
       await this.prisma.coachAthleteConnection.update({
         where: {
@@ -91,7 +89,7 @@ export class AthleteInvitesService {
                 athleteUserId: connection.athleteUserId ?? user.id,
                 athleteProfileId:
                   connection.athleteProfileId ?? athleteProfile?.id,
-                acceptedAt: connection.acceptedAt ?? new Date()
+                acceptedAt
               }
             : {
                 status: CoachAthleteConnectionStatus.REJECTED,
@@ -99,6 +97,20 @@ export class AthleteInvitesService {
               },
         include: athleteInviteInclude
       });
+
+    if (dto.decision === AthleteInviteDecision.ACCEPTED && athleteProfile?.id) {
+      await this.prisma.questParticipant.updateMany({
+        where: {
+          phone: user.mobile,
+          deletedAt: null,
+          athleteProfileId: null
+        },
+        data: {
+          athleteUserId: user.id,
+          athleteProfileId: athleteProfile.id
+        }
+      });
+    }
 
     return this.toInviteResponse(updatedConnection);
   }

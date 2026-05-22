@@ -32,6 +32,13 @@ const athleteDashboardVisualFallback = {
       title: "برنامه تمرین"
     },
     {
+      description: "کوئست‌های عمومی و دعوت‌های خصوصی خودت را ببین.",
+      href: "/athlete/quests",
+      icon: "spark",
+      label: "کوئست‌ها",
+      title: "کوئست‌ها"
+    },
+    {
       description: "اگر دعوت تازه‌ای داری، از اینجا بررسی کن.",
       href: "/athlete/invites",
       icon: "spark",
@@ -100,7 +107,9 @@ function AthleteDashboardContent({ user }: { user: SafeUser }) {
 
       <section className="grid gap-2.5">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="px-1 text-ql-card-title text-foreground">پیام‌های جدید</h2>
+          <h2 className="px-1 text-ql-card-title text-foreground">
+            پیام‌های جدید
+          </h2>
           <Link className="text-ql-meta font-semibold text-action" href="/athlete/invites">
             مشاهده همه
           </Link>

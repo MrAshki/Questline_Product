@@ -18,7 +18,7 @@ import {
   UserRole
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import type { SafeUser } from "../users/users.service";
+import { type SafeUser, UsersService } from "../users/users.service";
 import type { CreateCoachQuestDto } from "./dto/create-coach-quest.dto";
 import type { CreateQuestParticipantDto } from "./dto/create-quest-participant.dto";
 import type { ListCoachQuestsDto } from "./dto/list-coach-quests.dto";
@@ -112,7 +112,10 @@ type InviteState =
 
 @Injectable()
 export class CoachQuestsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService
+  ) {}
 
   async create(user: SafeUser, dto: CreateCoachQuestDto) {
     const coachProfile = await this.readApprovedCoachProfile(user);
@@ -429,14 +432,41 @@ export class CoachQuestsService {
       })
     ]);
     const now = new Date();
+    const linkedAthleteUser =
+      activeConnection?.athleteUser ?? athleteUser ?? null;
+    const ensuredAthleteProfile =
+      linkedAthleteUser?.role === UserRole.ATHLETE
+        ? await this.usersService.ensureAthleteProfileForUser(
+            linkedAthleteUser.id
+          )
+        : null;
+    const athleteUserId = activeConnection?.athleteUserId ?? athleteUser?.id;
+    const athleteProfileId =
+      activeConnection?.athleteProfileId ??
+      ensuredAthleteProfile?.id ??
+      readActiveAthleteProfileId(athleteUser);
+
+    if (
+      activeConnection &&
+      ((!activeConnection.athleteUserId && athleteUserId) ||
+        (!activeConnection.athleteProfileId && athleteProfileId))
+    ) {
+      await this.prisma.coachAthleteConnection.update({
+        where: { id: activeConnection.id },
+        data: {
+          athleteUserId: activeConnection.athleteUserId ?? athleteUserId,
+          athleteProfileId:
+            activeConnection.athleteProfileId ?? athleteProfileId
+        }
+      });
+    }
+
     const participant = await this.prisma.questParticipant.create({
       data: {
         coachQuestId: quest.id,
         coachAthleteConnectionId: activeConnection?.id,
-        athleteUserId: activeConnection?.athleteUserId ?? athleteUser?.id,
-        athleteProfileId:
-          activeConnection?.athleteProfileId ??
-          readActiveAthleteProfileId(athleteUser),
+        athleteUserId,
+        athleteProfileId,
         phone,
         localDisplayName: this.readParticipantDisplayName({
           dtoName: dto.localDisplayName,

@@ -326,6 +326,8 @@ export type CoachTrainingSession = {
   cancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
+  athleteUserId?: string | null;
+  athleteProfileId?: string | null;
   relationship: {
     id: string;
     localDisplayName: string;
@@ -519,6 +521,45 @@ export type AthleteTrainingSession = {
 
 export type AthleteSessionsListResponse = {
   items: AthleteTrainingSession[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type AthleteQuestParticipantSummary = {
+  id: string;
+  status: QuestParticipantStatus;
+  paymentStatus: QuestParticipantPaymentStatus;
+  source: QuestParticipantSource;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  activatedAt: string | null;
+  cancelledAt: string | null;
+};
+
+export type AthleteQuest = {
+  id: string;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  visibility: CoachQuestVisibility;
+  status: CoachQuestStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  capacity: number | null;
+  priceAmount: string | null;
+  currencyCode: string;
+  sportDiscipline: SportDisciplineOption;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  participant: AthleteQuestParticipantSummary | null;
+};
+
+export type AthleteQuestListResponse = {
+  items: AthleteQuest[];
   page: number;
   limit: number;
   total: number;
@@ -1270,6 +1311,44 @@ export async function listAthleteSessions(
 
 export async function getAthleteSession(accessToken: string, id: string) {
   return request<AthleteTrainingSession>(`/athlete/sessions/${id}`, {
+    accessToken
+  });
+}
+
+export async function listAthleteQuests(
+  accessToken: string,
+  query: {
+    sportDisciplineId?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.sportDisciplineId) {
+    searchParams.set("sportDisciplineId", query.sportDisciplineId);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<AthleteQuestListResponse>(`/athlete/quests${suffix}`, {
+    accessToken
+  });
+}
+
+export async function getAthleteQuest(
+  accessToken: string,
+  questId: string
+) {
+  return request<AthleteQuest>(`/athlete/quests/${questId}`, {
     accessToken
   });
 }

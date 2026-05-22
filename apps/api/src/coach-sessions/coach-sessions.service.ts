@@ -54,9 +54,15 @@ const questSessionQuestSelect = {
   visibility: true
 } satisfies Prisma.CoachQuestSelect;
 
-const questSessionParticipantInclude = {
+const questSessionParticipantSelect = {
+  id: true,
+  status: true,
+  paymentStatus: true,
+  coachAthleteConnectionId: true,
+  athleteUserId: true,
+  athleteProfileId: true,
   coachAthleteConnection: true
-} satisfies Prisma.QuestParticipantInclude;
+} satisfies Prisma.QuestParticipantSelect;
 
 type SessionWithRelations = Prisma.TrainingSessionGetPayload<{
   include: typeof sessionInclude;
@@ -71,7 +77,7 @@ type QuestSessionQuest = Prisma.CoachQuestGetPayload<{
 }>;
 
 type QuestSessionParticipant = Prisma.QuestParticipantGetPayload<{
-  include: typeof questSessionParticipantInclude;
+  select: typeof questSessionParticipantSelect;
 }>;
 
 type SessionEligibleConnection = {
@@ -310,20 +316,24 @@ export class CoachSessionsService {
     );
 
     await this.assertNoSessionOverlap({
-      athleteUserId: connection.athleteUserId,
+      athleteUserId: connection.athleteUserId ?? participant.athleteUserId,
       coachAthleteConnectionId: connection.id,
       endsAt,
       phone: connection.phone,
       startsAt
     });
 
+    const athleteUserId = connection.athleteUserId ?? participant.athleteUserId;
+    const athleteProfileId =
+      connection.athleteProfileId ?? participant.athleteProfileId;
+
     const session = await this.prisma.trainingSession.create({
       data: {
         coachProfileId: coachProfile.id,
         coachAthleteConnectionId: connection.id,
         coachQuestId: quest.id,
-        athleteUserId: connection.athleteUserId,
-        athleteProfileId: connection.athleteProfileId,
+        athleteUserId,
+        athleteProfileId,
         sportDisciplineId: quest.sportDisciplineId,
         startsAt,
         endsAt,
@@ -504,7 +514,7 @@ export class CoachSessionsService {
         coachQuestId,
         deletedAt: null
       },
-      include: questSessionParticipantInclude
+      select: questSessionParticipantSelect
     });
 
     if (!participant) {
@@ -747,6 +757,8 @@ export class CoachSessionsService {
       cancelledAt: session.cancelledAt,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
+      athleteUserId: session.athleteUserId,
+      athleteProfileId: session.athleteProfileId,
       relationship: {
         id: session.coachAthleteConnection.id,
         localDisplayName: session.coachAthleteConnection.localDisplayName,
