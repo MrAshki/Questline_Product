@@ -16,3 +16,7 @@ review-*.md
 
 # TypeScript build cache
 *.tsbuildinfo
+
+*review*.md
+mvp-*-screenshots/
+ui-foundation-polish-review.md
