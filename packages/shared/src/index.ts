@@ -128,6 +128,58 @@ export const ATTENDANCE_STATUSES = {
 export type AttendanceStatus =
   (typeof ATTENDANCE_STATUSES)[keyof typeof ATTENDANCE_STATUSES];
 
+export const COACH_QUEST_VISIBILITIES = {
+  PUBLIC: "PUBLIC",
+  PRIVATE: "PRIVATE"
+} as const;
+
+export type CoachQuestVisibility =
+  (typeof COACH_QUEST_VISIBILITIES)[keyof typeof COACH_QUEST_VISIBILITIES];
+
+export const COACH_QUEST_STATUSES = {
+  DRAFT: "DRAFT",
+  PUBLISHED: "PUBLISHED",
+  ACTIVE: "ACTIVE",
+  COMPLETED: "COMPLETED",
+  CLOSED: "CLOSED",
+  CANCELLED: "CANCELLED"
+} as const;
+
+export type CoachQuestStatus =
+  (typeof COACH_QUEST_STATUSES)[keyof typeof COACH_QUEST_STATUSES];
+
+export const QUEST_PARTICIPANT_SOURCES = {
+  PUBLIC_REGISTRATION: "PUBLIC_REGISTRATION",
+  PRIVATE_INVITE: "PRIVATE_INVITE",
+  COACH_ADDED: "COACH_ADDED"
+} as const;
+
+export type QuestParticipantSource =
+  (typeof QUEST_PARTICIPANT_SOURCES)[keyof typeof QUEST_PARTICIPANT_SOURCES];
+
+export const QUEST_PARTICIPANT_STATUSES = {
+  INVITED: "INVITED",
+  PENDING_PAYMENT: "PENDING_PAYMENT",
+  ACTIVE: "ACTIVE",
+  PAUSED: "PAUSED",
+  COMPLETED: "COMPLETED",
+  CANCELLED: "CANCELLED",
+  REJECTED: "REJECTED"
+} as const;
+
+export type QuestParticipantStatus =
+  (typeof QUEST_PARTICIPANT_STATUSES)[keyof typeof QUEST_PARTICIPANT_STATUSES];
+
+export const QUEST_PARTICIPANT_PAYMENT_STATUSES = {
+  PENDING: "PENDING",
+  PAID: "PAID",
+  WAIVED: "WAIVED",
+  CANCELLED: "CANCELLED"
+} as const;
+
+export type QuestParticipantPaymentStatus =
+  (typeof QUEST_PARTICIPANT_PAYMENT_STATUSES)[keyof typeof QUEST_PARTICIPANT_PAYMENT_STATUSES];
+
 export const PAYMENT_STATUSES = {
   PENDING: "PENDING",
   PAID: "PAID",
