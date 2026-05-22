@@ -222,7 +222,7 @@ function AdminCoachVerificationDetailContent({
   }
 
   return (
-    <main className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <main className="flex flex-1 flex-col gap-4 py-3" dir="rtl">
       <PageHeader
         kicker="بررسی مربی"
         title={coachName || "جزئیات درخواست"}

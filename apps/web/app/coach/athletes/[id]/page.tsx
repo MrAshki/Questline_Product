@@ -78,7 +78,7 @@ const placeholderCards = [
 
 export default function CoachAthleteDetailPage() {
   return (
-    <CoachAppShell title="جزئیات دعوت">
+    <CoachAppShell maxWidth="mobile" title="جزئیات دعوت">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachAthleteDetailContent accessToken={accessToken} />
@@ -233,7 +233,7 @@ function CoachAthleteDetailContent({ accessToken }: { accessToken: string }) {
   const isPendingSetup = athlete?.status === "PENDING_SETUP";
 
   return (
-    <div className="flex flex-col gap-section">
+    <div className="flex flex-col gap-4">
       <PageHeader
         kicker="ورزشکاران"
         title={athlete?.localDisplayName || "جزئیات دعوت"}

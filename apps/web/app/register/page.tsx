@@ -65,7 +65,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section py-4" dir="rtl">
+      <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
@@ -85,7 +85,7 @@ export default function RegisterPage() {
         ) : null}
 
         <Card>
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          <form className="space-y-3" onSubmit={handleSubmit}>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
               {copy.email}
               <Input

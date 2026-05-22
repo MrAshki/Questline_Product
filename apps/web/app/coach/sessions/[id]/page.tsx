@@ -65,7 +65,7 @@ const successMessages: Record<ManualSessionStatus, string> = {
 
 export default function CoachSessionDetailPage() {
   return (
-    <CoachAppShell title="جزئیات جلسه">
+    <CoachAppShell maxWidth="mobile" title="جزئیات جلسه">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachSessionDetailContent accessToken={accessToken} />
@@ -169,7 +169,7 @@ function CoachSessionDetailContent({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-section">
+    <div className="flex flex-col gap-4">
       <PageHeader
         kicker="جلسات"
         title={athleteName}
@@ -236,11 +236,11 @@ function SessionOverviewCard({
     session.athlete.displayName || session.athlete.publicName || "";
 
   return (
-    <Card>
+    <Card className="border-priority/10 bg-priority text-white shadow-surface">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-ql-card-title text-foreground">نمای کلی جلسه</p>
-          <p className="mt-1 text-ql-body text-secondary">
+          <p className="text-ql-card-title text-white">نمای کلی جلسه</p>
+          <p className="mt-1 text-ql-body text-white/70">
             {session.sportDiscipline.nameFa}
           </p>
         </div>
@@ -410,7 +410,7 @@ function SessionDetailLoadingState() {
   return (
     <div className="grid gap-3">
       <LoadingSkeleton />
-      <LoadingSkeleton className="h-52 w-full" />
+      <LoadingSkeleton className="h-40 w-full" />
       <LoadingSkeleton className="h-28 w-full" />
     </div>
   );
@@ -426,9 +426,9 @@ function InfoLine({
   value: string;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/70 pb-2 last:border-b-0 last:pb-0">
-      <span className="text-ql-meta text-muted">{label}</span>
-      <span className="text-left text-ql-body font-medium text-foreground" dir={dir}>
+    <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2 last:border-b-0 last:pb-0">
+      <span className="text-ql-meta text-white/60">{label}</span>
+      <span className="text-left text-ql-body font-medium text-white" dir={dir}>
         {value}
       </span>
     </div>

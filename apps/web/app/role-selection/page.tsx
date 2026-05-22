@@ -51,7 +51,7 @@ const roles: Array<{
 export default function RoleSelectionPage() {
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-section py-4" dir="rtl">
+      <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
         <PageHeader
           description={copy.subtitle}
           kicker={copy.kicker}
@@ -151,13 +151,13 @@ function RoleSelectionContent({
       ) : null}
 
       {!successRole ? (
-        <div className="grid gap-3">
+        <div className="grid gap-2.5">
           {roles.map((role) => {
             const isSelected = selectedRole === role.value;
 
             return (
               <button
-                className="min-h-24 rounded-card border border-border/90 bg-surface p-card text-right shadow-surface transition-colors disabled:cursor-not-allowed disabled:opacity-60 data-[selected=true]:border-action data-[selected=true]:bg-surface-soft"
+                className="min-h-[4.75rem] rounded-card border border-border/90 bg-surface p-card text-right shadow-surface transition-colors disabled:cursor-not-allowed disabled:opacity-60 data-[selected=true]:border-action data-[selected=true]:bg-accent/5"
                 data-selected={isSelected}
                 disabled={isSubmitting}
                 key={role.value}

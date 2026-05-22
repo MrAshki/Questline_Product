@@ -204,7 +204,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-section">
+    <div className="flex flex-col gap-4">
       <PageHeader
         kicker="مرکز مربی"
         title="دعوت ورزشکار"
@@ -219,7 +219,7 @@ function CoachAthletesContent({ accessToken }: { accessToken: string }) {
       {isLoading ? (
         <div className="grid gap-3">
           <LoadingSkeleton />
-          <LoadingSkeleton className="h-40 w-full" />
+          <LoadingSkeleton className="h-32 w-full" />
         </div>
       ) : null}
 
@@ -504,7 +504,7 @@ function VerificationRequiredState({
   verification: CoachVerificationStatusResponse | null;
 }) {
   return (
-    <Card className="border-warning/30 bg-warning/10">
+    <Card className="border-warning/25 bg-warning/5">
       <Badge tone="warning">احراز هویت مربی لازم است</Badge>
       <p className="mt-3 text-ql-card-title text-foreground">
         برای دعوت ورزشکار و استفاده از امکانات عملیاتی، ابتدا مدارک و اطلاعات مربی را تکمیل کن.

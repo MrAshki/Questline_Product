@@ -57,7 +57,7 @@ const statusTones: Record<
 
 export default function AthleteInvitesPage() {
   return (
-    <AuthShell className="max-w-3xl">
+    <AuthShell className="max-w-[480px]">
       <RequireRole allowedRoles={["ATHLETE"]}>
         {({ accessToken }) => (
           <AthleteInvitesContent accessToken={accessToken} />
@@ -138,7 +138,7 @@ function AthleteInvitesContent({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <div className="flex flex-1 flex-col gap-4 py-3" dir="rtl">
       <PageHeader
         kicker="خانه ورزشکار"
         title="دعوت‌ها"

@@ -45,7 +45,7 @@ const athleteConflictFollowUpMessage =
 
 export default function NewCoachSessionPage() {
   return (
-    <CoachAppShell title="جلسه جدید">
+    <CoachAppShell maxWidth="mobile" title="جلسه جدید">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <NewCoachSessionContent accessToken={accessToken} />
@@ -162,7 +162,7 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
   const isApproved = verification?.verification.status === "APPROVED";
 
   return (
-    <div className="flex flex-col gap-section">
+    <div className="flex flex-col gap-4">
       <PageHeader
         kicker="مرکز مربی"
         title="جلسه جدید"
@@ -180,7 +180,7 @@ function NewCoachSessionContent({ accessToken }: { accessToken: string }) {
       {isLoading ? (
         <div className="grid gap-3">
           <LoadingSkeleton />
-          <LoadingSkeleton className="h-56 w-full" />
+          <LoadingSkeleton className="h-40 w-full" />
         </div>
       ) : null}
 
@@ -285,7 +285,7 @@ function CreateSessionForm({
 }) {
   return (
     <Card>
-      <form className="grid gap-4" onSubmit={onSubmit}>
+      <form className="grid gap-3" onSubmit={onSubmit}>
         {formError ? (
           <Toast description={formError} title="خطا" tone="danger" />
         ) : null}

@@ -195,7 +195,7 @@ function CoachVerificationContent({ accessToken }: { accessToken: string }) {
   }, [accessToken]);
 
   return (
-    <div className="flex flex-1 flex-col gap-section py-4" dir="rtl">
+    <div className="flex flex-1 flex-col gap-4 py-3" dir="rtl">
       <PageHeader
         description={copy.description}
         kicker={copy.kicker}
