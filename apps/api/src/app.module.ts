@@ -7,6 +7,7 @@ import { HealthController } from "./health.controller";
 import { AttendanceModule } from "./attendance/attendance.module";
 import { AuthModule } from "./auth/auth.module";
 import { CoachAthletesModule } from "./coach-athletes/coach-athletes.module";
+import { CoachQuestsModule } from "./coach-quests/coach-quests.module";
 import { CoachRenewalAlertsModule } from "./coach-renewal-alerts/coach-renewal-alerts.module";
 import { CoachSessionsModule } from "./coach-sessions/coach-sessions.module";
 import { CoachVerificationModule } from "./coach-verification/coach-verification.module";
@@ -21,6 +22,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     AuthModule,
     CoachVerificationModule,
     CoachAthletesModule,
+    CoachQuestsModule,
     CoachSessionsModule,
     CoachRenewalAlertsModule,
     AttendanceModule,
