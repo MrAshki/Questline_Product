@@ -114,6 +114,12 @@ const workspaceCards: DashboardCard[] = [
     gated: true
   },
   {
+    title: "کوئست‌ساز",
+    description: "ساخت کوئست عمومی یا اختصاصی برای مسیر تمرین.",
+    href: "/coach/quests/new",
+    gated: true
+  },
+  {
     title: "احراز هویت",
     description: "وضعیت مدارک و بررسی حساب مربی.",
     href: "/coach/verification"
