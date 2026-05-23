@@ -39,7 +39,7 @@ function cn(...classes: Array<string | false | null | undefined>) {
 const coachNavItems: NavItem[] = [
   { href: "/coach/dashboard", icon: "home", label: "امروز" },
   { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
-  { href: "/coach/sessions", icon: "calendar-clock", label: "جلسات" },
+  { href: "/coach/quests", icon: "calendar-clock", label: "کوئست‌ها" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
   { href: "/coach/verification", icon: "more-horizontal", label: "بیشتر" }
 ];
@@ -151,9 +151,8 @@ function isNavItemActive(pathname: string, item: NavItem) {
   return (
     (item.href === "/coach/athletes" &&
       pathname.startsWith("/coach/athletes/")) ||
-    (item.href === "/coach/sessions" &&
-      (pathname.startsWith("/coach/sessions/") ||
-        pathname === "/coach/attendance")) ||
+    (item.href === "/coach/quests" &&
+      pathname.startsWith("/coach/quests/")) ||
     (item.href === "/athlete/sessions" &&
       pathname.startsWith("/athlete/sessions/")) ||
     (item.href === "/athlete/quests" && pathname.startsWith("/athlete/quests/"))
