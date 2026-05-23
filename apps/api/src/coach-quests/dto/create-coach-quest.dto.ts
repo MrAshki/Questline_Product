@@ -29,6 +29,11 @@ export class CreateCoachQuestDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(32)
+  athletePhone?: string;
+
+  @IsString()
+  @IsOptional()
   @MaxLength(280)
   summary?: string | null;
 

@@ -31,6 +31,7 @@ import { parsePersianDateTime } from "../../../../lib/persian-date";
 
 type FormState = {
   visibility: CoachQuestVisibility;
+  athletePhone: string;
   title: string;
   sportDisciplineId: string;
   summary: string;
@@ -48,6 +49,7 @@ type FormState = {
 
 const initialForm: FormState = {
   visibility: "PRIVATE",
+  athletePhone: "",
   title: "",
   sportDisciplineId: "",
   summary: "",
@@ -127,6 +129,7 @@ function NewCoachQuestContent({ accessToken }: { accessToken: string }) {
         setForm((current) => ({
           ...current,
           visibility: "PRIVATE",
+          athletePhone: relationshipResult.phone,
           sportDisciplineId: relationshipResult.sportDiscipline.id,
           capacity: "1"
         }));
@@ -319,6 +322,18 @@ function CreateQuestForm({
               ))}
             </select>
           </Field>
+
+          {form.visibility === "PRIVATE" ? (
+            <Field label="شماره موبایل ورزشکار">
+              <Input
+                dir="ltr"
+                inputMode="tel"
+                placeholder="09xxxxxxxxx"
+                value={form.athletePhone}
+                onChange={(event) => onChange("athletePhone", event.target.value)}
+              />
+            </Field>
+          ) : null}
 
           <Field label="خلاصه">
             <Input
@@ -515,6 +530,20 @@ function buildPayload(form: FormState):
     return { ok: false, error: "انتخاب رشته ورزشی لازم است." };
   }
 
+  if (form.visibility === "PRIVATE" && !form.athletePhone.trim()) {
+    return {
+      ok: false,
+      error: "برای کوئست اختصاصی، شماره موبایل ورزشکار الزامی است."
+    };
+  }
+
+  if (
+    form.visibility === "PRIVATE" &&
+    !/^\+?\d{10,15}$/.test(form.athletePhone.trim())
+  ) {
+    return { ok: false, error: "شماره موبایل ورزشکار معتبر نیست." };
+  }
+
   if (!form.summary.trim() && !form.description.trim()) {
     return { ok: false, error: "خلاصه یا جزئیات کوئست لازم است." };
   }
@@ -589,6 +618,8 @@ function buildPayload(form: FormState):
       title: form.title.trim(),
       sportDisciplineId: form.sportDisciplineId,
       visibility: form.visibility,
+      athletePhone:
+        form.visibility === "PRIVATE" ? form.athletePhone.trim() : undefined,
       summary: form.summary.trim() || null,
       description: form.description.trim() || null,
       locationText: form.locationText.trim() || null,

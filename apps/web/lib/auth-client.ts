@@ -536,6 +536,7 @@ export type CreateCoachQuestPayload = {
   title: string;
   sportDisciplineId: string;
   visibility?: CoachQuestVisibility;
+  athletePhone?: string;
   summary?: string | null;
   description?: string | null;
   locationText?: string | null;

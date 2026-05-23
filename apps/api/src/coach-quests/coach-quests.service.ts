@@ -131,6 +131,13 @@ export class CoachQuestsService {
     const coachProfile = await this.readApprovedCoachProfile(user);
     const title = this.normalizeRequiredText(dto.title, "Quest title is required");
     const visibility = dto.visibility ?? CoachQuestVisibility.PRIVATE;
+    const athletePhone =
+      visibility === CoachQuestVisibility.PRIVATE
+        ? this.normalizeRequiredText(
+            dto.athletePhone ?? "",
+            "Athlete phone is required for private quests"
+          )
+        : undefined;
     const startsAt = this.parseOptionalDate(dto.startsAt);
     const endsAt = this.parseOptionalDate(dto.endsAt);
 
@@ -158,6 +165,19 @@ export class CoachQuestsService {
       } satisfies Prisma.CoachQuestUncheckedCreateInput,
       include: questInclude
     });
+
+    if (athletePhone) {
+      await this.createPrivateQuestParticipant({
+        coachProfileId: coachProfile.id,
+        phone: athletePhone,
+        questId: quest.id,
+        sportDisciplineId: quest.sportDisciplineId
+      });
+
+      return this.toQuestResponse(
+        await this.readOwnedQuestOrThrow(coachProfile.id, quest.id)
+      );
+    }
 
     return this.toQuestResponse(quest);
   }
@@ -724,6 +744,95 @@ export class CoachQuestsService {
     if (activeParticipantCount >= quest.capacity) {
       throw new ConflictException("Quest capacity is full");
     }
+  }
+
+  private async createPrivateQuestParticipant({
+    coachProfileId,
+    phone,
+    questId,
+    sportDisciplineId
+  }: {
+    coachProfileId: string;
+    phone: string;
+    questId: string;
+    sportDisciplineId: string;
+  }) {
+    await this.assertNoBlockingDuplicateParticipant(questId, phone);
+
+    const [athleteUser, activeConnection] = await Promise.all([
+      this.prisma.user.findFirst({
+        where: {
+          mobile: phone,
+          role: UserRole.ATHLETE,
+          deletedAt: null
+        },
+        include: {
+          athleteProfile: true
+        }
+      }),
+      this.prisma.coachAthleteConnection.findFirst({
+        where: {
+          coachProfileId,
+          phone,
+          sportDisciplineId,
+          status: CoachAthleteConnectionStatus.ACTIVE,
+          deletedAt: null
+        },
+        include: {
+          athleteUser: true,
+          athleteProfile: true
+        }
+      })
+    ]);
+    const linkedAthleteUser =
+      activeConnection?.athleteUser ?? athleteUser ?? null;
+    const ensuredAthleteProfile =
+      linkedAthleteUser?.role === UserRole.ATHLETE
+        ? await this.usersService.ensureAthleteProfileForUser(
+            linkedAthleteUser.id
+          )
+        : null;
+    const athleteUserId =
+      activeConnection?.athleteUserId ??
+      (athleteUser?.role === UserRole.ATHLETE ? athleteUser.id : undefined);
+    const athleteProfileId =
+      activeConnection?.athleteProfileId ??
+      ensuredAthleteProfile?.id ??
+      readActiveAthleteProfileId(athleteUser);
+
+    if (
+      activeConnection &&
+      ((!activeConnection.athleteUserId && athleteUserId) ||
+        (!activeConnection.athleteProfileId && athleteProfileId))
+    ) {
+      await this.prisma.coachAthleteConnection.update({
+        where: { id: activeConnection.id },
+        data: {
+          athleteUserId: activeConnection.athleteUserId ?? athleteUserId,
+          athleteProfileId:
+            activeConnection.athleteProfileId ?? athleteProfileId
+        }
+      });
+    }
+
+    await this.prisma.questParticipant.create({
+      data: {
+        coachQuestId: questId,
+        coachAthleteConnectionId: activeConnection?.id,
+        athleteUserId,
+        athleteProfileId,
+        phone,
+        localDisplayName: this.readParticipantDisplayName({
+          activeConnection,
+          athleteUser,
+          dtoName: undefined
+        }),
+        source: QuestParticipantSource.PRIVATE_INVITE,
+        status: QuestParticipantStatus.INVITED,
+        paymentStatus: QuestParticipantPaymentStatus.PENDING,
+        invitedAt: new Date()
+      } satisfies Prisma.QuestParticipantUncheckedCreateInput
+    });
   }
 
   private assertDraftQuest(quest: QuestWithRelations) {
