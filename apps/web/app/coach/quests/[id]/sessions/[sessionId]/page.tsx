@@ -21,56 +21,49 @@ import {
   getCoachQuest,
   getCoachQuestSession,
   getCoachVerificationStatus,
-  getSessionAttendance,
-  listCoachQuestSessions,
-  markSessionAttendance,
+  markQuestSessionAttendance,
   type AttendanceStatus,
-  type CoachAttendanceSession,
   type CoachQuest,
-  type CoachQuestSession,
+  type CoachQuestSessionDetailResponse,
+  type CoachQuestSessionParticipant,
   type CoachVerificationStatusResponse,
-  type SessionStatus,
+  type QuestSessionStatus,
   updateCoachQuestSessionStatus
 } from "../../../../../../lib/auth-client";
 
 type AttendanceSelection = Extract<
   AttendanceStatus,
-  "PRESENT" | "ABSENT" | "EXCUSED"
+  "PRESENT" | "ABSENT" | "LATE" | "EXCUSED"
 >;
 
-type AttendanceBySessionId = Record<string, CoachAttendanceSession | null>;
+type AttendanceSelectionByParticipantId = Record<string, AttendanceSelection | "">;
+type AttendanceErrorByParticipantId = Record<string, string>;
 
-type AttendanceSelectionBySessionId = Record<string, AttendanceSelection | "">;
-
-type AttendanceErrorBySessionId = Record<string, string>;
-
-const sessionStatusLabels: Record<SessionStatus, string> = {
-  SCHEDULED: "برنامه‌ریزی‌شده",
-  IN_PROGRESS: "در حال انجام",
-  COMPLETED: "تکمیل‌شده",
-  CANCELLED: "لغو‌شده",
-  NO_SHOW: "عدم حضور"
+const sessionStatusLabels: Record<QuestSessionStatus, string> = {
+  SCHEDULED: "زمان‌بندی‌شده",
+  IN_PROGRESS: "در حال برگزاری",
+  COMPLETED: "پایان‌یافته",
+  CANCELLED: "لغو شده"
 };
 
 const sessionStatusTones: Record<
-  SessionStatus,
+  QuestSessionStatus,
   "neutral" | "success" | "warning" | "danger" | "accent"
 > = {
   SCHEDULED: "accent",
   IN_PROGRESS: "warning",
   COMPLETED: "success",
-  CANCELLED: "danger",
-  NO_SHOW: "danger"
+  CANCELLED: "danger"
 };
 
 const attendanceOptions: Array<{
   value: AttendanceSelection;
   label: string;
-  marker: string;
 }> = [
-  { value: "PRESENT", label: "حاضر", marker: "✓" },
-  { value: "ABSENT", label: "غایب", marker: "×" },
-  { value: "EXCUSED", label: "هماهنگ‌شده", marker: "!" }
+  { value: "PRESENT", label: "حاضر" },
+  { value: "ABSENT", label: "غایب" },
+  { value: "LATE", label: "دیرکرد" },
+  { value: "EXCUSED", label: "هماهنگ‌شده" }
 ];
 
 const attendanceLabels: Record<AttendanceStatus, string> = {
@@ -94,7 +87,7 @@ const attendanceTones: Record<
 
 export default function CoachQuestSessionDetailPage() {
   return (
-    <CoachAppShell maxWidth="mobile" title="جزئیات این جلسه">
+    <CoachAppShell maxWidth="mobile" title="جزئیات جلسه">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => (
           <CoachQuestSessionDetailContent accessToken={accessToken} />
@@ -116,19 +109,16 @@ function CoachQuestSessionDetailContent({
   const [verification, setVerification] =
     useState<CoachVerificationStatusResponse | null>(null);
   const [quest, setQuest] = useState<CoachQuest | null>(null);
-  const [session, setSession] = useState<CoachQuestSession | null>(null);
-  const [groupSessions, setGroupSessions] = useState<CoachQuestSession[]>([]);
-  const [attendanceBySessionId, setAttendanceBySessionId] =
-    useState<AttendanceBySessionId>({});
-  const [attendanceSelectionBySessionId, setAttendanceSelectionBySessionId] =
-    useState<AttendanceSelectionBySessionId>({});
-  const [submittedAttendanceBySessionId, setSubmittedAttendanceBySessionId] =
-    useState<AttendanceSelectionBySessionId>({});
-  const [coordinatedAbsenceNote, setCoordinatedAbsenceNote] = useState("");
-  const [activeExcusedSessionId, setActiveExcusedSessionId] = useState("");
+  const [detail, setDetail] =
+    useState<CoachQuestSessionDetailResponse | null>(null);
+  const [selectedStatuses, setSelectedStatuses] =
+    useState<AttendanceSelectionByParticipantId>({});
+  const [attendanceErrors, setAttendanceErrors] =
+    useState<AttendanceErrorByParticipantId>({});
+  const [activeExcusedParticipantId, setActiveExcusedParticipantId] =
+    useState("");
+  const [excusedReason, setExcusedReason] = useState("");
   const [error, setError] = useState("");
-  const [attendanceErrorBySessionId, setAttendanceErrorBySessionId] =
-    useState<AttendanceErrorBySessionId>({});
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
@@ -140,7 +130,7 @@ function CoachQuestSessionDetailContent({
   async function loadPage() {
     setIsLoading(true);
     setError("");
-    setAttendanceErrorBySessionId({});
+    setAttendanceErrors({});
     setSuccess("");
 
     try {
@@ -149,31 +139,24 @@ function CoachQuestSessionDetailContent({
 
       if (verificationResult.verification.status !== "APPROVED") {
         setQuest(null);
-        setSession(null);
-        setGroupSessions([]);
-        setAttendanceBySessionId({});
+        setDetail(null);
+        setSelectedStatuses({});
         return;
       }
 
-      const [questResult, sessionResult, sessionsResult] = await Promise.all([
+      const [questResult, detailResult] = await Promise.all([
         getCoachQuest(accessToken, questId),
-        getCoachQuestSession(accessToken, questId, sessionId),
-        listCoachQuestSessions(accessToken, questId, { limit: 100 })
+        getCoachQuestSession(accessToken, questId, sessionId)
       ]);
-      const siblingSessions = sessionsResult.items
-        .filter((item) => isSameQuestSessionGroup(item, sessionResult))
-        .sort(compareQuestSessionsByAthlete);
 
       setQuest(questResult);
-      setSession(sessionResult);
-      setGroupSessions(siblingSessions.length ? siblingSessions : [sessionResult]);
-
-      await loadAttendanceForSessions(siblingSessions.length ? siblingSessions : [sessionResult]);
+      setDetail(detailResult);
+      setSelectedStatuses(readInitialAttendanceSelections(detailResult));
     } catch (pageError) {
       setError(
         pageError instanceof Error
           ? readFriendlyError(pageError.message)
-          : "جزئیات این جلسه دریافت نشد."
+          : "جزئیات جلسه دریافت نشد."
       );
     } finally {
       setIsLoading(false);
@@ -196,74 +179,15 @@ function CoachQuestSessionDetailContent({
   }, [success]);
 
   const isApproved = verification?.verification.status === "APPROVED";
-  const displayedGroupSessions = groupSessions.length
-    ? groupSessions
-    : session
-      ? [session]
-      : [];
-  const isAttendanceEditable = displayedGroupSessions.some(
-    (item) => item.status === "IN_PROGRESS"
-  );
-  const hasScheduledSessions = displayedGroupSessions.some(
-    (item) => item.status === "SCHEDULED"
-  );
-  const isSessionClosed =
-    displayedGroupSessions.length > 0 &&
-    displayedGroupSessions.every(
-      (item) =>
-        item.status === "COMPLETED" ||
-        item.status === "CANCELLED" ||
-        item.status === "NO_SHOW"
-    );
-
-  async function loadAttendanceForSessions(sessions: CoachQuestSession[]) {
-    const results = await Promise.allSettled(
-      sessions.map((item) => getSessionAttendance(accessToken, item.id))
-    );
-    const nextAttendance: AttendanceBySessionId = {};
-    const nextSelections: AttendanceSelectionBySessionId = {};
-    const nextSubmitted: AttendanceSelectionBySessionId = {};
-    const nextErrors: AttendanceErrorBySessionId = {};
-
-    results.forEach((result, index) => {
-      const item = sessions[index];
-
-      if (!item) {
-        return;
-      }
-
-      if (result.status === "fulfilled") {
-        const selectedStatus = readSelectableAttendanceStatus(
-          result.value.attendance?.status
-        );
-
-        nextAttendance[item.id] = result.value;
-        nextSelections[item.id] = selectedStatus;
-        nextSubmitted[item.id] = selectedStatus;
-        return;
-      }
-
-      nextAttendance[item.id] = null;
-      nextSelections[item.id] = "";
-      nextSubmitted[item.id] = "";
-      nextErrors[item.id] =
-        result.reason instanceof Error
-          ? readAttendanceError(result.reason.message)
-          : "وضعیت حضور و غیاب دریافت نشد.";
-    });
-
-    setAttendanceBySessionId(nextAttendance);
-    setAttendanceSelectionBySessionId(nextSelections);
-    setSubmittedAttendanceBySessionId(nextSubmitted);
-    setAttendanceErrorBySessionId(nextErrors);
-  }
+  const session = detail?.session ?? null;
+  const participants = detail?.participants ?? [];
+  const isInProgress = session?.status === "IN_PROGRESS";
+  const isScheduled = session?.status === "SCHEDULED";
+  const isClosed =
+    session?.status === "COMPLETED" || session?.status === "CANCELLED";
 
   async function handleStartSession() {
-    const scheduledSessions = displayedGroupSessions.filter(
-      (item) => item.status === "SCHEDULED"
-    );
-
-    if (!quest || !scheduledSessions.length) {
+    if (!session || !quest || session.status !== "SCHEDULED") {
       return;
     }
 
@@ -272,104 +196,98 @@ function CoachQuestSessionDetailContent({
     setSuccess("");
 
     try {
-      const updatedSessions = await Promise.all(
-        scheduledSessions.map((item) =>
-          updateCoachQuestSessionStatus(accessToken, quest.id, item.id, {
-            status: "IN_PROGRESS"
-          })
-        )
+      const updatedSession = await updateCoachQuestSessionStatus(
+        accessToken,
+        quest.id,
+        session.id,
+        { status: "IN_PROGRESS" }
       );
-      const updatedById = new Map(
-        updatedSessions.map((updatedSession) => [updatedSession.id, updatedSession])
-      );
-
-      setGroupSessions((current) =>
-        current.map((item) => updatedById.get(item.id) ?? item)
-      );
-      setSession((current) =>
-        current ? updatedById.get(current.id) ?? current : current
+      setDetail((current) =>
+        current ? { ...current, session: updatedSession } : current
       );
       setSuccess("جلسه شروع شد.");
     } catch (statusError) {
       setError(
         statusError instanceof Error
           ? readStatusError(statusError.message)
-          : "شروع جلسه انجام نشد. دوباره تلاش کن."
+          : "شروع جلسه انجام نشد."
       );
     } finally {
       setIsStatusSubmitting(false);
     }
   }
 
-  async function submitAttendance() {
-    const editableSessions = displayedGroupSessions.filter(
-      (item) => item.status === "IN_PROGRESS"
-    );
-
-    if (!editableSessions.length || !isAttendanceEditable) {
+  async function handleCompleteSession() {
+    if (!session || !quest) {
       return;
     }
 
-    const missingSelection = editableSessions.find(
-      (item) => !attendanceSelectionBySessionId[item.id]
-    );
+    if (!session.attendanceSummary.isComplete) {
+      setError("برای پایان جلسه، حضور همه ورزشکاران باید ثبت شود.");
+      return;
+    }
 
-    if (missingSelection) {
-      setAttendanceErrorBySessionId((current) => ({
-        ...current,
-        [missingSelection.id]: "وضعیت حضور و غیاب را انتخاب کن."
-      }));
+    setIsStatusSubmitting(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      await updateCoachQuestSessionStatus(accessToken, quest.id, session.id, {
+        status: "COMPLETED"
+      });
+      router.push(`/coach/quests/${quest.id}`);
+    } catch (statusError) {
+      setError(
+        statusError instanceof Error
+          ? readStatusError(statusError.message)
+          : "پایان جلسه انجام نشد."
+      );
+    } finally {
+      setIsStatusSubmitting(false);
+    }
+  }
+
+  async function markAttendance(
+    participant: CoachQuestSessionParticipant,
+    status: AttendanceSelection,
+    reason?: string
+  ) {
+    if (!session || !quest || session.status !== "IN_PROGRESS") {
       return;
     }
 
     setIsAttendanceSubmitting(true);
-    setAttendanceErrorBySessionId({});
+    setAttendanceErrors((current) => ({
+      ...current,
+      [participant.questParticipantId]: ""
+    }));
     setSuccess("");
 
     try {
-      const updatedAttendances = await Promise.all(
-        editableSessions.map((item) => {
-          const selectedStatus = attendanceSelectionBySessionId[
-            item.id
-          ] as AttendanceSelection;
-
-          return markSessionAttendance(accessToken, item.id, {
-            status: selectedStatus,
-            ...(selectedStatus === "EXCUSED" && coordinatedAbsenceNote.trim()
-              ? { note: coordinatedAbsenceNote.trim() }
-              : {})
-          });
-        })
+      const updatedDetail = await markQuestSessionAttendance(
+        accessToken,
+        quest.id,
+        session.id,
+        participant.questParticipantId,
+        {
+          status,
+          ...(status === "EXCUSED" && reason?.trim()
+            ? { excusedReason: reason.trim() }
+            : {})
+        }
       );
 
-      setAttendanceBySessionId((current) => ({
-        ...current,
-        ...Object.fromEntries(
-          updatedAttendances.map((updatedAttendance) => [
-            updatedAttendance.session.id,
-            updatedAttendance
-          ])
-        )
-      }));
-      setSubmittedAttendanceBySessionId((current) => ({
-        ...current,
-        ...Object.fromEntries(
-          editableSessions.map((item) => [
-            item.id,
-            attendanceSelectionBySessionId[item.id] ?? ""
-          ])
-        )
-      }));
+      setDetail(updatedDetail);
+      setSelectedStatuses(readInitialAttendanceSelections(updatedDetail));
       setSuccess("حضور و غیاب ثبت شد.");
-    } catch (submitError) {
-      const message =
-        submitError instanceof Error
-          ? readAttendanceError(submitError.message)
-          : "ثبت حضور و غیاب انجام نشد. دوباره تلاش کن.";
-
-      setAttendanceErrorBySessionId(
-        Object.fromEntries(editableSessions.map((item) => [item.id, message]))
-      );
+    } catch (attendanceError) {
+      setAttendanceErrors((current) => ({
+        ...current,
+        [participant.questParticipantId]:
+          attendanceError instanceof Error
+            ? readAttendanceError(attendanceError.message)
+            : "ثبت حضور و غیاب انجام نشد."
+      }));
     } finally {
       setIsAttendanceSubmitting(false);
     }
@@ -379,7 +297,7 @@ function CoachQuestSessionDetailContent({
     <div className="flex flex-col gap-4">
       <PageHeader
         kicker="کوئست"
-        title="جزئیات این جلسه"
+        title="جزئیات جلسه"
         description={quest?.title ?? "مدیریت جلسه کوئست"}
         action={
           <Link
@@ -410,46 +328,54 @@ function CoachQuestSessionDetailContent({
         <VerificationLockedState verification={verification} />
       ) : null}
 
-      {!isLoading && isApproved && session ? (
+      {!isLoading && isApproved && session && detail ? (
         <>
           {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
-          {hasScheduledSessions ? (
+
+          {isScheduled ? (
             <SessionActionCard
               isSubmitting={isStatusSubmitting}
               onCancel={() => setIsCancelSessionConfirmOpen(true)}
               onStart={() => void handleStartSession()}
             />
           ) : null}
-          {isSessionClosed ? (
+
+          {isClosed ? (
             <p className="rounded-card border border-border bg-surface-soft px-card py-3 text-ql-body text-secondary">
-              این جلسه بسته شده است.
+              این جلسه در وضعیت نهایی است و فقط برای مشاهده نمایش داده می‌شود.
             </p>
           ) : null}
-          <SessionSummaryCard session={session} />
+
+          <SessionSummaryCard detail={detail} />
+
           <AttendancePanel
-            attendanceBySessionId={attendanceBySessionId}
-            attendanceErrorBySessionId={attendanceErrorBySessionId}
-            isDisabled={!isAttendanceEditable || isAttendanceSubmitting}
+            errors={attendanceErrors}
+            isDisabled={!isInProgress || isAttendanceSubmitting}
             isSubmitting={isAttendanceSubmitting}
-            onEndSession={() => router.push(`/coach/quests/${questId}`)}
-            onOpenExcusedModal={(rowSessionId) => {
-              setActiveExcusedSessionId(rowSessionId);
+            onComplete={() => void handleCompleteSession()}
+            onOpenExcusedModal={(participantId) => {
+              setActiveExcusedParticipantId(participantId);
+              setExcusedReason("");
               setIsExcusedModalOpen(true);
             }}
-            selectedStatuses={attendanceSelectionBySessionId}
-            sessions={displayedGroupSessions}
-            submittedStatuses={submittedAttendanceBySessionId}
-            onSelectStatus={(rowSessionId, status) => {
-              setAttendanceSelectionBySessionId((current) => ({
+            onSelectStatus={(participant, status) => {
+              if (status === "EXCUSED") {
+                setActiveExcusedParticipantId(participant.questParticipantId);
+                setExcusedReason("");
+                setIsExcusedModalOpen(true);
+                return;
+              }
+
+              setSelectedStatuses((current) => ({
                 ...current,
-                [rowSessionId]: status
+                [participant.questParticipantId]: status
               }));
-              setAttendanceErrorBySessionId((current) => ({
-                ...current,
-                [rowSessionId]: ""
-              }));
+              void markAttendance(participant, status);
             }}
-            onSubmit={() => void submitAttendance()}
+            participants={participants}
+            selectedStatuses={selectedStatuses}
+            sessionStatus={session.status}
+            summary={session.attendanceSummary}
           />
         </>
       ) : null}
@@ -459,22 +385,25 @@ function CoachQuestSessionDetailContent({
         onBack={() => setIsCancelSessionConfirmOpen(false)}
         onContinue={() => router.push("/coach/support/session-cancellation")}
       />
+
       <ExcusedAttendanceModal
-        note={coordinatedAbsenceNote}
+        note={excusedReason}
         open={isExcusedModalOpen}
         onBack={() => setIsExcusedModalOpen(false)}
-        onNoteChange={setCoordinatedAbsenceNote}
+        onNoteChange={setExcusedReason}
         onSubmit={() => {
-          if (activeExcusedSessionId) {
-            setAttendanceSelectionBySessionId((current) => ({
+          const participant = participants.find(
+            (item) => item.questParticipantId === activeExcusedParticipantId
+          );
+
+          if (participant) {
+            setSelectedStatuses((current) => ({
               ...current,
-              [activeExcusedSessionId]: "EXCUSED"
+              [participant.questParticipantId]: "EXCUSED"
             }));
-            setAttendanceErrorBySessionId((current) => ({
-              ...current,
-              [activeExcusedSessionId]: ""
-            }));
+            void markAttendance(participant, "EXCUSED", excusedReason);
           }
+
           setIsExcusedModalOpen(false);
         }}
       />
@@ -498,10 +427,270 @@ function SessionActionCard({
           {isSubmitting ? "در حال شروع..." : "شروع جلسه"}
         </Button>
         <Button disabled={isSubmitting} variant="danger" onClick={onCancel}>
-          لغو کلاس
+          لغو جلسه
         </Button>
       </div>
     </Card>
+  );
+}
+
+function SessionSummaryCard({
+  detail
+}: {
+  detail: CoachQuestSessionDetailResponse;
+}) {
+  const { session } = detail;
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-ql-card-title text-foreground">خلاصه جلسه</p>
+          <p className="mt-1 text-ql-meta text-secondary">
+            {detail.quest.title}
+          </p>
+        </div>
+        <Badge tone={sessionStatusTones[session.status]}>
+          {sessionStatusLabels[session.status]}
+        </Badge>
+      </div>
+
+      <div className="mt-4 grid gap-3">
+        <InfoLine label="تاریخ" value={formatDate(session.startsAt)} />
+        <InfoLine
+          dir="ltr"
+          label="زمان"
+          value={`${formatTime(session.startsAt)} - ${formatTime(session.endsAt)}`}
+        />
+        <InfoLine label="مکان جلسه" value={session.locationText || "ثبت نشده"} />
+        <InfoLine label="آدرس جلسه" value={session.addressText || "ثبت نشده"} />
+        <InfoLine
+          label="ملاحظات این جلسه"
+          value={session.considerations || "ملاحظاتی ثبت نشده است."}
+        />
+      </div>
+    </Card>
+  );
+}
+
+function AttendancePanel({
+  errors,
+  isDisabled,
+  isSubmitting,
+  onComplete,
+  onOpenExcusedModal,
+  onSelectStatus,
+  participants,
+  selectedStatuses,
+  sessionStatus,
+  summary
+}: {
+  errors: AttendanceErrorByParticipantId;
+  isDisabled: boolean;
+  isSubmitting: boolean;
+  onComplete: () => void;
+  onOpenExcusedModal: (participantId: string) => void;
+  onSelectStatus: (
+    participant: CoachQuestSessionParticipant,
+    status: AttendanceSelection
+  ) => void;
+  participants: CoachQuestSessionParticipant[];
+  selectedStatuses: AttendanceSelectionByParticipantId;
+  sessionStatus: QuestSessionStatus;
+  summary: CoachQuestSessionDetailResponse["session"]["attendanceSummary"];
+}) {
+  const isReadOnly =
+    sessionStatus === "COMPLETED" || sessionStatus === "CANCELLED";
+  const canComplete = sessionStatus === "IN_PROGRESS" && summary.isComplete;
+
+  return (
+    <Card>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-ql-card-title text-foreground">حضور و غیاب</p>
+          <p className="mt-1 text-ql-meta text-secondary">
+            برای هر ورزشکار وضعیت همین جلسه را ثبت کن.
+          </p>
+        </div>
+        <Badge tone={summary.isComplete ? "success" : "neutral"}>
+          {toPersianNumber(summary.marked)} از {toPersianNumber(summary.total)}
+        </Badge>
+      </div>
+
+      {sessionStatus === "SCHEDULED" ? (
+        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
+          برای ثبت حضور و غیاب، ابتدا جلسه را شروع کن.
+        </p>
+      ) : null}
+
+      {isReadOnly ? (
+        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
+          حضور و غیاب این جلسه فقط برای مشاهده نمایش داده می‌شود.
+        </p>
+      ) : null}
+
+      <div className="mt-3 grid gap-2">
+        {participants.map((participant) => {
+          const currentStatus = participant.attendance?.status ?? null;
+          const selectedStatus =
+            selectedStatuses[participant.questParticipantId] ?? "";
+          const rowError = errors[participant.questParticipantId] ?? "";
+          const isRowDisabled = isDisabled || isReadOnly;
+
+          return (
+            <div
+              className="grid gap-3 rounded-control border border-border/70 bg-white px-3 py-3"
+              key={participant.questParticipantId}
+            >
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action/10 text-ql-body font-bold text-action">
+                    {readParticipantName(participant).slice(0, 1)}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="truncate text-ql-body font-semibold text-foreground">
+                      {readParticipantName(participant)}
+                    </p>
+                    <p className="mt-1 text-ql-meta text-muted" dir="ltr">
+                      {participant.phone}
+                    </p>
+                  </div>
+                </div>
+                {currentStatus ? (
+                  <Badge tone={attendanceTones[currentStatus]}>
+                    {attendanceLabels[currentStatus]}
+                  </Badge>
+                ) : (
+                  <Badge tone="neutral">حضور هنوز ثبت نشده</Badge>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                {attendanceOptions.map((option) => {
+                  const isSelected = selectedStatus === option.value;
+
+                  return (
+                    <button
+                      className={[
+                        "inline-flex min-h-9 items-center justify-center rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                        readAttendanceOptionClass(option.value, isSelected)
+                      ].join(" ")}
+                      disabled={isRowDisabled}
+                      key={option.value}
+                      onClick={() => {
+                        if (option.value === "EXCUSED") {
+                          onOpenExcusedModal(participant.questParticipantId);
+                          return;
+                        }
+
+                        onSelectStatus(participant, option.value);
+                      }}
+                      type="button"
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {participant.attendance?.excusedReason ? (
+                <p className="rounded-control bg-surface-soft px-3 py-2 text-ql-meta text-secondary">
+                  {participant.attendance.excusedReason}
+                </p>
+              ) : null}
+
+              {rowError ? (
+                <p className="text-ql-meta text-danger">{rowError}</p>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+
+      {sessionStatus === "IN_PROGRESS" ? (
+        <div className="mt-3 grid gap-2">
+          <Button
+            className="w-full"
+            disabled={!canComplete || isSubmitting}
+            variant="secondary"
+            onClick={onComplete}
+          >
+            پایان جلسه
+          </Button>
+          {!summary.isComplete ? (
+            <p className="text-center text-ql-meta text-muted">
+              برای پایان جلسه، حضور همه ورزشکاران باید ثبت شود.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
+function CancelSessionModal({
+  onBack,
+  onContinue,
+  open
+}: {
+  onBack: () => void;
+  onContinue: () => void;
+  open: boolean;
+}) {
+  return (
+    <Modal
+      description={
+        <span className="whitespace-pre-line">
+          {
+            "برای لغو جلسه در این مرحله، درخواست پشتیبانی ثبت می‌شود.\nلغو مستقیم جلسه در جریان بعدی کامل می‌شود."
+          }
+        </span>
+      }
+      open={open}
+      title="لغو جلسه"
+    >
+      <div className="grid grid-cols-2 gap-3">
+        <Button variant="secondary" onClick={onBack}>
+          بازگشت
+        </Button>
+        <Button variant="danger" onClick={onContinue}>
+          ادامه
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+function ExcusedAttendanceModal({
+  note,
+  onBack,
+  onNoteChange,
+  onSubmit,
+  open
+}: {
+  note: string;
+  onBack: () => void;
+  onNoteChange: (value: string) => void;
+  onSubmit: () => void;
+  open: boolean;
+}) {
+  return (
+    <Modal open={open} title="هماهنگ‌شده">
+      <div className="grid gap-3">
+        <Textarea
+          maxLength={500}
+          placeholder="دلیل هماهنگی یا موجه بودن غیبت"
+          value={note}
+          onChange={(event) => onNoteChange(event.target.value)}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onBack}>
+            بازگشت
+          </Button>
+          <Button onClick={onSubmit}>ثبت</Button>
+        </div>
+      </div>
+    </Modal>
   );
 }
 
@@ -529,292 +718,11 @@ function FloatingSuccessToast({
             onClick={onClear}
             type="button"
           >
-            بازگشت تغییرات
+            بستن
           </button>
         </div>
       </div>
     </div>
-  );
-}
-
-function SessionSummaryCard({ session }: { session: CoachQuestSession }) {
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-ql-card-title text-foreground">خلاصه جلسه</p>
-          <p className="mt-1 text-ql-meta text-secondary">
-            {session.sportDiscipline.nameFa}
-          </p>
-        </div>
-        <Badge tone={sessionStatusTones[session.status]}>
-          {sessionStatusLabels[session.status]}
-        </Badge>
-      </div>
-
-      <div className="mt-4 grid gap-3">
-        <InfoLine label="تاریخ" value={formatDate(session.startsAt)} />
-        <InfoLine
-          dir="ltr"
-          label="زمان"
-          value={`${formatTime(session.startsAt)} - ${formatTime(session.endsAt)}`}
-        />
-        <InfoLine label="شرکت‌کننده" value={readSessionAthleteName(session)} />
-        <InfoLine
-          label="یادداشت مربی"
-          value={session.coachNote || "یادداشتی ثبت نشده است."}
-        />
-      </div>
-    </Card>
-  );
-}
-
-function AttendancePanel({
-  attendanceBySessionId,
-  attendanceErrorBySessionId,
-  isDisabled,
-  isSubmitting,
-  onEndSession,
-  onOpenExcusedModal,
-  onSelectStatus,
-  onSubmit,
-  selectedStatuses,
-  sessions,
-  submittedStatuses
-}: {
-  attendanceBySessionId: AttendanceBySessionId;
-  attendanceErrorBySessionId: AttendanceErrorBySessionId;
-  isDisabled: boolean;
-  isSubmitting: boolean;
-  onEndSession: () => void;
-  onOpenExcusedModal: (sessionId: string) => void;
-  onSelectStatus: (sessionId: string, status: AttendanceSelection) => void;
-  onSubmit: () => void;
-  selectedStatuses: AttendanceSelectionBySessionId;
-  sessions: CoachQuestSession[];
-  submittedStatuses: AttendanceSelectionBySessionId;
-}) {
-  const hasInProgressSession = sessions.some(
-    (session) => session.status === "IN_PROGRESS"
-  );
-  const hasScheduledSession = sessions.some(
-    (session) => session.status === "SCHEDULED"
-  );
-  const isEverySessionClosed =
-    sessions.length > 0 &&
-    sessions.every(
-      (session) =>
-        session.status === "COMPLETED" ||
-        session.status === "CANCELLED" ||
-        session.status === "NO_SHOW"
-    );
-  const canEndSession =
-    hasInProgressSession &&
-    sessions
-      .filter((session) => session.status === "IN_PROGRESS")
-      .every((session) => {
-        const currentStatus =
-          attendanceBySessionId[session.id]?.attendance?.status ?? null;
-
-        return (
-          Boolean(currentStatus) &&
-          Boolean(selectedStatuses[session.id]) &&
-          submittedStatuses[session.id] === selectedStatuses[session.id]
-        );
-      });
-
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-ql-card-title text-foreground">حضور و غیاب</p>
-          <p className="mt-1 text-ql-meta text-secondary">
-            برای هر ورزشکار، وضعیت همین جلسه را ثبت کن.
-          </p>
-        </div>
-        <Badge tone="neutral">{toPersianNumber(sessions.length)} ورزشکار</Badge>
-      </div>
-
-      {hasScheduledSession ? (
-        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
-          برای ثبت حضور و غیاب، ابتدا جلسه را شروع کن.
-        </p>
-      ) : null}
-
-      {isEverySessionClosed ? (
-        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
-          این جلسه بسته شده است.
-        </p>
-      ) : null}
-
-      <div className="mt-3 grid gap-2">
-        {sessions.map((session) => {
-          const currentAttendance =
-            attendanceBySessionId[session.id]?.attendance ?? null;
-          const currentStatus = currentAttendance?.status ?? null;
-          const selectedStatus = selectedStatuses[session.id] ?? "";
-          const isProfileMissing = !readSessionAthleteProfileId(session);
-          const rowError = attendanceErrorBySessionId[session.id] ?? "";
-          const isRowDisabled =
-            isDisabled || isProfileMissing || session.status !== "IN_PROGRESS";
-
-          return (
-            <div
-              className="flex flex-col gap-3 rounded-control border border-border/70 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-              key={session.id}
-            >
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action/10 text-ql-body font-bold text-action">
-                  {readSessionAthleteName(session).slice(0, 1)}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-ql-body font-semibold text-foreground">
-                    {readSessionAthleteName(session)}
-                  </p>
-                  <p className="mt-1 text-ql-meta text-muted">
-                    {currentStatus
-                      ? attendanceLabels[currentStatus]
-                      : "حضور و غیاب ثبت نشده"}
-                  </p>
-                  {rowError ? (
-                    <p className="mt-1 text-ql-meta text-danger">{rowError}</p>
-                  ) : null}
-                  {isProfileMissing ? (
-                    <p className="mt-1 text-ql-meta text-danger">
-                      پروفایل ورزشکار متصل نیست.
-                    </p>
-                  ) : null}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 sm:w-auto">
-                {attendanceOptions.map((option) => {
-                  const isSelected = selectedStatus === option.value;
-
-                  return (
-                    <button
-                      className={[
-                        "inline-flex min-h-9 items-center justify-center gap-1 rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                        readAttendanceOptionClass(option.value, isSelected)
-                      ].join(" ")}
-                      disabled={isRowDisabled}
-                      key={option.value}
-                      onClick={() => {
-                        if (option.value === "EXCUSED") {
-                          onOpenExcusedModal(session.id);
-                          return;
-                        }
-
-                        onSelectStatus(session.id, option.value);
-                      }}
-                      type="button"
-                    >
-                      <span aria-hidden="true">{option.marker}</span>
-                      <span>{option.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {hasInProgressSession ? (
-        <div className="mt-3 grid gap-2">
-          <Button
-            className="w-full bg-success text-white hover:bg-success/90"
-            disabled={isDisabled}
-            onClick={onSubmit}
-          >
-            {isSubmitting ? "در حال ثبت..." : "ثبت حضور و غیاب"}
-          </Button>
-          <Button
-            className="w-full"
-            disabled={!canEndSession}
-            variant="secondary"
-            onClick={onEndSession}
-          >
-            پایان جلسه
-          </Button>
-        </div>
-      ) : null}
-    </Card>
-  );
-}
-
-function CancelSessionModal({
-  onBack,
-  onContinue,
-  open
-}: {
-  onBack: () => void;
-  onContinue: () => void;
-  open: boolean;
-}) {
-  return (
-    <Modal
-      description={
-        <span className="whitespace-pre-line">
-          {
-            "شما فقط تا ۲۴ ساعت قبل از کلاس می‌توانید کلاس را لغو کنید، آن هم فقط در صورتی که از قبل جلسه جبرانی را ساخته باشید.\nکمتر از ۲۴ ساعت نیاز به تماس با پشتیبانی دارید."
-          }
-        </span>
-      }
-      footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" onClick={onBack}>
-            برگشت
-          </Button>
-          <Button onClick={onContinue}>ادامه</Button>
-        </div>
-      }
-      open={open}
-      title="لغو کلاس"
-    />
-  );
-}
-
-function ExcusedAttendanceModal({
-  note,
-  onBack,
-  onNoteChange,
-  onSubmit,
-  open
-}: {
-  note: string;
-  onBack: () => void;
-  onNoteChange: (value: string) => void;
-  onSubmit: () => void;
-  open: boolean;
-}) {
-  return (
-    <Modal
-      footer={
-        <div className="grid grid-cols-2 gap-3">
-          <Button variant="secondary" onClick={onBack}>
-            برگشت
-          </Button>
-          <Button onClick={onSubmit}>ثبت</Button>
-        </div>
-      }
-      open={open}
-      title="هماهنگ‌شده"
-    >
-      <label className="grid gap-2">
-        <span className="text-ql-body font-medium text-foreground">
-          علت هماهنگ‌شدن غیبت را بنویس.
-        </span>
-        <Textarea
-          maxLength={500}
-          value={note}
-          onChange={(event) => onNoteChange(event.target.value)}
-        />
-        <span className="text-left text-ql-meta text-muted" dir="ltr">
-          {note.length}/500
-        </span>
-      </label>
-    </Modal>
   );
 }
 
@@ -826,19 +734,12 @@ function VerificationLockedState({
   return (
     <LockedState
       action={
-        <Link
-          className="inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white"
-          href="/coach/verification"
-        >
-          احراز هویت
+        <Link className="font-semibold text-action" href="/coach/verification">
+          تکمیل تایید مربی
         </Link>
       }
-      description={
-        verification.verification.reviewReason
-          ? `دلیل بررسی: ${verification.verification.reviewReason}`
-          : "برای مشاهده جزئیات این جلسه، حساب مربی باید تایید شده باشد."
-      }
-      title="جزئیات این جلسه پس از تایید مربی فعال می‌شود."
+      description={`وضعیت فعلی تایید مربی: ${verification.verification.status}`}
+      title="جزئیات جلسه پس از تایید مربی فعال می‌شود."
     />
   );
 }
@@ -872,46 +773,27 @@ function InfoLine({
   );
 }
 
-function readSessionAthleteName(session: CoachQuestSession) {
-  return (
-    session.athlete.displayName ||
-    session.athlete.publicName ||
-    session.relationship.localDisplayName ||
-    "شرکت‌کننده"
+function readInitialAttendanceSelections(
+  detail: CoachQuestSessionDetailResponse
+): AttendanceSelectionByParticipantId {
+  return Object.fromEntries(
+    detail.participants.map((participant) => [
+      participant.questParticipantId,
+      readSelectableAttendanceStatus(participant.attendance?.status)
+    ])
   );
 }
 
-function readSessionAthleteProfileId(session: CoachQuestSession) {
-  return session.athlete.profileId ?? session.athleteProfileId ?? null;
+function readSelectableAttendanceStatus(
+  status: AttendanceStatus | null | undefined
+): AttendanceSelection | "" {
+  return attendanceOptions.some((option) => option.value === status)
+    ? (status as AttendanceSelection)
+    : "";
 }
 
-function isSameQuestSessionGroup(
-  session: CoachQuestSession,
-  selectedSession: CoachQuestSession
-) {
-  return (
-    session.quest.id === selectedSession.quest.id &&
-    session.startsAt === selectedSession.startsAt &&
-    session.endsAt === selectedSession.endsAt &&
-    (session.coachNote?.trim() ?? "") ===
-      (selectedSession.coachNote?.trim() ?? "")
-  );
-}
-
-function compareQuestSessionsByAthlete(
-  first: CoachQuestSession,
-  second: CoachQuestSession
-) {
-  const athleteNameDiff = readSessionAthleteName(first).localeCompare(
-    readSessionAthleteName(second),
-    "fa"
-  );
-
-  if (athleteNameDiff) {
-    return athleteNameDiff;
-  }
-
-  return first.id.localeCompare(second.id);
+function readParticipantName(participant: CoachQuestSessionParticipant) {
+  return participant.displayName || "ورزشکار";
 }
 
 function readAttendanceOptionClass(
@@ -930,17 +812,15 @@ function readAttendanceOptionClass(
       : "border-danger/25 bg-danger/10 text-danger";
   }
 
-  return isSelected
-    ? "border-warning bg-warning text-white"
-    : "border-warning/25 bg-warning/10 text-warning";
-}
+  if (status === "LATE") {
+    return isSelected
+      ? "border-warning bg-warning text-white"
+      : "border-warning/25 bg-warning/10 text-warning";
+  }
 
-function readSelectableAttendanceStatus(
-  status: AttendanceStatus | null | undefined
-): AttendanceSelection | "" {
-  return attendanceOptions.some((option) => option.value === status)
-    ? (status as AttendanceSelection)
-    : "";
+  return isSelected
+    ? "border-action bg-action text-white"
+    : "border-action/25 bg-action/10 text-action";
 }
 
 function formatDate(value: string) {
@@ -963,19 +843,25 @@ function toPersianNumber(value: number) {
 }
 
 function readFriendlyError(message: string) {
-  if (message.includes("Unauthorized")) {
-    return "برای مشاهده جزئیات این جلسه دوباره وارد حساب شو.";
+  const lowerMessage = message.toLowerCase();
+
+  if (lowerMessage.includes("unauthorized")) {
+    return "برای مشاهده جزئیات جلسه دوباره وارد حساب شو.";
   }
 
-  if (message.includes("not found")) {
+  if (lowerMessage.includes("not found")) {
     return "جلسه پیدا نشد یا به این حساب تعلق ندارد.";
   }
 
-  return "جزئیات این جلسه دریافت نشد. دوباره تلاش کن.";
+  return "جزئیات جلسه دریافت نشد. دوباره تلاش کن.";
 }
 
 function readStatusError(message: string) {
   const lowerMessage = message.toLowerCase();
+
+  if (lowerMessage.includes("attendance") || lowerMessage.includes("incomplete")) {
+    return "برای پایان جلسه، حضور همه ورزشکاران باید ثبت شود.";
+  }
 
   if (
     lowerMessage.includes("transition") ||
@@ -986,10 +872,10 @@ function readStatusError(message: string) {
   }
 
   if (lowerMessage.includes("unauthorized")) {
-    return "برای شروع جلسه دوباره وارد حساب شو.";
+    return "برای تغییر وضعیت جلسه دوباره وارد حساب شو.";
   }
 
-  return "شروع جلسه انجام نشد. دوباره تلاش کن.";
+  return "تغییر وضعیت جلسه انجام نشد. دوباره تلاش کن.";
 }
 
 function readAttendanceError(message: string) {
@@ -999,20 +885,16 @@ function readAttendanceError(message: string) {
     return "برای ثبت حضور و غیاب دوباره وارد حساب شو.";
   }
 
-  if (
-    lowerMessage.includes("forbidden") ||
-    lowerMessage.includes("required") ||
-    lowerMessage.includes("verification")
-  ) {
-    return "دسترسی ثبت حضور و غیاب برای این حساب فعال نیست.";
+  if (lowerMessage.includes("in progress")) {
+    return "برای ثبت حضور و غیاب، جلسه باید در حال برگزاری باشد.";
   }
 
-  if (lowerMessage.includes("athlete profile")) {
-    return "برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.";
+  if (lowerMessage.includes("locked") || lowerMessage.includes("forbidden")) {
+    return "حضور و غیاب این جلسه قابل تغییر نیست.";
   }
 
   if (lowerMessage.includes("not found")) {
-    return "جلسه پیدا نشد یا به این حساب تعلق ندارد.";
+    return "ورزشکار یا جلسه پیدا نشد.";
   }
 
   return "ثبت حضور و غیاب انجام نشد. دوباره تلاش کن.";

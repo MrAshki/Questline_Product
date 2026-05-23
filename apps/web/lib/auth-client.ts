@@ -81,12 +81,25 @@ export type SessionStatus =
   | "CANCELLED"
   | "NO_SHOW";
 
+export type QuestSessionStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
 export type AttendanceStatus =
   | "PRESENT"
   | "ABSENT"
   | "LATE"
   | "CANCELLED"
   | "EXCUSED";
+
+export type QuestAttendanceVerificationStatus =
+  | "PENDING"
+  | "VERIFIED"
+  | "DISPUTED"
+  | "REJECTED"
+  | "ADMIN_REVIEW";
 
 export type CoachQuestVisibility = "PUBLIC" | "PRIVATE";
 
@@ -352,13 +365,40 @@ export type CoachSessionsListResponse = {
   total: number;
 };
 
-export type CoachQuestSession = CoachTrainingSession & {
+export type QuestSessionAttendanceSummary = {
+  total: number;
+  marked: number;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  cancelled: number;
+  isComplete: boolean;
+};
+
+export type CoachQuestSession = {
+  id: string;
+  coachQuestId: string;
+  startsAt: string;
+  endsAt: string;
+  locationText: string | null;
+  addressText: string | null;
+  considerations: string | null;
+  status: QuestSessionStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+  updatedAt: string;
   quest: {
     id: string;
     title: string;
     status: CoachQuestStatus;
     visibility: CoachQuestVisibility;
   };
+  participantsCount: number;
+  attendanceSummary: QuestSessionAttendanceSummary;
 };
 
 export type CoachQuestSessionsListResponse = {
@@ -366,6 +406,34 @@ export type CoachQuestSessionsListResponse = {
   page: number;
   limit: number;
   total: number;
+};
+
+export type QuestSessionAttendanceRecord = {
+  id: string;
+  status: AttendanceStatus;
+  note: string | null;
+  excusedReason: string | null;
+  markedByUserId: string | null;
+  markedAt: string | null;
+  verificationStatus: QuestAttendanceVerificationStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CoachQuestSessionParticipant = {
+  questParticipantId: string;
+  athleteUserId: string;
+  athleteProfileId: string;
+  displayName: string | null;
+  phone: string;
+  profilePhotoUrl: string | null;
+  attendance: QuestSessionAttendanceRecord | null;
+};
+
+export type CoachQuestSessionDetailResponse = {
+  session: CoachQuestSession;
+  quest: CoachQuestSession["quest"];
+  participants: CoachQuestSessionParticipant[];
 };
 
 export type AttendanceRecordSummary = {
@@ -493,6 +561,12 @@ export type MarkSessionAttendancePayload = {
   note?: string;
 };
 
+export type MarkQuestSessionAttendancePayload = {
+  status: AttendanceStatus;
+  note?: string;
+  excusedReason?: string;
+};
+
 export type AthleteTrainingSession = {
   id: string;
   status: SessionStatus;
@@ -575,18 +649,26 @@ export type CreateCoachSessionPayload = {
 export type CreateCoachQuestSessionPayload = {
   startsAt: string;
   endsAt: string;
+  locationText?: string;
+  addressText?: string;
+  considerations?: string;
   coachNote?: string;
 };
 
-export type CreateCoachQuestSessionResponse = {
-  items: CoachQuestSession[];
-  createdCount: number;
-};
+export type CreateCoachQuestSessionResponse = CoachQuestSession;
 
 export type UpdateCoachSessionStatusPayload = {
   status: Extract<
     SessionStatus,
     "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW"
+  >;
+  cancellationReason?: string;
+};
+
+export type UpdateCoachQuestSessionStatusPayload = {
+  status: Extract<
+    QuestSessionStatus,
+    "IN_PROGRESS" | "COMPLETED" | "CANCELLED"
   >;
   cancellationReason?: string;
 };
@@ -1078,7 +1160,7 @@ export async function listCoachQuestSessions(
   accessToken: string,
   questId: string,
   query: {
-    status?: SessionStatus | "";
+    status?: QuestSessionStatus | "";
     from?: string;
     to?: string;
     page?: number;
@@ -1135,7 +1217,7 @@ export async function getCoachQuestSession(
   questId: string,
   sessionId: string
 ) {
-  return request<CoachQuestSession>(
+  return request<CoachQuestSessionDetailResponse>(
     `/coach/quests/${questId}/sessions/${sessionId}`,
     { accessToken }
   );
@@ -1145,10 +1227,38 @@ export async function updateCoachQuestSessionStatus(
   accessToken: string,
   questId: string,
   sessionId: string,
-  payload: UpdateCoachSessionStatusPayload
+  payload: UpdateCoachQuestSessionStatusPayload
 ) {
   return request<CoachQuestSession>(
     `/coach/quests/${questId}/sessions/${sessionId}/status`,
+    {
+      method: "PATCH",
+      accessToken,
+      body: payload
+    }
+  );
+}
+
+export async function getCoachQuestSessionAttendance(
+  accessToken: string,
+  questId: string,
+  sessionId: string
+) {
+  return request<CoachQuestSessionDetailResponse>(
+    `/coach/quests/${questId}/sessions/${sessionId}/attendance`,
+    { accessToken }
+  );
+}
+
+export async function markQuestSessionAttendance(
+  accessToken: string,
+  questId: string,
+  sessionId: string,
+  questParticipantId: string,
+  payload: MarkQuestSessionAttendancePayload
+) {
+  return request<CoachQuestSessionDetailResponse>(
+    `/coach/quests/${questId}/sessions/${sessionId}/attendance/${questParticipantId}`,
     {
       method: "PATCH",
       accessToken,
