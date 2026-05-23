@@ -157,8 +157,7 @@ export class CoachQuestsService {
         startsAt,
         endsAt,
         capacity:
-          dto.capacity ??
-          (visibility === CoachQuestVisibility.PRIVATE ? 1 : undefined),
+          visibility === CoachQuestVisibility.PRIVATE ? 1 : dto.capacity,
         plannedSessionCount: dto.plannedSessionCount,
         priceAmount: this.parsePriceAmount(dto.priceAmount),
         currencyCode: dto.currencyCode ?? "IRR"

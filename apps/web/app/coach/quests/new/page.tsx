@@ -27,7 +27,10 @@ import {
   type CreateCoachQuestPayload,
   type SportDisciplineOption
 } from "../../../../lib/auth-client";
-import { parsePersianDateTime } from "../../../../lib/persian-date";
+import {
+  getJalaliMonthLength,
+  parsePersianDateTime
+} from "../../../../lib/persian-date";
 
 type FormState = {
   visibility: CoachQuestVisibility;
@@ -158,8 +161,7 @@ function NewCoachQuestContent({ accessToken }: { accessToken: string }) {
         return {
           ...current,
           visibility,
-          capacity:
-            visibility === "PRIVATE" && !current.capacity ? "1" : current.capacity
+          capacity: visibility === "PRIVATE" ? "1" : current.capacity
         };
       }
 
@@ -360,35 +362,31 @@ function CreateQuestForm({
           </Field>
 
           <div className="grid grid-cols-2 gap-3">
-            <Field helper="مثال: ۱۴۰۳/۱۲/۱۰" label="تاریخ شروع">
-              <Input
-                dir="ltr"
-                inputMode="numeric"
-                value={form.startsAtDate}
-                onChange={(event) => onChange("startsAtDate", event.target.value)}
-              />
-            </Field>
+            <DatePickerField
+              label="تاریخ شروع"
+              value={form.startsAtDate}
+              onChange={(value) => onChange("startsAtDate", value)}
+            />
+            <DatePickerField
+              label="تاریخ پایان"
+              value={form.endsAtDate}
+              onChange={(value) => onChange("endsAtDate", value)}
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
             <Field label="ساعت شروع">
               <Input
+                className="text-center"
                 dir="ltr"
                 type="time"
                 value={form.startsAtTime}
                 onChange={(event) => onChange("startsAtTime", event.target.value)}
               />
             </Field>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <Field helper="مثال: ۱۴۰۳/۱۲/۲۰" label="تاریخ پایان">
-              <Input
-                dir="ltr"
-                inputMode="numeric"
-                value={form.endsAtDate}
-                onChange={(event) => onChange("endsAtDate", event.target.value)}
-              />
-            </Field>
             <Field label="ساعت پایان">
               <Input
+                className="text-center"
                 dir="ltr"
                 type="time"
                 value={form.endsAtTime}
@@ -397,37 +395,37 @@ function CreateQuestForm({
             </Field>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="ظرفیت">
-              <Input
-                dir="ltr"
-                inputMode="numeric"
-                value={form.capacity}
-                onChange={(event) => onChange("capacity", event.target.value)}
-              />
-            </Field>
-            <Field label="ارز">
-              <Input
-                dir="ltr"
-                maxLength={3}
-                value={form.currencyCode}
-                onChange={(event) =>
-                  onChange("currencyCode", event.target.value.toUpperCase())
-                }
-              />
-            </Field>
-          </div>
-
-          <Field label="تعداد جلسه‌های این کوئست">
-            <Input
-              dir="ltr"
-              inputMode="numeric"
-              value={form.plannedSessionCount}
-              onChange={(event) =>
-                onChange("plannedSessionCount", event.target.value)
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(4.75rem,0.85fr)] items-start gap-2">
+            <StepperField
+              disabled={form.visibility === "PRIVATE"}
+              helper={
+                form.visibility === "PRIVATE"
+                  ? "کوئست اختصاصی فقط برای یک ورزشکار ساخته می‌شود."
+                  : undefined
               }
+              label="ظرفیت"
+              min={1}
+              value={form.capacity}
+              onChange={(value) => onChange("capacity", value)}
             />
-          </Field>
+            <StepperField
+              label="تعداد جلسات"
+              min={1}
+              value={form.plannedSessionCount}
+              onChange={(value) => onChange("plannedSessionCount", value)}
+            />
+            <CompactField label="ارز">
+              <select
+                className="h-11 w-full rounded-control border border-border bg-surface-soft px-1.5 text-center text-ql-meta font-semibold text-foreground outline-none"
+                value={form.currencyCode}
+                onChange={(event) => onChange("currencyCode", event.target.value)}
+              >
+                <option value="IRR">تومان / IRR</option>
+                <option value="USD">USDT</option>
+                <option value="QPC">QP</option>
+              </select>
+            </CompactField>
+          </div>
 
           <Field label="قیمت">
             <Input
@@ -437,6 +435,11 @@ function CreateQuestForm({
               value={form.priceAmount}
               onChange={(event) => onChange("priceAmount", event.target.value)}
             />
+            {form.currencyCode === "IRR" && form.priceAmount.trim() ? (
+              <span className="text-ql-meta text-muted">
+                {readPersianTomanPrice(form.priceAmount)}
+              </span>
+            ) : null}
           </Field>
 
           <Button disabled={isSubmitting} type="submit">
@@ -445,6 +448,143 @@ function CreateQuestForm({
         </div>
       </Card>
     </form>
+  );
+}
+
+function DatePickerField({
+  label,
+  onChange,
+  value
+}: {
+  label: string;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [calendarView, setCalendarView] = useState(() =>
+    readJalaliCalendarParts(value)
+  );
+
+  return (
+    <label className="grid gap-2">
+      <span className="text-ql-body font-medium text-foreground">{label}</span>
+      <div className="relative">
+        <Input
+          className="pr-12 text-right"
+          dir="ltr"
+          inputMode="numeric"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          aria-label={label}
+          className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control text-action transition-colors hover:bg-action/10"
+          onClick={() => {
+            setCalendarView(readJalaliCalendarParts(value));
+            setIsOpen((current) => !current);
+          }}
+          type="button"
+        >
+          <CalendarIcon />
+        </button>
+        {isOpen ? (
+          <JalaliCalendarPopover
+            minDateParts={readTodayJalaliParts()}
+            month={calendarView.month}
+            year={calendarView.year}
+            onMonthChange={(month) =>
+              setCalendarView((current) => ({ ...current, month }))
+            }
+            onSelectDay={(day) => {
+              onChange(
+                formatJalaliDateInput(calendarView.year, calendarView.month, day)
+              );
+              setIsOpen(false);
+            }}
+            onYearChange={(year) =>
+              setCalendarView((current) => ({ ...current, year }))
+            }
+          />
+        ) : null}
+      </div>
+    </label>
+  );
+}
+
+function StepperField({
+  disabled,
+  helper,
+  label,
+  min,
+  onChange,
+  value
+}: {
+  disabled?: boolean;
+  helper?: string;
+  label: string;
+  min: number;
+  onChange: (value: string) => void;
+  value: string;
+}) {
+  function step(delta: number) {
+    const current = Number(value);
+    const next = Number.isFinite(current) && current >= min
+      ? current + delta
+      : min;
+
+    onChange(String(Math.max(min, next)));
+  }
+
+  return (
+    <label className="grid gap-2">
+      <span className="h-5 truncate text-center text-ql-meta font-semibold leading-5 text-foreground">
+        {label}
+      </span>
+      <div className="grid h-11 grid-cols-[1.75rem_1fr_1.75rem] overflow-hidden rounded-control border border-border bg-surface-soft has-[:disabled]:opacity-70">
+        <button
+          className="grid place-items-center border-l border-border text-ql-body font-bold text-action disabled:cursor-not-allowed disabled:text-muted"
+          disabled={disabled}
+          onClick={() => step(1)}
+          type="button"
+        >
+          +
+        </button>
+        <input
+          className="min-w-0 bg-transparent px-1 text-center text-ql-body text-foreground outline-none disabled:cursor-not-allowed"
+          disabled={disabled}
+          dir="ltr"
+          inputMode="numeric"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        <button
+          className="grid place-items-center border-r border-border text-ql-body font-bold text-action disabled:cursor-not-allowed disabled:text-muted"
+          disabled={disabled}
+          onClick={() => step(-1)}
+          type="button"
+        >
+          -
+        </button>
+      </div>
+      {helper ? <span className="text-ql-meta text-muted">{helper}</span> : null}
+    </label>
+  );
+}
+
+function CompactField({
+  children,
+  label
+}: {
+  children: ReactNode;
+  label: string;
+}) {
+  return (
+    <label className="grid gap-2">
+      <span className="h-5 truncate text-center text-ql-meta font-semibold leading-5 text-foreground">
+        {label}
+      </span>
+      {children}
+    </label>
   );
 }
 
@@ -491,6 +631,119 @@ function Field({
       {children}
       {helper ? <span className="text-ql-meta text-muted">{helper}</span> : null}
     </label>
+  );
+}
+
+const persianMonthNames = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند"
+];
+
+function CalendarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-5"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+    >
+      <rect height="18" rx="2" width="18" x="3" y="4" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+      <path d="M8 14h.01" />
+      <path d="M12 14h.01" />
+      <path d="M16 14h.01" />
+      <path d="M8 18h.01" />
+      <path d="M12 18h.01" />
+    </svg>
+  );
+}
+
+function JalaliCalendarPopover({
+  minDateParts,
+  month,
+  onMonthChange,
+  onSelectDay,
+  onYearChange,
+  year
+}: {
+  minDateParts?: { day: number; month: number; year: number };
+  month: number;
+  onMonthChange: (month: number) => void;
+  onSelectDay: (day: number) => void;
+  onYearChange: (year: number) => void;
+  year: number;
+}) {
+  const yearOptions = Array.from({ length: 7 }, (_, index) => year - 3 + index);
+  const days = Array.from(
+    { length: getJalaliMonthLength(year, month) },
+    (_, index) => index + 1
+  );
+
+  return (
+    <div
+      className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 rounded-card border border-border bg-surface p-3 shadow-surface"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <select
+          className="min-h-10 rounded-control border border-border bg-surface px-2 text-center text-ql-meta text-foreground"
+          value={year}
+          onChange={(event) => onYearChange(Number(event.target.value))}
+        >
+          {yearOptions.map((optionYear) => (
+            <option key={optionYear} value={optionYear}>
+              {toPersianNumber(optionYear)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="min-h-10 rounded-control border border-border bg-surface px-2 text-center text-ql-meta text-foreground"
+          value={month}
+          onChange={(event) => onMonthChange(Number(event.target.value))}
+        >
+          {persianMonthNames.map((monthName, index) => (
+            <option key={monthName} value={index + 1}>
+              {monthName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-3 grid grid-cols-7 gap-1">
+        {days.map((day) => {
+          const isDisabled =
+            minDateParts !== undefined &&
+            compareJalaliParts({ day, month, year }, minDateParts) < 0;
+
+          return (
+            <button
+              className="grid min-h-9 place-items-center rounded-control text-ql-meta font-medium text-foreground transition-colors hover:bg-action/10 hover:text-action disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted"
+              disabled={isDisabled}
+              key={day}
+              onClick={() => onSelectDay(day)}
+              type="button"
+            >
+              {toPersianNumber(day)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -568,6 +821,23 @@ function buildPayload(form: FormState):
     return endsAt;
   }
 
+  if (startsAt.value && isDateBeforeToday(startsAt.value)) {
+    return { ok: false, error: "تاریخ شروع نمی‌تواند در گذشته باشد." };
+  }
+
+  if (endsAt.value && isDateBeforeToday(endsAt.value)) {
+    return { ok: false, error: "تاریخ پایان نمی‌تواند در گذشته باشد." };
+  }
+
+  if (
+    startsAt.value &&
+    endsAt.value &&
+    startOfLocalDay(endsAt.value).getTime() <
+      startOfLocalDay(startsAt.value).getTime()
+  ) {
+    return { ok: false, error: "تاریخ پایان نمی‌تواند قبل از تاریخ شروع باشد." };
+  }
+
   if (
     startsAt.value &&
     endsAt.value &&
@@ -626,13 +896,230 @@ function buildPayload(form: FormState):
       startsAt: startsAt.value?.toISOString() ?? null,
       endsAt: endsAt.value?.toISOString() ?? null,
       capacity:
-        capacity ??
-        (form.visibility === "PRIVATE" ? 1 : undefined),
+        form.visibility === "PRIVATE" ? 1 : capacity,
       plannedSessionCount,
       priceAmount: form.priceAmount.trim() || null,
       currencyCode: form.currencyCode
     }
   };
+}
+
+function readJalaliCalendarParts(value: string) {
+  const parsed = parseJalaliDateInput(value);
+
+  if (parsed) {
+    return parsed;
+  }
+
+  return readTodayJalaliParts();
+}
+
+function compareJalaliParts(
+  first: { day: number; month: number; year: number },
+  second: { day: number; month: number; year: number }
+) {
+  if (first.year !== second.year) {
+    return first.year - second.year;
+  }
+
+  if (first.month !== second.month) {
+    return first.month - second.month;
+  }
+
+  return first.day - second.day;
+}
+
+function parseJalaliDateInput(value: string) {
+  const normalized = normalizeNumericText(value)
+    .replace(/[.\-\s]+/g, "/")
+    .replace(/\/+/g, "/")
+    .trim();
+  const parts = normalized
+    .split("/")
+    .map((part) => Number(part))
+    .filter((part) => Number.isFinite(part));
+
+  if (parts.length < 3) {
+    return null;
+  }
+
+  const [first, second, third] = parts;
+  const year = first >= 1200 ? first : third;
+  const month = first >= 1200 ? second : second;
+  const day = first >= 1200 ? third : first;
+
+  if (
+    year < 1200 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > getJalaliMonthLength(year, month)
+  ) {
+    return null;
+  }
+
+  return { day, month, year };
+}
+
+function readTodayJalaliParts() {
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    day: "numeric",
+    month: "numeric",
+    year: "numeric"
+  }).formatToParts(new Date());
+  const year = Number(normalizeNumericText(readDatePart(parts, "year")));
+  const month = Number(normalizeNumericText(readDatePart(parts, "month")));
+  const day = Number(normalizeNumericText(readDatePart(parts, "day")));
+
+  return { day, month, year };
+}
+
+function readDatePart(
+  parts: Intl.DateTimeFormatPart[],
+  type: string
+) {
+  return parts.find((part) => part.type === type)?.value ?? "";
+}
+
+function normalizeNumericText(value: string) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function formatJalaliDateInput(year: number, month: number, day: number) {
+  return `${year}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
+}
+
+function isDateBeforeToday(value: Date) {
+  return startOfLocalDay(value).getTime() < startOfLocalDay(new Date()).getTime();
+}
+
+function startOfLocalDay(value: Date) {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+}
+
+function toPersianNumber(value: number) {
+  return new Intl.NumberFormat("fa-IR", {
+    maximumFractionDigits: 0
+  }).format(value);
+}
+
+function readPersianTomanPrice(value: string) {
+  const normalized = normalizeNumericText(value).replace(/[,\s]/g, "");
+
+  if (!/^\d+$/.test(normalized)) {
+    return "";
+  }
+
+  const amount = Number(normalized);
+
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    return "";
+  }
+
+  return `${numberToPersianWords(amount)} تومان`;
+}
+
+function numberToPersianWords(value: number): string {
+  if (value === 0) {
+    return "صفر";
+  }
+
+  const scales = ["", "هزار", "میلیون", "میلیارد", "هزار میلیارد"];
+  const parts: string[] = [];
+  let remaining = value;
+  let scaleIndex = 0;
+
+  while (remaining > 0 && scaleIndex < scales.length) {
+    const chunk = remaining % 1000;
+
+    if (chunk) {
+      const chunkText = readThreeDigitPersianWords(chunk);
+      const scale = scales[scaleIndex];
+      parts.unshift(scale ? `${chunkText} ${scale}` : chunkText);
+    }
+
+    remaining = Math.floor(remaining / 1000);
+    scaleIndex += 1;
+  }
+
+  return parts.join(" و ");
+}
+
+function readThreeDigitPersianWords(value: number) {
+  const ones = [
+    "",
+    "یک",
+    "دو",
+    "سه",
+    "چهار",
+    "پنج",
+    "شش",
+    "هفت",
+    "هشت",
+    "نه"
+  ];
+  const teens = [
+    "ده",
+    "یازده",
+    "دوازده",
+    "سیزده",
+    "چهارده",
+    "پانزده",
+    "شانزده",
+    "هفده",
+    "هجده",
+    "نوزده"
+  ];
+  const tens = [
+    "",
+    "",
+    "بیست",
+    "سی",
+    "چهل",
+    "پنجاه",
+    "شصت",
+    "هفتاد",
+    "هشتاد",
+    "نود"
+  ];
+  const hundreds = [
+    "",
+    "صد",
+    "دویست",
+    "سیصد",
+    "چهارصد",
+    "پانصد",
+    "ششصد",
+    "هفتصد",
+    "هشتصد",
+    "نهصد"
+  ];
+  const parts: string[] = [];
+  const hundred = Math.floor(value / 100);
+  const rest = value % 100;
+
+  if (hundred) {
+    parts.push(hundreds[hundred]);
+  }
+
+  if (rest >= 10 && rest < 20) {
+    parts.push(teens[rest - 10]);
+  } else {
+    const ten = Math.floor(rest / 10);
+    const one = rest % 10;
+
+    if (ten) {
+      parts.push(tens[ten]);
+    }
+
+    if (one) {
+      parts.push(ones[one]);
+    }
+  }
+
+  return parts.join(" و ");
 }
 
 function parseOptionalPersianDateTime(

@@ -1169,8 +1169,9 @@ function CreateQuestSessionModal({
           این جلسه برای همه ورزشکاران فعال این کوئست ساخته می‌شود.
         </p>
         <Field label="تاریخ">
-          <div className="relative grid grid-cols-[1fr_auto] gap-2">
+          <div className="relative">
             <Input
+              className="pr-12 text-right"
               dir="ltr"
               disabled={isCreateDisabled}
               inputMode="numeric"
@@ -1179,7 +1180,7 @@ function CreateQuestSessionModal({
             />
             <button
               aria-label="انتخاب تاریخ"
-              className="grid min-h-control w-11 place-items-center rounded-control border border-border bg-surface text-ql-body shadow-soft disabled:cursor-not-allowed disabled:opacity-60"
+              className="absolute right-3 top-1/2 grid size-8 -translate-y-1/2 place-items-center rounded-control text-ql-body transition-colors hover:bg-action/10 disabled:cursor-not-allowed disabled:opacity-60"
               disabled={isCreateDisabled}
               onClick={() => {
                 setCalendarView(readJalaliCalendarParts(form.sessionDate));
@@ -1191,6 +1192,7 @@ function CreateQuestSessionModal({
             </button>
             {isCalendarOpen ? (
               <JalaliCalendarPopover
+                minDateParts={readTodayJalaliParts()}
                 month={calendarView.month}
                 year={calendarView.year}
                 onMonthChange={(month) =>
@@ -1317,12 +1319,14 @@ function CalendarIcon() {
 }
 
 function JalaliCalendarPopover({
+  minDateParts,
   month,
   onMonthChange,
   onSelectDay,
   onYearChange,
   year
 }: {
+  minDateParts?: { day: number; month: number; year: number };
   month: number;
   onMonthChange: (month: number) => void;
   onSelectDay: (day: number) => void;
@@ -1365,16 +1369,23 @@ function JalaliCalendarPopover({
         </select>
       </div>
       <div className="mt-3 grid grid-cols-7 gap-1">
-        {days.map((day) => (
-          <button
-            className="grid min-h-9 place-items-center rounded-control text-ql-meta font-medium text-foreground transition-colors hover:bg-action/10 hover:text-action"
-            key={day}
-            onClick={() => onSelectDay(day)}
-            type="button"
-          >
-            {toPersianNumber(day)}
-          </button>
-        ))}
+        {days.map((day) => {
+          const isDisabled =
+            minDateParts !== undefined &&
+            compareJalaliParts({ day, month, year }, minDateParts) < 0;
+
+          return (
+            <button
+              className="grid min-h-9 place-items-center rounded-control text-ql-meta font-medium text-foreground transition-colors hover:bg-action/10 hover:text-action disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent disabled:hover:text-muted"
+              disabled={isDisabled}
+              key={day}
+              onClick={() => onSelectDay(day)}
+              type="button"
+            >
+              {toPersianNumber(day)}
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -2006,6 +2017,21 @@ function readJalaliCalendarParts(value: string) {
   return readTodayJalaliParts();
 }
 
+function compareJalaliParts(
+  first: { day: number; month: number; year: number },
+  second: { day: number; month: number; year: number }
+) {
+  if (first.year !== second.year) {
+    return first.year - second.year;
+  }
+
+  if (first.month !== second.month) {
+    return first.month - second.month;
+  }
+
+  return first.day - second.day;
+}
+
 function parseJalaliDateInput(value: string) {
   const normalized = normalizeNumericText(value)
     .replace(/[.\-\s]+/g, "/")
@@ -2066,6 +2092,14 @@ function normalizeNumericText(value: string) {
 
 function formatJalaliDateInput(year: number, month: number, day: number) {
   return `${year}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
+}
+
+function isDateBeforeToday(value: Date) {
+  return startOfLocalDay(value).getTime() < startOfLocalDay(new Date()).getTime();
+}
+
+function startOfLocalDay(value: Date) {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate());
 }
 
 function readVisibilityLabel(visibility: CoachQuestVisibility) {
@@ -2164,6 +2198,13 @@ function buildQuestSessionDateTimes(form: QuestSessionForm):
       error: hasInvalidDate
         ? "تاریخ جلسه معتبر نیست. مثال درست: ۱۴۰۳/۱۲/۱۰"
         : "زمان جلسه معتبر نیست."
+    };
+  }
+
+  if (isDateBeforeToday(startsAt.date)) {
+    return {
+      ok: false,
+      error: "تاریخ جلسه نمی‌تواند در گذشته باشد."
     };
   }
 
