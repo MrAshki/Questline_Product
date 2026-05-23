@@ -387,29 +387,30 @@ model CoachAthleteConnection {
 }
 
 model CoachQuest {
-  id                String               @id @default(uuid()) @db.Uuid
-  coachProfileId    String               @db.Uuid
-  sportDisciplineId String               @db.Uuid
-  visibility        CoachQuestVisibility @default(PRIVATE)
-  status            CoachQuestStatus     @default(DRAFT)
-  title             String
-  summary           String?
-  description       String?
-  locationText      String?
-  startsAt          DateTime?
-  endsAt            DateTime?
-  capacity          Int?
-  priceAmount       Decimal?             @db.Decimal(14, 0)
-  currencyCode      String               @default("IRR")
-  publishedAt       DateTime?
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
-  deletedAt         DateTime?
-  coachProfile      CoachProfile         @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
-  sportDiscipline   SportDiscipline      @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
-  sessions          TrainingSession[]
-  questSessions     QuestSession[]
-  participants      QuestParticipant[]
+  id                  String               @id @default(uuid()) @db.Uuid
+  coachProfileId      String               @db.Uuid
+  sportDisciplineId   String               @db.Uuid
+  visibility          CoachQuestVisibility @default(PRIVATE)
+  status              CoachQuestStatus     @default(DRAFT)
+  title               String
+  summary             String?
+  description         String?
+  locationText        String?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  capacity            Int?
+  plannedSessionCount Int                  @default(1)
+  priceAmount         Decimal?             @db.Decimal(14, 0)
+  currencyCode        String               @default("IRR")
+  publishedAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+  coachProfile        CoachProfile         @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  sportDiscipline     SportDiscipline      @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  sessions            TrainingSession[]
+  questSessions       QuestSession[]
+  participants        QuestParticipant[]
 
   @@index([coachProfileId])
   @@index([coachProfileId, status])

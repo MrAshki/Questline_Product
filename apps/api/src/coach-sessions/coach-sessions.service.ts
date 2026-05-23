@@ -358,12 +358,6 @@ export class CoachSessionsService {
       quest.id
     );
 
-    if (!requiredParticipants.length) {
-      throw new BadRequestException(
-        "برای ساخت جلسه، حداقل یک ورزشکار فعال لازم است."
-      );
-    }
-
     await Promise.all([
       this.assertNoQuestSessionOverlap({
         coachProfileId: coachProfile.id,

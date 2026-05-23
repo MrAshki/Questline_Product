@@ -41,6 +41,7 @@ type FormState = {
   endsAtDate: string;
   endsAtTime: string;
   capacity: string;
+  plannedSessionCount: string;
   priceAmount: string;
   currencyCode: string;
 };
@@ -57,6 +58,7 @@ const initialForm: FormState = {
   endsAtDate: "",
   endsAtTime: "",
   capacity: "1",
+  plannedSessionCount: "1",
   priceAmount: "",
   currencyCode: "IRR"
 };
@@ -401,6 +403,17 @@ function CreateQuestForm({
             </Field>
           </div>
 
+          <Field label="تعداد جلسه‌های این کوئست">
+            <Input
+              dir="ltr"
+              inputMode="numeric"
+              value={form.plannedSessionCount}
+              onChange={(event) =>
+                onChange("plannedSessionCount", event.target.value)
+              }
+            />
+          </Field>
+
           <Field label="قیمت">
             <Input
               dir="ltr"
@@ -544,6 +557,24 @@ function buildPayload(form: FormState):
     return { ok: false, error: "ظرفیت باید حداقل ۱ باشد." };
   }
 
+  if (!form.plannedSessionCount.trim()) {
+    return { ok: false, error: "تعداد جلسه‌های این کوئست لازم است." };
+  }
+
+  if (!/^\d+$/.test(form.plannedSessionCount.trim())) {
+    return { ok: false, error: "تعداد جلسه‌های این کوئست باید عدد صحیح باشد." };
+  }
+
+  const plannedSessionCount = Number(form.plannedSessionCount.trim());
+
+  if (plannedSessionCount < 1) {
+    return { ok: false, error: "تعداد جلسه‌های این کوئست باید حداقل ۱ باشد." };
+  }
+
+  if (plannedSessionCount > 100) {
+    return { ok: false, error: "تعداد جلسه‌های این کوئست حداکثر ۱۰۰ است." };
+  }
+
   if (form.priceAmount.trim() && !/^\d+$/.test(form.priceAmount.trim())) {
     return { ok: false, error: "قیمت باید عدد باشد." };
   }
@@ -566,6 +597,7 @@ function buildPayload(form: FormState):
       capacity:
         capacity ??
         (form.visibility === "PRIVATE" ? 1 : undefined),
+      plannedSessionCount,
       priceAmount: form.priceAmount.trim() || null,
       currencyCode: form.currencyCode
     }

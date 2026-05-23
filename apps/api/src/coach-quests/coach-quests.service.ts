@@ -31,6 +31,8 @@ const activeParticipantPaymentStatuses = [
 const activeParticipantPaymentStatusSet = new Set<QuestParticipantPaymentStatus>(
   activeParticipantPaymentStatuses
 );
+const sessionPlanIncompleteMessage =
+  "برای انتشار کوئست، باید همه جلسه‌های برنامه‌ریزی‌شده را بسازی.";
 
 const duplicateBlockingParticipantStatuses = [
   QuestParticipantStatus.INVITED,
@@ -57,6 +59,14 @@ const questInclude = {
       id: true,
       status: true,
       paymentStatus: true
+    }
+  },
+  questSessions: {
+    where: {
+      deletedAt: null
+    },
+    select: {
+      id: true
     }
   }
 } satisfies Prisma.CoachQuestInclude;
@@ -142,6 +152,7 @@ export class CoachQuestsService {
         capacity:
           dto.capacity ??
           (visibility === CoachQuestVisibility.PRIVATE ? 1 : undefined),
+        plannedSessionCount: dto.plannedSessionCount,
         priceAmount: this.parsePriceAmount(dto.priceAmount),
         currencyCode: dto.currencyCode ?? "IRR"
       } satisfies Prisma.CoachQuestUncheckedCreateInput,
@@ -271,6 +282,10 @@ export class CoachQuestsService {
       data.capacity = 1;
     }
 
+    if (dto.plannedSessionCount !== undefined) {
+      data.plannedSessionCount = dto.plannedSessionCount;
+    }
+
     if (hasOwn(dto, "priceAmount")) {
       data.priceAmount = this.parsePriceAmount(dto.priceAmount);
     }
@@ -309,6 +324,7 @@ export class CoachQuestsService {
     this.assertDraftQuest(quest);
     await this.assertApprovedDiscipline(coachProfile.id, quest.sportDisciplineId);
     this.assertPublishable(quest);
+    this.assertSessionPlanComplete(quest);
 
     const updatedQuest = await this.prisma.coachQuest.update({
       where: {
@@ -615,6 +631,12 @@ export class CoachQuestsService {
     }
   }
 
+  private assertSessionPlanComplete(quest: QuestWithRelations) {
+    if (quest.questSessions.length < quest.plannedSessionCount) {
+      throw new BadRequestException(sessionPlanIncompleteMessage);
+    }
+  }
+
   private async readOwnedQuestOrThrow(coachProfileId: string, questId: string) {
     const quest = await this.prisma.coachQuest.findFirst({
       where: {
@@ -857,6 +879,7 @@ export class CoachQuestsService {
 
   private toQuestResponse(quest: QuestWithRelations) {
     const participantCount = quest.participants.length;
+    const questSessionsCount = quest.questSessions.length;
     const activeParticipantCount = quest.participants.filter(
       (participant) =>
         participant.status === QuestParticipantStatus.ACTIVE &&
@@ -874,6 +897,7 @@ export class CoachQuestsService {
       startsAt: quest.startsAt,
       endsAt: quest.endsAt,
       capacity: quest.capacity,
+      plannedSessionCount: quest.plannedSessionCount,
       priceAmount: quest.priceAmount?.toString() ?? null,
       currencyCode: quest.currencyCode,
       publishedAt: quest.publishedAt,
@@ -886,7 +910,9 @@ export class CoachQuestsService {
         nameEn: quest.sportDiscipline.nameEn
       },
       participantCount,
-      activeParticipantCount
+      activeParticipantCount,
+      questSessionsCount,
+      isSessionPlanComplete: questSessionsCount >= quest.plannedSessionCount
     };
   }
 

@@ -472,6 +472,7 @@ export type CoachQuest = {
   startsAt: string | null;
   endsAt: string | null;
   capacity: number | null;
+  plannedSessionCount: number;
   priceAmount: string | null;
   currencyCode: string;
   publishedAt: string | null;
@@ -480,6 +481,8 @@ export type CoachQuest = {
   sportDiscipline: SportDisciplineOption;
   participantCount: number;
   activeParticipantCount: number;
+  questSessionsCount: number;
+  isSessionPlanComplete: boolean;
 };
 
 export type CoachQuestsListResponse = {
@@ -539,6 +542,7 @@ export type CreateCoachQuestPayload = {
   startsAt?: string | null;
   endsAt?: string | null;
   capacity?: number;
+  plannedSessionCount: number;
   priceAmount?: string | null;
   currencyCode?: string;
 };

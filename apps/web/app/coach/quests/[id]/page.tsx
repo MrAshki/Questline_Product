@@ -395,7 +395,7 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       setSessionError(
         createError instanceof Error
           ? readQuestSessionError(createError.message)
-          : "ساخت جلسه کوئست انجام نشد. دوباره تلاش کن."
+          : "جلسه کوئست ساخته نشد. اطلاعات جلسه را بررسی کن و دوباره تلاش کن."
       );
     } finally {
       setIsSessionSubmitting(false);
@@ -461,6 +461,7 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
             onPayments={() => setIsPaymentsModalOpen(true)}
             onStatus={() => setIsStatusModalOpen(true)}
           />
+          <SessionPlanProgressCard quest={quest} />
           <CreateSessionBar onClick={openCreateSessionModal} />
           <QuestSessionsList
             expandedSessionId={expandedSessionId}
@@ -836,6 +837,7 @@ function QuestStatusModal({
   quest: CoachQuest;
 }) {
   const hasActiveParticipants = quest.activeParticipantCount > 0;
+  const isPublishDisabled = isSubmitting || !quest.isSessionPlanComplete;
 
   return (
     <Modal
@@ -845,11 +847,16 @@ function QuestStatusModal({
           {quest.status === "DRAFT" ? (
             <>
               <Button
-                disabled={isSubmitting}
+                disabled={isPublishDisabled}
                 onClick={() => onLifecycleAction("publish")}
               >
                 انتشار کوئست
               </Button>
+              {!quest.isSessionPlanComplete ? (
+                <p className="rounded-control border border-warning/25 bg-warning/10 px-3 py-2 text-ql-meta text-warning">
+                  برای انتشار کوئست، باید همه جلسه‌های برنامه‌ریزی‌شده را بسازی.
+                </p>
+              ) : null}
               <Button disabled variant="secondary">
                 پاک کردن پیش‌نویس
               </Button>
@@ -919,6 +926,24 @@ function QuestStatusModal({
     >
       <Badge tone={statusTones[quest.status]}>{statusLabels[quest.status]}</Badge>
     </Modal>
+  );
+}
+
+function SessionPlanProgressCard({ quest }: { quest: CoachQuest }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-ql-card-title text-foreground">جلسه‌های کوئست</p>
+          <p className="mt-1 text-ql-body text-secondary">
+            {formatSessionPlanProgress(quest)}
+          </p>
+        </div>
+        <Badge tone={quest.isSessionPlanComplete ? "success" : "warning"}>
+          {quest.isSessionPlanComplete ? "کامل" : "ناقص"}
+        </Badge>
+      </div>
+    </Card>
   );
 }
 
@@ -1509,6 +1534,7 @@ function QuestOverviewCard({ quest }: { quest: CoachQuest }) {
 
       <div className="mt-5 grid gap-3">
         <DarkInfoLine label="ظرفیت" value={readCapacity(quest)} />
+        <DarkInfoLine label="جلسه‌های کوئست" value={formatSessionPlanProgress(quest)} />
         <DarkInfoLine
           label="شرکت‌کننده فعال"
           value={toPersianNumber(quest.activeParticipantCount)}
@@ -1857,6 +1883,12 @@ function formatAttendanceSummary(session: CoachQuestSession) {
   return attendanceSummary.isComplete ? `${progress} · کامل` : progress;
 }
 
+function formatSessionPlanProgress(quest: CoachQuest) {
+  return `${toPersianNumber(quest.questSessionsCount)} از ${toPersianNumber(
+    quest.plannedSessionCount
+  )} جلسه ساخته شده`;
+}
+
 
 function readParticipantDisplayName(participant: QuestParticipant) {
   return (
@@ -2162,6 +2194,13 @@ function readFriendlyError(message: string) {
 }
 
 function readActionError(message: string) {
+  if (
+    message.includes("جلسه‌های برنامه‌ریزی‌شده") ||
+    message.toLowerCase().includes("session")
+  ) {
+    return "برای انتشار کوئست، باید همه جلسه‌های برنامه‌ریزی‌شده را بسازی.";
+  }
+
   if (message.includes("summary") || message.includes("description")) {
     return "برای انتشار، خلاصه یا جزئیات کوئست لازم است.";
   }
@@ -2202,7 +2241,7 @@ function readQuestSessionError(message: string) {
     lowerMessage.includes("paid") ||
     lowerMessage.includes("waived")
   ) {
-    return "برای ساخت جلسه، حداقل یک ورزشکار فعال در این کوئست لازم است.";
+    return "جلسه کوئست ساخته نشد. اطلاعات جلسه را بررسی کن و دوباره تلاش کن.";
   }
 
   if (
@@ -2221,7 +2260,7 @@ function readQuestSessionError(message: string) {
     return "برای تغییر وضعیت دوباره وارد حساب شو.";
   }
 
-  return "عملیات جلسه کوئست انجام نشد. دوباره تلاش کن.";
+  return "جلسه کوئست ساخته نشد. اطلاعات جلسه را بررسی کن و دوباره تلاش کن.";
 }
 
 function readAttendanceError(message: string) {

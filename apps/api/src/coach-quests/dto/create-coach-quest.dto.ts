@@ -8,6 +8,7 @@ import {
   IsString,
   IsUUID,
   Matches,
+  Max,
   MaxLength,
   Min
 } from "class-validator";
@@ -54,6 +55,12 @@ export class CreateCoachQuestDto {
   @Min(1)
   @IsOptional()
   capacity?: number;
+
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  plannedSessionCount!: number;
 
   @IsString()
   @Matches(/^\d+$/)
