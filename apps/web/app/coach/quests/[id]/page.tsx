@@ -1,8 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useParams, useSearchParams } from "next/navigation";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+  type ReactNode
+} from "react";
 import { RequireRole } from "../../../../components/auth";
 import { CoachAppShell } from "../../../../components/shells";
 import {
@@ -13,16 +20,13 @@ import {
   Input,
   LoadingSkeleton,
   LockedState,
-  Modal,
   PageHeader,
   Textarea,
   Toast
 } from "../../../../components/ui";
 import {
-  activateQuestParticipant,
   addQuestParticipant,
   cancelCoachQuest,
-  cancelQuestParticipant,
   closeCoachQuest,
   createCoachQuestSession,
   getCoachQuest,
@@ -30,7 +34,6 @@ import {
   getSessionAttendance,
   listCoachQuestSessions,
   listQuestParticipants,
-  markSessionAttendance,
   publishCoachQuest,
   type AttendanceStatus,
   type CoachAttendanceSession,
@@ -44,10 +47,11 @@ import {
   type QuestParticipantPaymentStatus,
   type QuestParticipantStatus,
   type SessionStatus,
-  type UpdateCoachSessionStatusPayload,
-  updateCoachQuestSessionStatus
 } from "../../../../lib/auth-client";
-import { parsePersianDateTime } from "../../../../lib/persian-date";
+import {
+  getJalaliMonthLength,
+  parsePersianDateTime
+} from "../../../../lib/persian-date";
 
 type ParticipantForm = {
   phone: string;
@@ -59,6 +63,7 @@ type QuestSessionForm = {
   sessionDate: string;
   startsAtTime: string;
   endsAtTime: string;
+  locationText: string;
   coachNote: string;
 };
 
@@ -68,16 +73,12 @@ type QuestAttendanceTextState = Record<string, string>;
 
 type QuestAttendanceLoadingState = Record<string, boolean>;
 
-type AttendanceSelection = Extract<
-  AttendanceStatus,
-  "PRESENT" | "ABSENT" | "EXCUSED"
->;
-
 const initialQuestSessionForm: QuestSessionForm = {
   questParticipantId: "",
   sessionDate: "",
   startsAtTime: "",
   endsAtTime: "",
+  locationText: "",
   coachNote: ""
 };
 
@@ -163,25 +164,6 @@ const attendanceTones: Record<
   CANCELLED: "neutral"
 };
 
-const sessionAttendanceOptions: Array<{
-  value: AttendanceSelection;
-  label: string;
-}> = [
-  { value: "PRESENT", label: "حاضر" },
-  { value: "ABSENT", label: "غایب" },
-  { value: "EXCUSED", label: "هماهنگ‌شده" }
-];
-
-const questSessionSuccessMessages: Record<
-  UpdateCoachSessionStatusPayload["status"],
-  string
-> = {
-  IN_PROGRESS: "جلسه شروع شد.",
-  COMPLETED: "جلسه تکمیل شد.",
-  CANCELLED: "جلسه لغو شد.",
-  NO_SHOW: "عدم حضور ثبت شد."
-};
-
 export default function CoachQuestDetailPage() {
   return (
     <CoachAppShell maxWidth="mobile" title="جزئیات کوئست">
@@ -196,7 +178,6 @@ export default function CoachQuestDetailPage() {
 
 function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
   const params = useParams<{ id: string }>();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const questId = params.id;
   const prefillPhone = searchParams.get("prefillPhone") ?? "";
@@ -224,19 +205,17 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     useState<QuestAttendanceLoadingState>({});
   const [inviteState, setInviteState] =
     useState<CreateQuestParticipantResponse["inviteState"] | null>(null);
-  const [pendingAction, setPendingAction] = useState<
-    "publish" | "close" | "cancel" | null
-  >(null);
-  const [selectedSession, setSelectedSession] =
-    useState<CoachQuestSession | null>(null);
-  const [isAttendanceModalOpen, setIsAttendanceModalOpen] = useState(false);
-  const [attendanceSelection, setAttendanceSelection] =
-    useState<AttendanceSelection | "">("");
-  const [attendanceSubmitError, setAttendanceSubmitError] = useState("");
-  const [isAttendanceSubmitting, setIsAttendanceSubmitting] = useState(false);
-  const [isAttendanceConfirmOpen, setIsAttendanceConfirmOpen] = useState(false);
-  const [isCancelSessionConfirmOpen, setIsCancelSessionConfirmOpen] =
+  const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
+  const [isParticipantsModalOpen, setIsParticipantsModalOpen] = useState(false);
+  const [isAddStudentModalOpen, setIsAddStudentModalOpen] = useState(false);
+  const [isPaymentsModalOpen, setIsPaymentsModalOpen] = useState(false);
+  const [isCreateSessionModalOpen, setIsCreateSessionModalOpen] =
     useState(false);
+  const [isAdminCancelModalOpen, setIsAdminCancelModalOpen] = useState(false);
+  const [adminCancelReason, setAdminCancelReason] = useState("");
+  const [expandedSessionId, setExpandedSessionId] = useState("");
+  const [questImagePreview, setQuestImagePreview] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isParticipantSubmitting, setIsParticipantSubmitting] = useState(false);
@@ -291,6 +270,16 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     void loadPage();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accessToken, questId]);
+
+  useEffect(() => {
+    if (!success) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => setSuccess(""), 3000);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [success]);
 
   async function refreshQuestAndParticipants() {
     const [questResult, participantsResult, sessionsResult] = await Promise.all([
@@ -353,8 +342,8 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     );
   }
 
-  async function submitLifecycleAction() {
-    if (!quest || !pendingAction) {
+  async function submitLifecycleAction(action: "publish" | "close" | "cancel") {
+    if (!quest) {
       return;
     }
 
@@ -364,15 +353,15 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
 
     try {
       const updatedQuest =
-        pendingAction === "publish"
+        action === "publish"
           ? await publishCoachQuest(accessToken, quest.id)
-          : pendingAction === "close"
+          : action === "close"
             ? await closeCoachQuest(accessToken, quest.id)
             : await cancelCoachQuest(accessToken, quest.id);
 
       setQuest(updatedQuest);
-      setPendingAction(null);
-      setSuccess(readLifecycleSuccess(pendingAction));
+      setIsStatusModalOpen(false);
+      setSuccess(readLifecycleSuccess(action));
     } catch (actionError) {
       setError(
         actionError instanceof Error
@@ -406,7 +395,8 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       setInviteState(result.inviteState);
       setForm({ phone: "", localDisplayName: "" });
       await refreshQuestAndParticipants();
-      setSuccess("شرکت‌کننده به کوئست اضافه شد.");
+      setIsAddStudentModalOpen(false);
+      setSuccess("دعوت شاگرد ثبت شد.");
     } catch (addError) {
       setParticipantError(
         addError instanceof Error
@@ -418,41 +408,40 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     }
   }
 
-  async function handleParticipantAction(
-    participant: QuestParticipant,
-    action: "activate" | "cancel"
-  ) {
-    if (!quest) {
+  function updateSessionForm(field: keyof QuestSessionForm, value: string) {
+    setSessionForm((current) => ({ ...current, [field]: value }));
+  }
+
+  function handleQuestImageChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+
+    if (!file) {
       return;
     }
 
-    setIsParticipantSubmitting(true);
-    setParticipantError("");
-    setSuccess("");
-
-    try {
-      if (action === "activate") {
-        await activateQuestParticipant(accessToken, quest.id, participant.id);
-        setSuccess("شرکت‌کننده فعال شد.");
-      } else {
-        await cancelQuestParticipant(accessToken, quest.id, participant.id);
-        setSuccess("شرکت‌کننده لغو شد.");
-      }
-
-      await refreshQuestAndParticipants();
-    } catch (participantActionError) {
-      setParticipantError(
-        participantActionError instanceof Error
-          ? readParticipantError(participantActionError.message)
-          : "تغییر وضعیت شرکت‌کننده انجام نشد."
-      );
-    } finally {
-      setIsParticipantSubmitting(false);
+    if (questImagePreview) {
+      URL.revokeObjectURL(questImagePreview);
     }
+
+    setQuestImagePreview(URL.createObjectURL(file));
   }
 
-  function updateSessionForm(field: keyof QuestSessionForm, value: string) {
-    setSessionForm((current) => ({ ...current, [field]: value }));
+  function openCreateSessionModal() {
+    setSessionError("");
+    setIsCreateSessionModalOpen(true);
+    setSessionForm((current) => ({
+      ...current,
+      questParticipantId:
+        current.questParticipantId ||
+        (eligibleParticipants.length === 1 ? eligibleParticipants[0]?.id ?? "" : ""),
+      sessionDate: current.sessionDate || formatTodayPersianDate()
+    }));
+  }
+
+  function submitPlaceholderAdminCancelRequest() {
+    setIsAdminCancelModalOpen(false);
+    setAdminCancelReason("");
+    setSuccess("درخواست لغو در مرحله بعد به ادمین ارسال می‌شود.");
   }
 
   async function handleCreateQuestSession(event: FormEvent<HTMLFormElement>) {
@@ -489,7 +478,8 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       });
       setSessionForm(initialQuestSessionForm);
       await refreshQuestAndParticipants();
-      setSuccess("جلسه کوئست ساخته شد.");
+      setIsCreateSessionModalOpen(false);
+      setSuccess("جلسه کوئست با موفقیت ساخته شد.");
     } catch (createError) {
       setSessionError(
         createError instanceof Error
@@ -501,168 +491,18 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     }
   }
 
-  async function handleStartQuestSession(session: CoachQuestSession) {
-    if (!quest) {
-      return;
-    }
-
-    if (session.status === "IN_PROGRESS") {
-      await openAttendanceModal(session);
-      return;
-    }
-
-    if (session.status !== "SCHEDULED") {
-      setSuccess("این جلسه قبلاً بسته شده است.");
-      setSelectedSession(null);
-      return;
-    }
-
-    setIsSessionSubmitting(true);
-    setSessionError("");
-    setSuccess("");
-
-    try {
-      const updatedSession = await updateCoachQuestSessionStatus(
-        accessToken,
-        quest.id,
-        session.id,
-        { status: "IN_PROGRESS" }
-      );
-      await refreshQuestAndParticipants();
-      setSelectedSession(updatedSession);
-      await openAttendanceModal(updatedSession);
-      setSuccess(questSessionSuccessMessages.IN_PROGRESS);
-    } catch (statusError) {
-      await refreshQuestAndParticipants().catch(() => undefined);
-      setSessionError(
-        statusError instanceof Error
-          ? readQuestSessionError(statusError.message)
-          : "تغییر وضعیت انجام نشد. دوباره تلاش کن."
-      );
-    } finally {
-      setIsSessionSubmitting(false);
-    }
-  }
-
-  function openSessionDetails(session: CoachQuestSession) {
-    setSelectedSession(session);
-    setIsAttendanceModalOpen(false);
-    setIsCancelSessionConfirmOpen(false);
-    setIsAttendanceConfirmOpen(false);
-    setAttendanceSubmitError("");
-    setAttendanceSelection(
-      readSelectableAttendanceStatus(
-        attendanceBySessionId[session.id]?.attendance?.status
-      )
-    );
-  }
-
-  async function openAttendanceModal(session: CoachQuestSession) {
-    setSelectedSession(session);
-    setIsCancelSessionConfirmOpen(false);
-    setIsAttendanceConfirmOpen(false);
-    setAttendanceSubmitError("");
-
-    const attendance = await ensureSessionAttendance(session);
-
-    setAttendanceSelection(
-      readSelectableAttendanceStatus(attendance?.attendance?.status)
-    );
-    setIsAttendanceModalOpen(true);
-  }
-
-  async function ensureSessionAttendance(session: CoachQuestSession) {
-    if (attendanceBySessionId[session.id] !== undefined) {
-      return attendanceBySessionId[session.id];
-    }
-
-    setAttendanceLoadingBySessionId((current) => ({
-      ...current,
-      [session.id]: true
-    }));
-
-    try {
-      const attendance = await getSessionAttendance(accessToken, session.id);
-      setAttendanceBySessionId((current) => ({
-        ...current,
-        [session.id]: attendance
-      }));
-      setAttendanceErrorBySessionId((current) => ({
-        ...current,
-        [session.id]: ""
-      }));
-      return attendance;
-    } catch (attendanceError) {
-      setAttendanceErrorBySessionId((current) => ({
-        ...current,
-        [session.id]: readAttendanceError(
-          attendanceError instanceof Error ? attendanceError.message : ""
-        )
-      }));
-      return null;
-    } finally {
-      setAttendanceLoadingBySessionId((current) => ({
-        ...current,
-        [session.id]: false
-      }));
-    }
-  }
-
-  async function submitSessionAttendance() {
-    if (!selectedSession) {
-      return;
-    }
-
-    if (!attendanceSelection) {
-      setAttendanceSubmitError("وضعیت حضور را انتخاب کن.");
-      return;
-    }
-
-    setIsAttendanceSubmitting(true);
-    setAttendanceSubmitError("");
-    setSuccess("");
-
-    try {
-      const updatedAttendance = await markSessionAttendance(
-        accessToken,
-        selectedSession.id,
-        { status: attendanceSelection }
-      );
-      setAttendanceBySessionId((current) => ({
-        ...current,
-        [selectedSession.id]: updatedAttendance
-      }));
-      setIsAttendanceConfirmOpen(true);
-      setSuccess("حضور و غیاب ثبت شد.");
-    } catch (attendanceError) {
-      setAttendanceSubmitError(
-        readAttendanceError(
-          attendanceError instanceof Error ? attendanceError.message : ""
-        )
-      );
-    } finally {
-      setIsAttendanceSubmitting(false);
-    }
-  }
-
   const isApproved = verification?.verification.status === "APPROVED";
   const eligibleParticipants = quest
     ? participants.filter((participant) =>
         isEligibleQuestSessionParticipant(participant, quest)
       )
     : [];
-  const isSessionModalOpen =
-    Boolean(selectedSession) ||
-    isAttendanceModalOpen ||
-    isAttendanceConfirmOpen ||
-    isCancelSessionConfirmOpen;
-
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        kicker="کوئست‌ساز"
+        kicker="کوئست"
         title={quest?.title || "جزئیات کوئست"}
-        description="مدیریت وضعیت کوئست و شرکت‌کننده‌ها."
+        description="نمای عملیاتی کوئست، ورزشکاران و جلسه‌ها."
         action={
           <Link className="text-ql-body font-medium text-secondary" href="/coach/quests">
             بازگشت
@@ -670,9 +510,7 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
         }
       />
 
-      {success ? (
-        <Toast description={success} title="ثبت شد" tone="success" />
-      ) : null}
+      <FloatingSuccessToast message={success} onClear={() => setSuccess("")} />
 
       {isLoading ? (
         <div className="grid gap-3">
@@ -697,224 +535,1028 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       {!isLoading && isApproved && quest ? (
         <>
           {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
-          <QuestOverviewCard quest={quest} />
-          <LifecycleActionsCard quest={quest} onAction={setPendingAction} />
-          <ParticipantsCard
-            form={form}
-            inviteState={inviteState}
-            isSubmitting={isParticipantSubmitting}
-            participants={participants}
-            participantError={participantError}
-            quest={quest}
-            onAction={(participant, action) =>
-              void handleParticipantAction(participant, action)
-            }
-            onChange={setForm}
-            onSubmit={handleAddParticipant}
+          <QuestImagePicker
+            fileInputRef={fileInputRef}
+            previewUrl={questImagePreview}
+            onChange={handleQuestImageChange}
+            onPick={() => fileInputRef.current?.click()}
           />
-          <QuestSessionsCard
-            eligibleParticipants={eligibleParticipants}
-            form={sessionForm}
-            isSubmitting={isSessionSubmitting}
-            participants={participants}
+          <QuestActionGrid
+            activeCount={quest.activeParticipantCount}
+            participantCount={participants.length}
             quest={quest}
-            sessionError={sessionError}
+            onAddStudent={() => setIsAddStudentModalOpen(true)}
+            onParticipants={() => setIsParticipantsModalOpen(true)}
+            onPayments={() => setIsPaymentsModalOpen(true)}
+            onStatus={() => setIsStatusModalOpen(true)}
+          />
+          <CreateSessionBar onClick={openCreateSessionModal} />
+          <QuestSessionsList
+            expandedSessionId={expandedSessionId}
+            quest={quest}
             sessions={questSessions}
-            attendanceBySessionId={attendanceBySessionId}
-            attendanceErrorBySessionId={attendanceErrorBySessionId}
-            attendanceLoadingBySessionId={attendanceLoadingBySessionId}
-            onChange={updateSessionForm}
-            onSessionDetails={openSessionDetails}
-            onSubmit={handleCreateQuestSession}
+            onToggleSession={(sessionId) =>
+              setExpandedSessionId((current) =>
+                current === sessionId ? "" : sessionId
+              )
+            }
           />
-          <FutureCards />
         </>
       ) : null}
 
-      <Modal
-        description={readLifecycleDescription(pendingAction)}
-        footer={
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              disabled={isSubmitting}
-              variant="secondary"
-              onClick={() => setPendingAction(null)}
-            >
-              انصراف
-            </Button>
-            <Button
-              disabled={isSubmitting}
-              variant={pendingAction === "cancel" ? "danger" : "primary"}
-              onClick={() => void submitLifecycleAction()}
-            >
-              {isSubmitting ? "در حال ثبت..." : readLifecycleLabel(pendingAction)}
-            </Button>
-          </div>
-        }
-        open={Boolean(pendingAction)}
-        title={readLifecycleTitle(pendingAction)}
-      />
-
-      {isSessionModalOpen ? (
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-md"
-        />
+      {quest ? (
+        <>
+          <QuestStatusModal
+            isSubmitting={isSubmitting}
+            open={isStatusModalOpen}
+            quest={quest}
+            onAdminCancel={() => {
+              setIsStatusModalOpen(false);
+              setIsAdminCancelModalOpen(true);
+            }}
+            onBack={() => setIsStatusModalOpen(false)}
+            onLifecycleAction={(action) => void submitLifecycleAction(action)}
+          />
+          <ParticipantsModal
+            open={isParticipantsModalOpen}
+            participants={participants}
+            quest={quest}
+            onBack={() => setIsParticipantsModalOpen(false)}
+          />
+          <AddStudentModal
+            form={form}
+            inviteState={inviteState}
+            isSubmitting={isParticipantSubmitting}
+            open={isAddStudentModalOpen}
+            participantError={participantError}
+            onBack={() => setIsAddStudentModalOpen(false)}
+            onChange={setForm}
+            onSubmit={handleAddParticipant}
+          />
+          <PaymentsPlaceholderModal
+            open={isPaymentsModalOpen}
+            onBack={() => setIsPaymentsModalOpen(false)}
+          />
+          <CreateQuestSessionModal
+            eligibleParticipants={eligibleParticipants}
+            form={sessionForm}
+            isSubmitting={isSessionSubmitting}
+            open={isCreateSessionModalOpen}
+            quest={quest}
+            sessionError={sessionError}
+            onBack={() => setIsCreateSessionModalOpen(false)}
+            onChange={updateSessionForm}
+            onSubmit={handleCreateQuestSession}
+          />
+          <AdminCancelRequestModal
+            reason={adminCancelReason}
+            open={isAdminCancelModalOpen}
+            onBack={() => setIsAdminCancelModalOpen(false)}
+            onReasonChange={setAdminCancelReason}
+            onSubmit={submitPlaceholderAdminCancelRequest}
+          />
+        </>
       ) : null}
 
-      <Modal
-        footer={
-          <div className="grid gap-3">
-            <Button
-              disabled={isSessionSubmitting}
-              onClick={() =>
-                selectedSession ? void handleStartQuestSession(selectedSession) : undefined
-              }
-            >
-              {isSessionSubmitting ? "در حال شروع..." : "شروع جلسه"}
-            </Button>
-            <Button
-              disabled={isSessionSubmitting}
-              variant="danger"
-              onClick={() => setIsCancelSessionConfirmOpen(true)}
-            >
-              لغو کلاس
-            </Button>
-            <Button
-              disabled={isSessionSubmitting}
-              variant="secondary"
-              onClick={() => setSelectedSession(null)}
-            >
-              برگشت
-            </Button>
-          </div>
-        }
-        open={
-          Boolean(selectedSession) &&
-          !isCancelSessionConfirmOpen &&
-          !isAttendanceModalOpen &&
-          !isAttendanceConfirmOpen
-        }
-        title="جزئیات این جلسه"
-      >
-        {selectedSession ? (
-          <div className="grid gap-3 text-right">
-            <div className="rounded-control border border-border bg-surface-soft px-3 py-3">
-              <p className="text-ql-body font-semibold text-foreground">
-                {readSessionAthleteName(selectedSession)}
-              </p>
-              <p className="mt-1 text-ql-meta text-secondary">
-                {formatDate(selectedSession.startsAt)}
-              </p>
-              <p className="mt-1 text-ql-meta text-secondary" dir="ltr">
-                {formatTime(selectedSession.startsAt)} -{" "}
-                {formatTime(selectedSession.endsAt)}
-              </p>
-            </div>
-          </div>
-        ) : null}
-      </Modal>
+    </div>
+  );
+}
 
-      <Modal
-        footer={
-          <div className="grid gap-3">
-            <Button
-              className="bg-success text-white hover:bg-success/90"
-              disabled={
-                isAttendanceSubmitting ||
-                !readSessionAthleteProfileId(selectedSession)
-              }
-              onClick={() => void submitSessionAttendance()}
-            >
-              {isAttendanceSubmitting ? "در حال ثبت..." : "ثبت حضور و غیاب"}
-            </Button>
-            <Button
-              disabled={isAttendanceSubmitting}
-              variant="secondary"
-              onClick={() => setIsAttendanceModalOpen(false)}
-            >
-              برگشت
-            </Button>
+function FloatingSuccessToast({
+  message,
+  onClear
+}: {
+  message: string;
+  onClear: () => void;
+}) {
+  if (!message) {
+    return null;
+  }
+
+  return (
+    <div className="fixed inset-x-4 top-4 z-50 mx-auto max-w-sm">
+      <div className="rounded-control border border-success/20 bg-white px-3 py-2 text-right shadow-surface">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <p className="text-ql-meta font-semibold text-success">ثبت شد</p>
+            <p className="mt-1 text-ql-meta text-secondary">{message}</p>
           </div>
-        }
-        open={
-          Boolean(selectedSession) &&
-          isAttendanceModalOpen &&
-          !isAttendanceConfirmOpen
-        }
-        title="جزئیات این جلسه"
+          <button
+            className="shrink-0 text-ql-meta font-medium text-muted"
+            onClick={onClear}
+            type="button"
+          >
+            بازگشت تغییرات
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Modal({
+  children,
+  className = "",
+  description,
+  footer,
+  onBack,
+  open,
+  title
+}: {
+  children?: ReactNode;
+  className?: string;
+  description?: string;
+  footer?: ReactNode;
+  onBack?: () => void;
+  open: boolean;
+  title: string;
+}) {
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 grid place-items-center bg-slate-950/70 p-page backdrop-blur-md"
+      role="presentation"
+      onClick={onBack}
+    >
+      <section
+        aria-modal="true"
+        className={`max-h-[calc(100dvh-32px)] w-full max-w-[420px] overflow-y-auto rounded-card border border-border bg-surface p-card text-right shadow-surface ${className}`}
+        dir="rtl"
+        role="dialog"
+        onClick={(event) => event.stopPropagation()}
       >
-        {selectedSession ? (
-          <AttendanceModalContent
-            attendance={attendanceBySessionId[selectedSession.id] ?? null}
-            error={
-              attendanceSubmitError ||
-              attendanceErrorBySessionId[selectedSession.id] ||
-              ""
-            }
-            isLoading={attendanceLoadingBySessionId[selectedSession.id] ?? false}
-            participant={findParticipantForSession(participants, selectedSession)}
-            selectedStatus={attendanceSelection}
-            session={selectedSession}
-            onSelectStatus={(status) => {
-              setAttendanceSelection(status);
-              setAttendanceSubmitError("");
-            }}
+        <div className="grid gap-2">
+          <h2 className="text-ql-subtitle font-semibold text-foreground">
+            {title}
+          </h2>
+          {description ? (
+            <p className="text-ql-body leading-relaxed text-secondary">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {children ? <div className="mt-4">{children}</div> : null}
+        {footer ? <div className="mt-5">{footer}</div> : null}
+      </section>
+    </div>
+  );
+}
+
+function QuestImagePicker({
+  fileInputRef,
+  onChange,
+  onPick,
+  previewUrl
+}: {
+  fileInputRef: React.RefObject<HTMLInputElement | null>;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onPick: () => void;
+  previewUrl: string;
+}) {
+  return (
+    <section className="grid gap-2">
+      <button
+        className="relative min-h-52 overflow-hidden rounded-card border border-dashed border-border bg-surface-soft text-center shadow-soft"
+        onClick={onPick}
+        type="button"
+      >
+        {previewUrl ? (
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 bg-cover bg-center"
+            style={{ backgroundImage: `url(${previewUrl})` }}
           />
-        ) : null}
-      </Modal>
-
-      <Modal
-        description="از صحت حضور و غیاب اطمینان دارید؟"
-        footer={
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setIsAttendanceConfirmOpen(false)}
-            >
-              برگشت
-            </Button>
-            <Button
-              onClick={() => {
-                setIsAttendanceConfirmOpen(false);
-                setIsAttendanceModalOpen(false);
-                setSelectedSession(null);
-              }}
-            >
-              بله، پایان جلسه
-            </Button>
-          </div>
-        }
-        open={isAttendanceConfirmOpen}
-        title="از صحت حضور و غیاب اطمینان دارید؟"
-      />
-
-      <Modal
-        description={
-          <span className="whitespace-pre-line">
-            {
-              "شما فقط تا ۲۴ ساعت قبل از کلاس می‌توانید کلاس را لغو کنید، آن هم فقط در صورتی که از قبل جلسه جبرانی را ساخته باشید.\nکمتر از ۲۴ ساعت نیاز به تماس با پشتیبانی دارید."
-            }
+        ) : (
+          <span className="absolute inset-0 grid place-items-center px-6">
+            <span>
+              <span className="block text-4xl font-semibold text-action">+</span>
+              <span className="mt-3 block text-ql-body font-semibold text-foreground">
+                یک عکس برای این دوره انتخاب کنید.
+              </span>
+            </span>
           </span>
-        }
-        footer={
-          <div className="grid grid-cols-2 gap-3">
-            <Button
-              variant="secondary"
-              onClick={() => setIsCancelSessionConfirmOpen(false)}
-            >
-              برگشت
-            </Button>
-            <Button
-              onClick={() => router.push("/coach/support/session-cancellation")}
-            >
-              ادامه
-            </Button>
-          </div>
-        }
-        open={isCancelSessionConfirmOpen}
-        title="لغو کلاس"
+        )}
+      </button>
+      <input
+        ref={fileInputRef}
+        accept="image/*"
+        className="hidden"
+        type="file"
+        onChange={onChange}
       />
+      <p className="text-ql-meta text-muted">
+        ذخیره‌سازی عکس در مرحله بعد فعال می‌شود.
+      </p>
+    </section>
+  );
+}
+
+function QuestActionGrid({
+  activeCount,
+  onAddStudent,
+  onParticipants,
+  onPayments,
+  onStatus,
+  participantCount,
+  quest
+}: {
+  activeCount: number;
+  onAddStudent: () => void;
+  onParticipants: () => void;
+  onPayments: () => void;
+  onStatus: () => void;
+  participantCount: number;
+  quest: CoachQuest;
+}) {
+  const displayCount = activeCount || participantCount;
+
+  return (
+    <section className="grid grid-cols-4 gap-2">
+      <ActionTile
+        icon="status"
+        title="وضعیت"
+        value={statusLabels[quest.status]}
+        onClick={onStatus}
+      >
+        <span className="sr-only">وضعیت کوئست</span>
+      </ActionTile>
+      <ActionTile
+        icon="users"
+        title="ورزشکاران"
+        value={`${toPersianNumber(displayCount)} نفر`}
+        onClick={onParticipants}
+      >
+        <span className="sr-only">ورزشکاران</span>
+      </ActionTile>
+      <ActionTile
+        icon="add"
+        title="افزودن"
+        value="شاگرد"
+        onClick={onAddStudent}
+      >
+        <span className="sr-only">افزودن شاگرد</span>
+      </ActionTile>
+      <ActionTile
+        icon="payments"
+        title="پرداخت‌ها"
+        value="بعدی"
+        onClick={onPayments}
+      >
+        <span className="sr-only">وضعیت پرداخت‌ها</span>
+      </ActionTile>
+    </section>
+  );
+}
+
+type ActionTileIcon = "status" | "users" | "add" | "payments";
+
+function ActionTile({
+  children,
+  icon,
+  onClick,
+  title,
+  value
+}: {
+  children: ReactNode;
+  icon: ActionTileIcon;
+  onClick: () => void;
+  title: string;
+  value: string;
+}) {
+  return (
+    <button
+      className="flex h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-control border border-border bg-surface px-1.5 py-2.5 text-center shadow-soft transition-colors hover:border-action/40 active:scale-[0.99]"
+      onClick={onClick}
+      type="button"
+    >
+      <span className="grid size-8 place-items-center rounded-full bg-action/10 text-action">
+        <ActionIcon name={icon} />
+      </span>
+      <span className="text-[11px] font-semibold leading-none text-foreground">
+        {title}
+      </span>
+      <span className="max-w-full truncate text-[10px] leading-none text-muted">
+        {value}
+      </span>
+      {children}
+    </button>
+  );
+}
+
+function ActionIcon({ name }: { name: ActionTileIcon }) {
+  const commonProps = {
+    className: "size-5",
+    fill: "none",
+    stroke: "currentColor",
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    strokeWidth: 2,
+    viewBox: "0 0 24 24"
+  };
+
+  if (name === "status") {
+    return (
+      <svg aria-hidden="true" {...commonProps}>
+        <path d="M12 3 19 6v5c0 4.4-2.7 8.4-7 10-4.3-1.6-7-5.6-7-10V6l7-3Z" />
+        <path d="m9 12 2 2 4-4" />
+      </svg>
+    );
+  }
+
+  if (name === "users") {
+    return (
+      <svg aria-hidden="true" {...commonProps}>
+        <path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2" />
+        <circle cx="9.5" cy="7" r="4" />
+        <path d="M22 21v-2a4 4 0 0 0-3-3.9" />
+        <path d="M16 3.1a4 4 0 0 1 0 7.8" />
+      </svg>
+    );
+  }
+
+  if (name === "add") {
+    return (
+      <svg aria-hidden="true" {...commonProps}>
+        <path d="M15 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+        <circle cx="8.5" cy="7" r="4" />
+        <path d="M19 8v6" />
+        <path d="M16 11h6" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg aria-hidden="true" {...commonProps}>
+      <rect height="14" rx="2" width="20" x="2" y="5" />
+      <path d="M2 10h20" />
+      <path d="M6 15h4" />
+    </svg>
+  );
+}
+
+function CreateSessionBar({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      className="flex min-h-control w-full items-center justify-center rounded-card border border-action/20 bg-action px-card py-3 text-ql-body font-semibold text-white shadow-surface"
+      onClick={onClick}
+      type="button"
+    >
+      ساخت جلسه
+    </button>
+  );
+}
+
+function QuestStatusModal({
+  isSubmitting,
+  onAdminCancel,
+  onBack,
+  onLifecycleAction,
+  open,
+  quest
+}: {
+  isSubmitting: boolean;
+  onAdminCancel: () => void;
+  onBack: () => void;
+  onLifecycleAction: (action: "publish" | "close" | "cancel") => void;
+  open: boolean;
+  quest: CoachQuest;
+}) {
+  const hasActiveParticipants = quest.activeParticipantCount > 0;
+
+  return (
+    <Modal
+      description={readQuestStatusDescription(quest)}
+      footer={
+        <div className="grid gap-3">
+          {quest.status === "DRAFT" ? (
+            <>
+              <Button
+                disabled={isSubmitting}
+                onClick={() => onLifecycleAction("publish")}
+              >
+                انتشار کوئست
+              </Button>
+              <Button disabled variant="secondary">
+                پاک کردن پیش‌نویس
+              </Button>
+              <p className="text-ql-meta text-muted">
+                حذف پیش‌نویس در مرحله بعد فعال می‌شود.
+              </p>
+            </>
+          ) : null}
+
+          {quest.status === "PUBLISHED" && !hasActiveParticipants ? (
+            <>
+              <Button
+                disabled={isSubmitting}
+                variant="danger"
+                onClick={() => onLifecycleAction("cancel")}
+              >
+                لغو کوئست
+              </Button>
+              <Button disabled variant="secondary">
+                پاک کردن کوئست
+              </Button>
+              <p className="text-ql-meta text-muted">
+                پاک کردن کوئست در مرحله بعد فعال می‌شود.
+              </p>
+            </>
+          ) : null}
+
+          {quest.status === "PUBLISHED" && hasActiveParticipants ? (
+            <>
+              <Button disabled>شروع کوئست</Button>
+              <p className="text-ql-meta text-muted">
+                شروع رسمی کوئست در مرحله بعد فعال می‌شود.
+              </p>
+              <Button variant="danger" onClick={onAdminCancel}>
+                لغو کوئست
+              </Button>
+            </>
+          ) : null}
+
+          {quest.status === "ACTIVE" ? (
+            <>
+              <Button
+                disabled={isSubmitting}
+                variant="secondary"
+                onClick={() => onLifecycleAction("close")}
+              >
+                بستن کوئست
+              </Button>
+              <Button
+                disabled={isSubmitting}
+                variant="danger"
+                onClick={() => onLifecycleAction("cancel")}
+              >
+                لغو کوئست
+              </Button>
+            </>
+          ) : null}
+
+          <Button disabled={isSubmitting} variant="secondary" onClick={onBack}>
+            برگشت
+          </Button>
+        </div>
+      }
+      onBack={onBack}
+      open={open}
+      title="وضعیت کوئست"
+    >
+      <Badge tone={statusTones[quest.status]}>{statusLabels[quest.status]}</Badge>
+    </Modal>
+  );
+}
+
+function AdminCancelRequestModal({
+  onBack,
+  onReasonChange,
+  onSubmit,
+  open,
+  reason
+}: {
+  onBack: () => void;
+  onReasonChange: (value: string) => void;
+  onSubmit: () => void;
+  open: boolean;
+  reason: string;
+}) {
+  return (
+    <Modal
+      description="این کوئست ورزشکار فعال دارد. لغو آن باید با توضیح مربی و بررسی ادمین انجام شود."
+      footer={
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onBack}>
+            برگشت
+          </Button>
+          <Button onClick={onSubmit}>ارسال برای بررسی</Button>
+        </div>
+      }
+      onBack={onBack}
+      open={open}
+      title="درخواست لغو کوئست"
+    >
+      <label className="grid gap-2">
+        <span className="text-ql-body font-medium text-foreground">
+          علت لغو کوئست را بنویس.
+        </span>
+        <Textarea
+          maxLength={500}
+          value={reason}
+          onChange={(event) => onReasonChange(event.target.value)}
+        />
+        <span className="text-left text-ql-meta text-muted" dir="ltr">
+          {reason.length}/500
+        </span>
+      </label>
+    </Modal>
+  );
+}
+
+function ParticipantsModal({
+  onBack,
+  open,
+  participants,
+  quest
+}: {
+  onBack: () => void;
+  open: boolean;
+  participants: QuestParticipant[];
+  quest: CoachQuest;
+}) {
+  return (
+    <Modal
+      footer={<Button variant="secondary" onClick={onBack}>برگشت</Button>}
+      onBack={onBack}
+      open={open}
+      title="ورزشکاران"
+    >
+      <div className="grid gap-2">
+        <p className="text-ql-meta text-muted">
+          {toPersianNumber(quest.activeParticipantCount || participants.length)} شاگرد
+        </p>
+        {participants.length ? (
+          participants.map((participant) => (
+            <div
+              className="rounded-control border border-border bg-surface-soft px-3 py-2"
+              key={participant.id}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-ql-body font-semibold text-foreground">
+                    {readParticipantDisplayName(participant)}
+                  </p>
+                  <p className="mt-1 text-ql-meta text-muted" dir="ltr">
+                    {participant.phone}
+                  </p>
+                </div>
+                <Badge tone={participant.status === "ACTIVE" ? "success" : "warning"}>
+                  {participantStatusLabels[participant.status]}
+                </Badge>
+              </div>
+            </div>
+          ))
+        ) : (
+          <p className="rounded-control border border-border bg-surface-soft px-3 py-3 text-center text-ql-body text-secondary">
+            شاگردی ثبت نشده است.
+          </p>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function AddStudentModal({
+  form,
+  inviteState,
+  isSubmitting,
+  onBack,
+  onChange,
+  onSubmit,
+  open,
+  participantError
+}: {
+  form: ParticipantForm;
+  inviteState: CreateQuestParticipantResponse["inviteState"] | null;
+  isSubmitting: boolean;
+  onBack: () => void;
+  onChange: (form: ParticipantForm) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  open: boolean;
+  participantError: string;
+}) {
+  return (
+    <Modal onBack={onBack} open={open} title="افزودن شاگرد">
+      <form className="grid gap-3" onSubmit={onSubmit}>
+        <Field
+          helper="اگر ورزشکار داخل اکوسیستم باشد، دعوت داخل برنامه ارسال می‌شود. اگر نباشد، دعوت ثبت‌نام در مرحله بعد از طریق پیامک فعال می‌شود."
+          label="شماره موبایل ورزشکار"
+        >
+          <Input
+            dir="ltr"
+            inputMode="tel"
+            value={form.phone}
+            onChange={(event) => onChange({ ...form, phone: event.target.value })}
+          />
+        </Field>
+        <Field label="نام نمایشی اختیاری">
+          <Input
+            value={form.localDisplayName}
+            onChange={(event) =>
+              onChange({ ...form, localDisplayName: event.target.value })
+            }
+          />
+        </Field>
+        {participantError ? (
+          <p className="rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-ql-meta text-danger">
+            {participantError}
+          </p>
+        ) : null}
+        {inviteState ? (
+          <p className="rounded-control border border-success/20 bg-success/5 px-3 py-2 text-ql-meta text-success">
+            {inviteStateLabels[inviteState]}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onBack} type="button">
+            برگشت
+          </Button>
+          <Button disabled={isSubmitting || !form.phone.trim()} type="submit">
+            {isSubmitting ? "در حال ثبت..." : "افزودن شاگرد"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function PaymentsPlaceholderModal({
+  onBack,
+  open
+}: {
+  onBack: () => void;
+  open: boolean;
+}) {
+  return (
+    <Modal
+      description="جزئیات پرداخت هر شاگرد بعد از تکمیل تسک پرداخت‌ها اینجا نمایش داده می‌شود."
+      footer={<Button variant="secondary" onClick={onBack}>برگشت</Button>}
+      onBack={onBack}
+      open={open}
+      title="وضعیت پرداخت‌ها"
+    />
+  );
+}
+
+function CreateQuestSessionModal({
+  eligibleParticipants,
+  form,
+  isSubmitting,
+  onBack,
+  onChange,
+  onSubmit,
+  open,
+  quest,
+  sessionError
+}: {
+  eligibleParticipants: QuestParticipant[];
+  form: QuestSessionForm;
+  isSubmitting: boolean;
+  onBack: () => void;
+  onChange: (field: keyof QuestSessionForm, value: string) => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  open: boolean;
+  quest: CoachQuest;
+  sessionError: string;
+}) {
+  const isCreateDisabled = !eligibleParticipants.length || isQuestTerminal(quest);
+  const shouldShowParticipantSelect = eligibleParticipants.length !== 1;
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const [calendarView, setCalendarView] = useState(() =>
+    readJalaliCalendarParts(form.sessionDate)
+  );
+
+  useEffect(() => {
+    if (open) {
+      setCalendarView(readJalaliCalendarParts(form.sessionDate));
+      setIsCalendarOpen(false);
+    }
+  }, [form.sessionDate, open]);
+
+  return (
+    <Modal onBack={onBack} open={open} title="ساخت جلسه">
+      <form className="grid gap-3" onSubmit={onSubmit}>
+        <p className="rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-meta text-secondary">
+          ساخت جلسه گروهی برای همه شرکت‌کننده‌ها در مرحله بعد تکمیل می‌شود.
+        </p>
+        {shouldShowParticipantSelect ? (
+          <Field label="شرکت‌کننده">
+            <select
+              className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors focus:border-action disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isCreateDisabled}
+              value={form.questParticipantId}
+              onChange={(event) => onChange("questParticipantId", event.target.value)}
+            >
+              <option value="">انتخاب شرکت‌کننده</option>
+              {eligibleParticipants.map((participant) => (
+                <option key={participant.id} value={participant.id}>
+                  {readParticipantDisplayName(participant)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : null}
+        <Field label="تاریخ">
+          <div className="relative grid grid-cols-[1fr_auto] gap-2">
+            <Input
+              dir="ltr"
+              disabled={isCreateDisabled}
+              inputMode="numeric"
+              value={form.sessionDate}
+              onChange={(event) => onChange("sessionDate", event.target.value)}
+            />
+            <button
+              aria-label="انتخاب تاریخ"
+              className="grid min-h-control w-11 place-items-center rounded-control border border-border bg-surface text-ql-body shadow-soft disabled:cursor-not-allowed disabled:opacity-60"
+              disabled={isCreateDisabled}
+              onClick={() => {
+                setCalendarView(readJalaliCalendarParts(form.sessionDate));
+                setIsCalendarOpen((current) => !current);
+              }}
+              type="button"
+            >
+              <CalendarIcon />
+            </button>
+            {isCalendarOpen ? (
+              <JalaliCalendarPopover
+                month={calendarView.month}
+                year={calendarView.year}
+                onMonthChange={(month) =>
+                  setCalendarView((current) => ({ ...current, month }))
+                }
+                onSelectDay={(day) => {
+                  onChange(
+                    "sessionDate",
+                    formatJalaliDateInput(calendarView.year, calendarView.month, day)
+                  );
+                  setIsCalendarOpen(false);
+                }}
+                onYearChange={(year) =>
+                  setCalendarView((current) => ({ ...current, year }))
+                }
+              />
+            ) : null}
+          </div>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="زمان شروع">
+            <Input
+              dir="ltr"
+              disabled={isCreateDisabled}
+              type="time"
+              value={form.startsAtTime}
+              onChange={(event) => onChange("startsAtTime", event.target.value)}
+            />
+          </Field>
+          <Field label="زمان پایان">
+            <Input
+              dir="ltr"
+              disabled={isCreateDisabled}
+              type="time"
+              value={form.endsAtTime}
+              onChange={(event) => onChange("endsAtTime", event.target.value)}
+            />
+          </Field>
+        </div>
+        <Field
+          helper="ذخیره مکان جلسه در مرحله بعد کامل می‌شود."
+          label="مکان جلسه"
+        >
+          <Input
+            disabled={isCreateDisabled}
+            value={form.locationText}
+            onChange={(event) => onChange("locationText", event.target.value)}
+          />
+        </Field>
+        <Field label="ملاحظات این جلسه">
+          <Textarea
+            disabled={isCreateDisabled}
+            maxLength={1000}
+            value={form.coachNote}
+            onChange={(event) => onChange("coachNote", event.target.value)}
+          />
+          <span className="text-ql-meta text-muted">
+            {form.coachNote.length}/1000
+          </span>
+        </Field>
+        {sessionError ? (
+          <p className="rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-ql-meta text-danger">
+            {sessionError}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-3">
+          <Button variant="secondary" onClick={onBack} type="button">
+            برگشت
+          </Button>
+          <Button disabled={isSubmitting || isCreateDisabled} type="submit">
+            {isSubmitting ? "در حال ساخت..." : "ساخت جلسه کوئست"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+const persianMonthNames = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند"
+];
+
+function CalendarIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-5 text-action"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth={2}
+      viewBox="0 0 24 24"
+    >
+      <rect height="18" rx="2" width="18" x="3" y="4" />
+      <path d="M16 2v4" />
+      <path d="M8 2v4" />
+      <path d="M3 10h18" />
+      <path d="M8 14h.01" />
+      <path d="M12 14h.01" />
+      <path d="M16 14h.01" />
+      <path d="M8 18h.01" />
+      <path d="M12 18h.01" />
+    </svg>
+  );
+}
+
+function JalaliCalendarPopover({
+  month,
+  onMonthChange,
+  onSelectDay,
+  onYearChange,
+  year
+}: {
+  month: number;
+  onMonthChange: (month: number) => void;
+  onSelectDay: (day: number) => void;
+  onYearChange: (year: number) => void;
+  year: number;
+}) {
+  const yearOptions = Array.from({ length: 7 }, (_, index) => year - 3 + index);
+  const days = Array.from(
+    { length: getJalaliMonthLength(year, month) },
+    (_, index) => index + 1
+  );
+
+  return (
+    <div
+      className="absolute left-0 right-0 top-[calc(100%+8px)] z-20 rounded-card border border-border bg-surface p-3 shadow-surface"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="grid grid-cols-2 gap-2">
+        <select
+          className="min-h-10 rounded-control border border-border bg-surface px-2 text-center text-ql-meta text-foreground"
+          value={year}
+          onChange={(event) => onYearChange(Number(event.target.value))}
+        >
+          {yearOptions.map((optionYear) => (
+            <option key={optionYear} value={optionYear}>
+              {toPersianNumber(optionYear)}
+            </option>
+          ))}
+        </select>
+        <select
+          className="min-h-10 rounded-control border border-border bg-surface px-2 text-center text-ql-meta text-foreground"
+          value={month}
+          onChange={(event) => onMonthChange(Number(event.target.value))}
+        >
+          {persianMonthNames.map((monthName, index) => (
+            <option key={monthName} value={index + 1}>
+              {monthName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="mt-3 grid grid-cols-7 gap-1">
+        {days.map((day) => (
+          <button
+            className="grid min-h-9 place-items-center rounded-control text-ql-meta font-medium text-foreground transition-colors hover:bg-action/10 hover:text-action"
+            key={day}
+            onClick={() => onSelectDay(day)}
+            type="button"
+          >
+            {toPersianNumber(day)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function QuestSessionsList({
+  expandedSessionId,
+  onToggleSession,
+  quest,
+  sessions
+}: {
+  expandedSessionId: string;
+  onToggleSession: (sessionId: string) => void;
+  quest: CoachQuest;
+  sessions: CoachQuestSession[];
+}) {
+  const sortedSessions = sortQuestSessions(sessions);
+
+  return (
+    <Card>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-ql-card-title text-foreground">جلسه‌های کوئست</p>
+        <Badge tone="accent">{toPersianNumber(sessions.length)} جلسه</Badge>
+      </div>
+      <div className="mt-4 grid gap-3">
+        {sortedSessions.length ? (
+          sortedSessions.map((session, index) => (
+            <div
+              className="rounded-control border border-border bg-surface-soft p-3 shadow-soft transition-colors hover:border-action/35 hover:bg-surface"
+              key={session.id}
+            >
+              <button
+                aria-expanded={expandedSessionId === session.id}
+                className="block w-full text-right active:scale-[0.995]"
+                onClick={() => onToggleSession(session.id)}
+                type="button"
+              >
+                <p className="pb-2 text-center text-ql-meta font-semibold text-action">
+                  جلسه {toPersianNumber(index + 1)}
+                </p>
+                <div className="border-t border-border/70 pt-3">
+                  <div className="grid grid-cols-3 text-center">
+                    <SessionListCell label="تاریخ و زمان">
+                      <span className="block">{formatDate(session.startsAt)}</span>
+                      <span className="mt-1 block" dir="ltr">
+                        {formatTime(session.startsAt)}
+                      </span>
+                    </SessionListCell>
+                    <SessionListCell label="مکان جلسه">
+                      <span>ثبت نشده</span>
+                    </SessionListCell>
+                    <SessionListCell label="وضعیت جلسه" isLast>
+                      <span className="inline-flex justify-center">
+                        <Badge tone={sessionStatusTones[session.status]}>
+                          {sessionStatusLabels[session.status]}
+                        </Badge>
+                      </span>
+                    </SessionListCell>
+                  </div>
+                </div>
+              </button>
+
+              {expandedSessionId === session.id ? (
+                <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
+                  <Link
+                    className="inline-flex min-h-10 items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white shadow-soft"
+                    href={`/coach/quests/${quest.id}/sessions/${session.id}`}
+                  >
+                    جزئیات جلسه
+                  </Link>
+                  <Button disabled size="sm" variant="secondary">
+                    گزارش‌گیری
+                    <span className="mr-1 text-[10px] font-normal">بعدی</span>
+                  </Button>
+                </div>
+              ) : null}
+            </div>
+          ))
+        ) : (
+          <p className="rounded-control border border-border bg-surface-soft px-3 py-3 text-center text-ql-body text-secondary">
+            جلسه‌ای برای این کوئست ثبت نشده است.
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function SessionListCell({
+  children,
+  isLast = false,
+  label
+}: {
+  children: ReactNode;
+  isLast?: boolean;
+  label: string;
+}) {
+  return (
+    <div
+      className={[
+        "flex min-h-16 min-w-0 flex-col items-center justify-center px-2",
+        isLast ? "" : "border-l border-border/70"
+      ].join(" ")}
+    >
+      <p className="text-ql-meta text-muted">{label}</p>
+      <p className="mt-1 flex min-h-9 items-center justify-center text-ql-meta font-semibold text-foreground">
+        {children}
+      </p>
     </div>
   );
 }
@@ -1172,7 +1814,6 @@ function QuestSessionsCard({
   form,
   isSubmitting,
   onChange,
-  onSessionDetails,
   onSubmit,
   participants,
   quest,
@@ -1186,7 +1827,6 @@ function QuestSessionsCard({
   form: QuestSessionForm;
   isSubmitting: boolean;
   onChange: (field: keyof QuestSessionForm, value: string) => void;
-  onSessionDetails: (session: CoachQuestSession) => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   participants: QuestParticipant[];
   quest: CoachQuest;
@@ -1311,7 +1951,6 @@ function QuestSessionsCard({
               key={session.id}
               participants={participants}
               session={session}
-              onSessionDetails={onSessionDetails}
             />
           ))
         ) : (
@@ -1329,7 +1968,6 @@ function QuestSessionItem({
   attendanceError,
   isAttendanceLoading,
   isSubmitting,
-  onSessionDetails,
   participants,
   session
 }: {
@@ -1337,7 +1975,6 @@ function QuestSessionItem({
   attendanceError: string;
   isAttendanceLoading: boolean;
   isSubmitting: boolean;
-  onSessionDetails: (session: CoachQuestSession) => void;
   participants: QuestParticipant[];
   session: CoachQuestSession;
 }) {
@@ -1390,118 +2027,16 @@ function QuestSessionItem({
       </div>
 
       <div className="mt-3">
-        <Button
-          className="w-full"
-          disabled={isSubmitting}
-          size="sm"
-          onClick={() => onSessionDetails(session)}
+        <Link
+          aria-disabled={isSubmitting}
+          className={[
+            "inline-flex min-h-10 w-full items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white shadow-soft transition-colors",
+            isSubmitting ? "pointer-events-none opacity-60" : "hover:bg-action/90"
+          ].join(" ")}
+          href={`/coach/quests/${session.quest.id}/sessions/${session.id}`}
         >
           جزئیات این جلسه
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function AttendanceModalContent({
-  attendance,
-  error,
-  isLoading,
-  onSelectStatus,
-  participant,
-  selectedStatus,
-  session
-}: {
-  attendance: CoachAttendanceSession | null;
-  error: string;
-  isLoading: boolean;
-  onSelectStatus: (status: AttendanceSelection) => void;
-  participant: QuestParticipant | undefined;
-  selectedStatus: AttendanceSelection | "";
-  session: CoachQuestSession;
-}) {
-  const isAttendanceLocked = !readSessionAthleteProfileId(session);
-  const participantName = participant
-    ? readParticipantDisplayName(participant)
-    : readSessionAthleteName(session);
-  const currentStatus = attendance?.attendance?.status ?? null;
-
-  return (
-    <div className="grid gap-3 text-right">
-      <div className="grid grid-cols-3 gap-2 rounded-control border border-border bg-surface-soft px-3 py-3">
-        <div>
-          <p className="text-ql-meta text-muted">تاریخ</p>
-          <p className="mt-1 text-ql-meta font-semibold text-foreground">
-            {formatDate(session.startsAt)}
-          </p>
-        </div>
-        <div>
-          <p className="text-ql-meta text-muted">زمان</p>
-          <p className="mt-1 text-ql-meta font-semibold text-foreground" dir="ltr">
-            {formatTime(session.startsAt)} - {formatTime(session.endsAt)}
-          </p>
-        </div>
-        <div>
-          <p className="text-ql-meta text-muted">شرکت‌کننده</p>
-          <p className="mt-1 text-ql-meta font-semibold text-foreground">
-            {toPersianNumber(1)}
-          </p>
-        </div>
-      </div>
-
-      {isAttendanceLocked ? (
-        <p className="rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-meta text-secondary">
-          برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.
-        </p>
-      ) : null}
-
-      {error ? (
-        <p className="rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-ql-meta text-danger">
-          {error}
-        </p>
-      ) : null}
-
-      <div className="rounded-control border border-border/70 bg-white px-3 py-3">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action/10 text-ql-body font-bold text-action">
-            {participantName.slice(0, 1)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-ql-body font-semibold text-foreground">
-              {participantName}
-            </p>
-            <p className="mt-1 text-ql-meta text-muted">
-              {isLoading
-                ? "در حال دریافت حضور و غیاب"
-                : currentStatus
-                  ? readAttendanceLabel(currentStatus)
-                  : "حضور و غیاب ثبت نشده"}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {sessionAttendanceOptions.map((option) => {
-            const isSelected = selectedStatus === option.value;
-
-            return (
-              <button
-                className={[
-                  "min-h-10 rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                  isSelected
-                    ? "border-action bg-action text-white"
-                    : "border-border bg-surface text-secondary"
-                ].join(" ")}
-                disabled={isAttendanceLocked || isLoading}
-                key={option.value}
-                onClick={() => onSelectStatus(option.value)}
-                type="button"
-              >
-                {option.label}
-              </button>
-            );
-          })}
-        </div>
+        </Link>
       </div>
     </div>
   );
@@ -1616,7 +2151,7 @@ function isQuestTerminal(quest: CoachQuest) {
 function sortQuestSessions(sessions: CoachQuestSession[]) {
   return [...sessions].sort(
     (first, second) =>
-      new Date(first.startsAt).getTime() - new Date(second.startsAt).getTime()
+      new Date(second.startsAt).getTime() - new Date(first.startsAt).getTime()
   );
 }
 
@@ -1649,23 +2184,11 @@ function readSessionAthleteName(session: CoachQuestSession) {
   );
 }
 
-function readSessionAthleteProfileId(session: CoachQuestSession | null) {
-  return session?.athlete.profileId ?? session?.athleteProfileId ?? null;
-}
-
 function readAttendanceLabel(status: AttendanceStatus) {
   return (
     attendanceOptions.find((option) => option.value === status)?.label ??
     "ثبت شده"
   );
-}
-
-function readSelectableAttendanceStatus(
-  status: AttendanceStatus | null | undefined
-): AttendanceSelection | "" {
-  return sessionAttendanceOptions.some((option) => option.value === status)
-    ? (status as AttendanceSelection)
-    : "";
 }
 
 function findParticipantForSession(
@@ -1737,6 +2260,111 @@ function readLifecycleSuccess(action: "publish" | "close" | "cancel") {
   }
 
   return "کوئست لغو شد.";
+}
+
+function readQuestStatusDescription(quest: CoachQuest) {
+  if (quest.status === "DRAFT") {
+    return "این کوئست هنوز منتشر نشده است.";
+  }
+
+  if (quest.status === "PUBLISHED" && quest.activeParticipantCount > 0) {
+    return "این کوئست منتشر شده و ورزشکار فعال دارد.";
+  }
+
+  if (quest.status === "PUBLISHED") {
+    return "این کوئست منتشر شده و هنوز ورزشکار فعال ندارد.";
+  }
+
+  if (quest.status === "ACTIVE") {
+    return "این کوئست فعال است. فقط اقدام‌های امن فعلی نمایش داده می‌شود.";
+  }
+
+  return "این وضعیت نهایی است و اقدام جدیدی ندارد.";
+}
+
+function formatTodayPersianDate() {
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }).formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year")?.value ?? "";
+  const month = parts.find((part) => part.type === "month")?.value ?? "";
+  const day = parts.find((part) => part.type === "day")?.value ?? "";
+
+  return `${year}/${month}/${day}`;
+}
+
+function readJalaliCalendarParts(value: string) {
+  const parsed = parseJalaliDateInput(value);
+
+  if (parsed) {
+    return parsed;
+  }
+
+  return readTodayJalaliParts();
+}
+
+function parseJalaliDateInput(value: string) {
+  const normalized = normalizeNumericText(value)
+    .replace(/[.\-\s]+/g, "/")
+    .replace(/\/+/g, "/")
+    .trim();
+  const parts = normalized
+    .split("/")
+    .map((part) => Number(part))
+    .filter((part) => Number.isFinite(part));
+
+  if (parts.length < 3) {
+    return null;
+  }
+
+  const [first, second, third] = parts;
+  const year = first >= 1200 ? first : third;
+  const month = first >= 1200 ? second : second;
+  const day = first >= 1200 ? third : first;
+
+  if (
+    year < 1200 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > getJalaliMonthLength(year, month)
+  ) {
+    return null;
+  }
+
+  return { day, month, year };
+}
+
+function readTodayJalaliParts() {
+  const parts = new Intl.DateTimeFormat("fa-IR-u-ca-persian", {
+    day: "numeric",
+    month: "numeric",
+    year: "numeric"
+  }).formatToParts(new Date());
+  const year = Number(normalizeNumericText(readDatePart(parts, "year")));
+  const month = Number(normalizeNumericText(readDatePart(parts, "month")));
+  const day = Number(normalizeNumericText(readDatePart(parts, "day")));
+
+  return { day, month, year };
+}
+
+function readDatePart(
+  parts: Intl.DateTimeFormatPart[],
+  type: string
+) {
+  return parts.find((part) => part.type === type)?.value ?? "";
+}
+
+function normalizeNumericText(value: string) {
+  return value
+    .replace(/[۰-۹]/g, (digit) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(digit)))
+    .replace(/[٠-٩]/g, (digit) => String("٠١٢٣٤٥٦٧٨٩".indexOf(digit)));
+}
+
+function formatJalaliDateInput(year: number, month: number, day: number) {
+  return `${year}/${String(month).padStart(2, "0")}/${String(day).padStart(2, "0")}`;
 }
 
 function readVisibilityLabel(visibility: CoachQuestVisibility) {
