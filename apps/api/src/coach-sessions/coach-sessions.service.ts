@@ -305,45 +305,84 @@ export class CoachSessionsService {
     );
     this.assertValidSessionTime(startsAt, endsAt);
 
-    const participant = await this.readQuestParticipantOrThrow(
-      quest.id,
-      dto.questParticipantId
-    );
-    const connection = this.readEligibleQuestParticipantConnection(
-      participant,
-      coachProfile.id,
-      quest.sportDisciplineId
-    );
-
-    await this.assertNoSessionOverlap({
-      athleteUserId: connection.athleteUserId ?? participant.athleteUserId,
-      coachAthleteConnectionId: connection.id,
-      endsAt,
-      phone: connection.phone,
-      startsAt
-    });
-
-    const athleteUserId = connection.athleteUserId ?? participant.athleteUserId;
-    const athleteProfileId =
-      connection.athleteProfileId ?? participant.athleteProfileId;
-
-    const session = await this.prisma.trainingSession.create({
-      data: {
-        coachProfileId: coachProfile.id,
-        coachAthleteConnectionId: connection.id,
+    const participants = await this.prisma.questParticipant.findMany({
+      where: {
         coachQuestId: quest.id,
-        athleteUserId,
-        athleteProfileId,
-        sportDisciplineId: quest.sportDisciplineId,
-        startsAt,
-        endsAt,
-        coachNote: dto.coachNote?.trim() || undefined,
-        status: SessionStatus.SCHEDULED
+        deletedAt: null,
+        status: QuestParticipantStatus.ACTIVE,
+        paymentStatus: {
+          in: [...activeQuestParticipantPaymentStatuses]
+        }
       },
-      include: questSessionInclude
+      select: questSessionParticipantSelect
     });
 
-    return this.toQuestSessionResponse(session);
+    if (!participants.length) {
+      throw new BadRequestException(
+        "برای ساخت جلسه، حداقل یک ورزشکار فعال لازم است."
+      );
+    }
+
+    const sessionInputs = participants.map((participant) => {
+      const connection = this.readEligibleQuestParticipantConnection(
+        participant,
+        coachProfile.id,
+        quest.sportDisciplineId
+      );
+      const athleteUserId =
+        connection.athleteUserId ?? participant.athleteUserId;
+      const athleteProfileId =
+        connection.athleteProfileId ?? participant.athleteProfileId;
+
+      if (!athleteUserId || !athleteProfileId) {
+        throw new ForbiddenException(
+          "Quest participant must be linked to an athlete user and profile"
+        );
+      }
+
+      return {
+        connection,
+        athleteUserId,
+        athleteProfileId
+      };
+    });
+
+    await Promise.all(
+      sessionInputs.map(({ athleteUserId, connection }) =>
+        this.assertNoSessionOverlap({
+          athleteUserId,
+          coachAthleteConnectionId: connection.id,
+          endsAt,
+          phone: connection.phone,
+          startsAt
+        })
+      )
+    );
+
+    const sessions = await this.prisma.$transaction(
+      sessionInputs.map(({ athleteProfileId, athleteUserId, connection }) =>
+        this.prisma.trainingSession.create({
+          data: {
+            coachProfileId: coachProfile.id,
+            coachAthleteConnectionId: connection.id,
+            coachQuestId: quest.id,
+            athleteUserId,
+            athleteProfileId,
+            sportDisciplineId: quest.sportDisciplineId,
+            startsAt,
+            endsAt,
+            coachNote: dto.coachNote?.trim() || undefined,
+            status: SessionStatus.SCHEDULED
+          },
+          include: questSessionInclude
+        })
+      )
+    );
+
+    return {
+      items: sessions.map((session) => this.toQuestSessionResponse(session)),
+      createdCount: sessions.length
+    };
   }
 
   async getByIdForQuest(user: SafeUser, questId: string, sessionId: string) {
@@ -502,26 +541,6 @@ export class CoachSessionsService {
         "Quest cannot receive new sessions in this status"
       );
     }
-  }
-
-  private async readQuestParticipantOrThrow(
-    coachQuestId: string,
-    questParticipantId: string
-  ) {
-    const participant = await this.prisma.questParticipant.findFirst({
-      where: {
-        id: questParticipantId,
-        coachQuestId,
-        deletedAt: null
-      },
-      select: questSessionParticipantSelect
-    });
-
-    if (!participant) {
-      throw new NotFoundException("Quest participant not found");
-    }
-
-    return participant;
   }
 
   private readEligibleQuestParticipantConnection(

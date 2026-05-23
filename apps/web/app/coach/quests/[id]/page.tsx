@@ -59,7 +59,6 @@ type ParticipantForm = {
 };
 
 type QuestSessionForm = {
-  questParticipantId: string;
   sessionDate: string;
   startsAtTime: string;
   endsAtTime: string;
@@ -74,7 +73,6 @@ type QuestAttendanceTextState = Record<string, string>;
 type QuestAttendanceLoadingState = Record<string, boolean>;
 
 const initialQuestSessionForm: QuestSessionForm = {
-  questParticipantId: "",
   sessionDate: "",
   startsAtTime: "",
   endsAtTime: "",
@@ -431,9 +429,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     setIsCreateSessionModalOpen(true);
     setSessionForm((current) => ({
       ...current,
-      questParticipantId:
-        current.questParticipantId ||
-        (eligibleParticipants.length === 1 ? eligibleParticipants[0]?.id ?? "" : ""),
       sessionDate: current.sessionDate || formatTodayPersianDate()
     }));
   }
@@ -471,7 +466,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
 
     try {
       await createCoachQuestSession(accessToken, quest.id, {
-        questParticipantId: sessionForm.questParticipantId,
         startsAt: dateTimes.startsAt.toISOString(),
         endsAt: dateTimes.endsAt.toISOString(),
         coachNote: sessionForm.coachNote.trim() || undefined
@@ -1213,7 +1207,6 @@ function CreateQuestSessionModal({
   sessionError: string;
 }) {
   const isCreateDisabled = !eligibleParticipants.length || isQuestTerminal(quest);
-  const shouldShowParticipantSelect = eligibleParticipants.length !== 1;
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const [calendarView, setCalendarView] = useState(() =>
     readJalaliCalendarParts(form.sessionDate)
@@ -1230,25 +1223,8 @@ function CreateQuestSessionModal({
     <Modal onBack={onBack} open={open} title="ساخت جلسه">
       <form className="grid gap-3" onSubmit={onSubmit}>
         <p className="rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-meta text-secondary">
-          ساخت جلسه گروهی برای همه شرکت‌کننده‌ها در مرحله بعد تکمیل می‌شود.
+          این جلسه برای همه ورزشکاران فعال این کوئست ساخته می‌شود.
         </p>
-        {shouldShowParticipantSelect ? (
-          <Field label="شرکت‌کننده">
-            <select
-              className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors focus:border-action disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={isCreateDisabled}
-              value={form.questParticipantId}
-              onChange={(event) => onChange("questParticipantId", event.target.value)}
-            >
-              <option value="">انتخاب شرکت‌کننده</option>
-              {eligibleParticipants.map((participant) => (
-                <option key={participant.id} value={participant.id}>
-                  {readParticipantDisplayName(participant)}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : null}
         <Field label="تاریخ">
           <div className="relative grid grid-cols-[1fr_auto] gap-2">
             <Input
@@ -1806,163 +1782,6 @@ function ParticipantItem({
   );
 }
 
-function QuestSessionsCard({
-  attendanceBySessionId,
-  attendanceErrorBySessionId,
-  attendanceLoadingBySessionId,
-  eligibleParticipants,
-  form,
-  isSubmitting,
-  onChange,
-  onSubmit,
-  participants,
-  quest,
-  sessionError,
-  sessions
-}: {
-  attendanceBySessionId: QuestAttendanceState;
-  attendanceErrorBySessionId: QuestAttendanceTextState;
-  attendanceLoadingBySessionId: QuestAttendanceLoadingState;
-  eligibleParticipants: QuestParticipant[];
-  form: QuestSessionForm;
-  isSubmitting: boolean;
-  onChange: (field: keyof QuestSessionForm, value: string) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  participants: QuestParticipant[];
-  quest: CoachQuest;
-  sessionError: string;
-  sessions: CoachQuestSession[];
-}) {
-  const isCreateDisabled = !eligibleParticipants.length || isQuestTerminal(quest);
-
-  return (
-    <Card>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-ql-card-title text-foreground">جلسه‌های کوئست</p>
-          <p className="mt-1 text-ql-body text-secondary">
-            ساخت جلسه کوئست برای شرکت‌کننده‌های فعال.
-          </p>
-        </div>
-        <Badge tone="accent">{toPersianNumber(sessions.length)} جلسه</Badge>
-      </div>
-
-      {sessionError ? (
-        <Toast
-          className="mt-3"
-          description={sessionError}
-          title="خطا"
-          tone="danger"
-        />
-      ) : null}
-
-      {!eligibleParticipants.length ? (
-        <p className="mt-4 rounded-control border border-border bg-surface-soft px-3 py-3 text-ql-body text-secondary">
-          برای ساخت جلسه، حداقل یک شرکت‌کننده فعال لازم است.
-        </p>
-      ) : null}
-
-      <form className="mt-4 grid gap-3" onSubmit={onSubmit}>
-        <Field label="شرکت‌کننده">
-          <select
-            className="min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors focus:border-action disabled:cursor-not-allowed disabled:opacity-60"
-            disabled={isCreateDisabled}
-            value={form.questParticipantId}
-            onChange={(event) =>
-              onChange("questParticipantId", event.target.value)
-            }
-          >
-            <option value="">انتخاب شرکت‌کننده</option>
-            {eligibleParticipants.map((participant) => (
-              <option key={participant.id} value={participant.id}>
-                {readParticipantDisplayName(participant)}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field
-          helper="تاریخ را به شمسی وارد کن؛ مثال: ۱۴۰۳/۱۲/۱۰"
-          label="تاریخ جلسه"
-        >
-          <Input
-            dir="ltr"
-            disabled={isCreateDisabled}
-            inputMode="numeric"
-            placeholder="مثلاً ۱۴۰۳/۱۲/۱۰"
-            type="text"
-            value={form.sessionDate}
-            onChange={(event) => onChange("sessionDate", event.target.value)}
-          />
-        </Field>
-
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="زمان شروع">
-            <Input
-              dir="ltr"
-              disabled={isCreateDisabled}
-              type="time"
-              value={form.startsAtTime}
-              onChange={(event) =>
-                onChange("startsAtTime", event.target.value)
-              }
-            />
-          </Field>
-          <Field label="زمان پایان">
-            <Input
-              dir="ltr"
-              disabled={isCreateDisabled}
-              type="time"
-              value={form.endsAtTime}
-              onChange={(event) =>
-                onChange("endsAtTime", event.target.value)
-              }
-            />
-          </Field>
-        </div>
-
-        <Field label="یادداشت مربی">
-          <Textarea
-            disabled={isCreateDisabled}
-            maxLength={1000}
-            value={form.coachNote}
-            onChange={(event) => onChange("coachNote", event.target.value)}
-          />
-          <span className="text-ql-meta text-muted">
-            {form.coachNote.length}/1000
-          </span>
-        </Field>
-
-        <Button disabled={isSubmitting || isCreateDisabled} type="submit">
-          {isSubmitting ? "در حال ساخت..." : "ساخت جلسه کوئست"}
-        </Button>
-      </form>
-
-      <div className="mt-5 grid gap-3">
-        {sessions.length ? (
-          sessions.map((session) => (
-            <QuestSessionItem
-              attendance={attendanceBySessionId[session.id] ?? null}
-              attendanceError={attendanceErrorBySessionId[session.id] ?? ""}
-              isAttendanceLoading={
-                attendanceLoadingBySessionId[session.id] ?? false
-              }
-              isSubmitting={isSubmitting}
-              key={session.id}
-              participants={participants}
-              session={session}
-            />
-          ))
-        ) : (
-          <p className="rounded-control border border-border bg-surface-soft px-3 py-3 text-center text-ql-body text-secondary">
-            جلسه‌ای برای این کوئست ثبت نشده است.
-          </p>
-        )}
-      </div>
-    </Card>
-  );
-}
-
 function QuestSessionItem({
   attendance,
   attendanceError,
@@ -2415,10 +2234,6 @@ function toPersianNumber(value: number) {
 }
 
 function validateQuestSessionForm(form: QuestSessionForm): string {
-  if (!form.questParticipantId) {
-    return "انتخاب شرکت‌کننده لازم است.";
-  }
-
   if (!form.sessionDate.trim()) {
     return "تاریخ جلسه لازم است.";
   }

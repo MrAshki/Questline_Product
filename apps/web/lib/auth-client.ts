@@ -573,10 +573,14 @@ export type CreateCoachSessionPayload = {
 };
 
 export type CreateCoachQuestSessionPayload = {
-  questParticipantId: string;
   startsAt: string;
   endsAt: string;
   coachNote?: string;
+};
+
+export type CreateCoachQuestSessionResponse = {
+  items: CoachQuestSession[];
+  createdCount: number;
 };
 
 export type UpdateCoachSessionStatusPayload = {
@@ -1116,11 +1120,14 @@ export async function createCoachQuestSession(
   questId: string,
   payload: CreateCoachQuestSessionPayload
 ) {
-  return request<CoachQuestSession>(`/coach/quests/${questId}/sessions`, {
-    method: "POST",
-    accessToken,
-    body: payload
-  });
+  return request<CreateCoachQuestSessionResponse>(
+    `/coach/quests/${questId}/sessions`,
+    {
+      method: "POST",
+      accessToken,
+      body: payload
+    }
+  );
 }
 
 export async function getCoachQuestSession(
