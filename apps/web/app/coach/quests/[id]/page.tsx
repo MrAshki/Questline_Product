@@ -31,12 +31,9 @@ import {
   createCoachQuestSession,
   getCoachQuest,
   getCoachVerificationStatus,
-  getSessionAttendance,
   listCoachQuestSessions,
   listQuestParticipants,
   publishCoachQuest,
-  type AttendanceStatus,
-  type CoachAttendanceSession,
   type CoachQuest,
   type CoachQuestSession,
   type CoachQuestStatus,
@@ -66,11 +63,15 @@ type QuestSessionForm = {
   coachNote: string;
 };
 
-type QuestAttendanceState = Record<string, CoachAttendanceSession | null>;
-
-type QuestAttendanceTextState = Record<string, string>;
-
-type QuestAttendanceLoadingState = Record<string, boolean>;
+type QuestSessionGroup = {
+  id: string;
+  firstSession: CoachQuestSession;
+  sessions: CoachQuestSession[];
+  startsAt: string;
+  endsAt: string;
+  coachNote: string | null;
+  status: SessionStatus | "MIXED";
+};
 
 const initialQuestSessionForm: QuestSessionForm = {
   sessionDate: "",
@@ -143,25 +144,6 @@ const sessionStatusTones: Record<
   NO_SHOW: "danger"
 };
 
-const attendanceOptions: Array<{ value: AttendanceStatus; label: string }> = [
-  { value: "PRESENT", label: "حاضر" },
-  { value: "ABSENT", label: "غایب" },
-  { value: "LATE", label: "دیرکرد" },
-  { value: "EXCUSED", label: "موجه" },
-  { value: "CANCELLED", label: "لغو شده" }
-];
-
-const attendanceTones: Record<
-  AttendanceStatus,
-  "neutral" | "success" | "warning" | "danger" | "accent"
-> = {
-  PRESENT: "success",
-  ABSENT: "danger",
-  LATE: "warning",
-  EXCUSED: "accent",
-  CANCELLED: "neutral"
-};
-
 export default function CoachQuestDetailPage() {
   return (
     <CoachAppShell maxWidth="mobile" title="جزئیات کوئست">
@@ -195,12 +177,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
   const [participantError, setParticipantError] = useState("");
   const [sessionError, setSessionError] = useState("");
   const [success, setSuccess] = useState("");
-  const [attendanceBySessionId, setAttendanceBySessionId] =
-    useState<QuestAttendanceState>({});
-  const [attendanceErrorBySessionId, setAttendanceErrorBySessionId] =
-    useState<QuestAttendanceTextState>({});
-  const [attendanceLoadingBySessionId, setAttendanceLoadingBySessionId] =
-    useState<QuestAttendanceLoadingState>({});
   const [inviteState, setInviteState] =
     useState<CreateQuestParticipantResponse["inviteState"] | null>(null);
   const [isStatusModalOpen, setIsStatusModalOpen] = useState(false);
@@ -231,9 +207,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
         setQuest(null);
         setParticipants([]);
         setQuestSessions([]);
-        setAttendanceBySessionId({});
-        setAttendanceErrorBySessionId({});
-        setAttendanceLoadingBySessionId({});
         return;
       }
 
@@ -248,7 +221,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
       setQuest(questResult);
       setParticipants(participantsResult.items);
       setQuestSessions(sortedSessions);
-      void loadAttendanceForSessions(sortedSessions);
       setForm((current) => ({
         ...current,
         phone: current.phone || prefillPhone
@@ -291,53 +263,6 @@ function CoachQuestDetailContent({ accessToken }: { accessToken: string }) {
     setQuest(questResult);
     setParticipants(participantsResult.items);
     setQuestSessions(sortedSessions);
-    void loadAttendanceForSessions(sortedSessions);
-  }
-
-  async function loadAttendanceForSessions(sessions: CoachQuestSession[]) {
-    const sessionIds = sessions.map((session) => session.id);
-
-    if (!sessionIds.length) {
-      setAttendanceBySessionId({});
-      setAttendanceErrorBySessionId({});
-      setAttendanceLoadingBySessionId({});
-      return;
-    }
-
-    setAttendanceErrorBySessionId({});
-    setAttendanceLoadingBySessionId(
-      buildSessionRecord(sessionIds, () => true)
-    );
-
-    const results = await Promise.allSettled(
-      sessions.map((session) => getSessionAttendance(accessToken, session.id))
-    );
-    const nextAttendance: QuestAttendanceState = {};
-    const nextErrors: QuestAttendanceTextState = {};
-
-    results.forEach((result, index) => {
-      const sessionId = sessionIds[index];
-
-      if (!sessionId) {
-        return;
-      }
-
-      if (result.status === "fulfilled") {
-        nextAttendance[sessionId] = result.value;
-        return;
-      }
-
-      nextAttendance[sessionId] = null;
-      nextErrors[sessionId] = readAttendanceError(
-        result.reason instanceof Error ? result.reason.message : ""
-      );
-    });
-
-    setAttendanceBySessionId(nextAttendance);
-    setAttendanceErrorBySessionId(nextErrors);
-    setAttendanceLoadingBySessionId(
-      buildSessionRecord(sessionIds, () => false)
-    );
   }
 
   async function submitLifecycleAction(action: "publish" | "close" | "cancel") {
@@ -1441,36 +1366,41 @@ function QuestSessionsList({
   quest: CoachQuest;
   sessions: CoachQuestSession[];
 }) {
-  const sortedSessions = sortQuestSessions(sessions);
+  const sessionGroups = groupQuestSessions(sessions);
 
   return (
     <Card>
       <div className="flex items-center justify-between gap-3">
         <p className="text-ql-card-title text-foreground">جلسه‌های کوئست</p>
-        <Badge tone="accent">{toPersianNumber(sessions.length)} جلسه</Badge>
+        <Badge tone="accent">{toPersianNumber(sessionGroups.length)} جلسه</Badge>
       </div>
       <div className="mt-4 grid gap-3">
-        {sortedSessions.length ? (
-          sortedSessions.map((session, index) => (
+        {sessionGroups.length ? (
+          sessionGroups.map((group, index) => (
             <div
               className="rounded-control border border-border bg-surface-soft p-3 shadow-soft transition-colors hover:border-action/35 hover:bg-surface"
-              key={session.id}
+              key={group.id}
             >
               <button
-                aria-expanded={expandedSessionId === session.id}
+                aria-expanded={expandedSessionId === group.id}
                 className="block w-full text-right active:scale-[0.995]"
-                onClick={() => onToggleSession(session.id)}
+                onClick={() => onToggleSession(group.id)}
                 type="button"
               >
-                <p className="pb-2 text-center text-ql-meta font-semibold text-action">
-                  جلسه {toPersianNumber(index + 1)}
-                </p>
+                <div className="flex items-center justify-center gap-2 pb-2">
+                  <p className="text-center text-ql-meta font-semibold text-action">
+                    جلسه {toPersianNumber(index + 1)}
+                  </p>
+                  <Badge tone="neutral">
+                    {toPersianNumber(group.sessions.length)} ورزشکار
+                  </Badge>
+                </div>
                 <div className="border-t border-border/70 pt-3">
                   <div className="grid grid-cols-3 text-center">
                     <SessionListCell label="تاریخ و زمان">
-                      <span className="block">{formatDate(session.startsAt)}</span>
+                      <span className="block">{formatDate(group.startsAt)}</span>
                       <span className="mt-1 block" dir="ltr">
-                        {formatTime(session.startsAt)}
+                        {formatTime(group.startsAt)}
                       </span>
                     </SessionListCell>
                     <SessionListCell label="مکان جلسه">
@@ -1478,8 +1408,8 @@ function QuestSessionsList({
                     </SessionListCell>
                     <SessionListCell label="وضعیت جلسه" isLast>
                       <span className="inline-flex justify-center">
-                        <Badge tone={sessionStatusTones[session.status]}>
-                          {sessionStatusLabels[session.status]}
+                        <Badge tone={readQuestSessionGroupStatusTone(group.status)}>
+                          {readQuestSessionGroupStatusLabel(group.status)}
                         </Badge>
                       </span>
                     </SessionListCell>
@@ -1487,11 +1417,11 @@ function QuestSessionsList({
                 </div>
               </button>
 
-              {expandedSessionId === session.id ? (
+              {expandedSessionId === group.id ? (
                 <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border/70 pt-3">
                   <Link
                     className="inline-flex min-h-10 items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white shadow-soft"
-                    href={`/coach/quests/${quest.id}/sessions/${session.id}`}
+                    href={`/coach/quests/${quest.id}/sessions/${group.firstSession.id}?group=1`}
                   >
                     جزئیات جلسه
                   </Link>
@@ -1535,6 +1465,78 @@ function SessionListCell({
       </p>
     </div>
   );
+}
+
+function groupQuestSessions(sessions: CoachQuestSession[]): QuestSessionGroup[] {
+  const groups = new Map<string, CoachQuestSession[]>();
+
+  sessions.forEach((session) => {
+    const key = buildQuestSessionGroupKey(session);
+    groups.set(key, [...(groups.get(key) ?? []), session]);
+  });
+
+  return Array.from(groups.entries())
+    .map(([id, groupSessions]) => {
+      const sortedGroupSessions = [...groupSessions].sort(compareQuestSessions);
+      const firstSession = sortedGroupSessions[0]!;
+      const firstStatus = firstSession.status;
+      const hasMixedStatus = sortedGroupSessions.some(
+        (session) => session.status !== firstStatus
+      );
+
+      return {
+        id,
+        firstSession,
+        sessions: sortedGroupSessions,
+        startsAt: firstSession.startsAt,
+        endsAt: firstSession.endsAt,
+        coachNote: firstSession.coachNote,
+        status: hasMixedStatus
+          ? "MIXED"
+          : (firstStatus satisfies QuestSessionGroup["status"])
+      } satisfies QuestSessionGroup;
+    })
+    .sort((first, second) => compareQuestSessions(first.firstSession, second.firstSession));
+}
+
+function buildQuestSessionGroupKey(session: CoachQuestSession) {
+  return [
+    session.quest.id,
+    session.startsAt,
+    session.endsAt,
+    session.coachNote?.trim() ?? ""
+  ].join("|");
+}
+
+function compareQuestSessions(
+  first: CoachQuestSession,
+  second: CoachQuestSession
+) {
+  const startsAtDiff =
+    new Date(second.startsAt).getTime() - new Date(first.startsAt).getTime();
+
+  if (startsAtDiff) {
+    return startsAtDiff;
+  }
+
+  const createdAtDiff =
+    new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
+
+  if (createdAtDiff) {
+    return createdAtDiff;
+  }
+
+  return first.id.localeCompare(second.id);
+}
+
+function readQuestSessionGroupStatusLabel(status: QuestSessionGroup["status"]) {
+  return status === "MIXED" ? "چند وضعیتی" : sessionStatusLabels[status];
+}
+
+function readQuestSessionGroupStatusTone(
+  status: QuestSessionGroup["status"]
+): "neutral" | "success" | "warning" | "danger" | "accent" {
+  return status === "MIXED" ? "warning" : sessionStatusTones[status];
 }
 
 function QuestOverviewCard({ quest }: { quest: CoachQuest }) {
@@ -1782,85 +1784,6 @@ function ParticipantItem({
   );
 }
 
-function QuestSessionItem({
-  attendance,
-  attendanceError,
-  isAttendanceLoading,
-  isSubmitting,
-  participants,
-  session
-}: {
-  attendance: CoachAttendanceSession | null;
-  attendanceError: string;
-  isAttendanceLoading: boolean;
-  isSubmitting: boolean;
-  participants: QuestParticipant[];
-  session: CoachQuestSession;
-}) {
-  const currentAttendanceStatus = attendance?.attendance?.status ?? null;
-  const participant = findParticipantForSession(participants, session);
-
-  return (
-    <div className="rounded-control border border-border/70 bg-surface-soft p-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-ql-body font-semibold text-foreground">
-            {participant
-              ? readParticipantDisplayName(participant)
-              : readSessionAthleteName(session)}
-          </p>
-          <p className="mt-1 text-ql-meta text-secondary">
-            {formatDate(session.startsAt)}
-          </p>
-          <p className="mt-1 text-ql-meta text-secondary" dir="ltr">
-            {formatTime(session.startsAt)} - {formatTime(session.endsAt)}
-          </p>
-          <p className="mt-1 text-ql-meta text-secondary" dir="ltr">
-            {session.relationship.phone}
-          </p>
-        </div>
-        <Badge tone={sessionStatusTones[session.status]}>
-          {sessionStatusLabels[session.status]}
-        </Badge>
-      </div>
-
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-control border border-border/70 bg-white px-3 py-2">
-        <span className="text-ql-meta text-muted">وضعیت حضور</span>
-        <Badge
-          tone={
-            currentAttendanceStatus
-              ? attendanceTones[currentAttendanceStatus]
-              : attendanceError
-                ? "danger"
-                : "neutral"
-          }
-        >
-          {isAttendanceLoading
-            ? "در حال دریافت"
-            : currentAttendanceStatus
-              ? readAttendanceLabel(currentAttendanceStatus)
-              : attendanceError
-                ? "دریافت نشد"
-                : "ثبت نشده"}
-        </Badge>
-      </div>
-
-      <div className="mt-3">
-        <Link
-          aria-disabled={isSubmitting}
-          className={[
-            "inline-flex min-h-10 w-full items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white shadow-soft transition-colors",
-            isSubmitting ? "pointer-events-none opacity-60" : "hover:bg-action/90"
-          ].join(" ")}
-          href={`/coach/quests/${session.quest.id}/sessions/${session.id}`}
-        >
-          جزئیات این جلسه
-        </Link>
-      </div>
-    </div>
-  );
-}
-
 function Field({
   children,
   helper,
@@ -1968,21 +1891,9 @@ function isQuestTerminal(quest: CoachQuest) {
 }
 
 function sortQuestSessions(sessions: CoachQuestSession[]) {
-  return [...sessions].sort(
-    (first, second) =>
-      new Date(second.startsAt).getTime() - new Date(first.startsAt).getTime()
-  );
+  return [...sessions].sort(compareQuestSessions);
 }
 
-function buildSessionRecord<T>(
-  sessionIds: string[],
-  readValue: (sessionId: string) => T
-): Record<string, T> {
-  return sessionIds.reduce<Record<string, T>>((record, sessionId) => {
-    record[sessionId] = readValue(sessionId);
-    return record;
-  }, {});
-}
 
 function readParticipantDisplayName(participant: QuestParticipant) {
   return (
@@ -1994,30 +1905,6 @@ function readParticipantDisplayName(participant: QuestParticipant) {
   );
 }
 
-function readSessionAthleteName(session: CoachQuestSession) {
-  return (
-    session.athlete.displayName ||
-    session.athlete.publicName ||
-    session.relationship.localDisplayName ||
-    "شرکت‌کننده"
-  );
-}
-
-function readAttendanceLabel(status: AttendanceStatus) {
-  return (
-    attendanceOptions.find((option) => option.value === status)?.label ??
-    "ثبت شده"
-  );
-}
-
-function findParticipantForSession(
-  participants: QuestParticipant[],
-  session: CoachQuestSession
-) {
-  return participants.find(
-    (participant) => participant.relationship?.id === session.relationship.id
-  );
-}
 
 function readLifecycleActions(
   status: CoachQuestStatus

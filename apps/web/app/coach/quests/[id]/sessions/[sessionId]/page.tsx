@@ -22,6 +22,7 @@ import {
   getCoachQuestSession,
   getCoachVerificationStatus,
   getSessionAttendance,
+  listCoachQuestSessions,
   markSessionAttendance,
   type AttendanceStatus,
   type CoachAttendanceSession,
@@ -36,6 +37,12 @@ type AttendanceSelection = Extract<
   AttendanceStatus,
   "PRESENT" | "ABSENT" | "EXCUSED"
 >;
+
+type AttendanceBySessionId = Record<string, CoachAttendanceSession | null>;
+
+type AttendanceSelectionBySessionId = Record<string, AttendanceSelection | "">;
+
+type AttendanceErrorBySessionId = Record<string, string>;
 
 const sessionStatusLabels: Record<SessionStatus, string> = {
   SCHEDULED: "برنامه‌ریزی‌شده",
@@ -110,16 +117,18 @@ function CoachQuestSessionDetailContent({
     useState<CoachVerificationStatusResponse | null>(null);
   const [quest, setQuest] = useState<CoachQuest | null>(null);
   const [session, setSession] = useState<CoachQuestSession | null>(null);
-  const [attendance, setAttendance] = useState<CoachAttendanceSession | null>(
-    null
-  );
-  const [attendanceSelection, setAttendanceSelection] =
-    useState<AttendanceSelection | "">("");
-  const [submittedAttendanceStatus, setSubmittedAttendanceStatus] =
-    useState<AttendanceSelection | "">("");
+  const [groupSessions, setGroupSessions] = useState<CoachQuestSession[]>([]);
+  const [attendanceBySessionId, setAttendanceBySessionId] =
+    useState<AttendanceBySessionId>({});
+  const [attendanceSelectionBySessionId, setAttendanceSelectionBySessionId] =
+    useState<AttendanceSelectionBySessionId>({});
+  const [submittedAttendanceBySessionId, setSubmittedAttendanceBySessionId] =
+    useState<AttendanceSelectionBySessionId>({});
   const [coordinatedAbsenceNote, setCoordinatedAbsenceNote] = useState("");
+  const [activeExcusedSessionId, setActiveExcusedSessionId] = useState("");
   const [error, setError] = useState("");
-  const [attendanceError, setAttendanceError] = useState("");
+  const [attendanceErrorBySessionId, setAttendanceErrorBySessionId] =
+    useState<AttendanceErrorBySessionId>({});
   const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isStatusSubmitting, setIsStatusSubmitting] = useState(false);
@@ -131,7 +140,7 @@ function CoachQuestSessionDetailContent({
   async function loadPage() {
     setIsLoading(true);
     setError("");
-    setAttendanceError("");
+    setAttendanceErrorBySessionId({});
     setSuccess("");
 
     try {
@@ -141,36 +150,25 @@ function CoachQuestSessionDetailContent({
       if (verificationResult.verification.status !== "APPROVED") {
         setQuest(null);
         setSession(null);
-        setAttendance(null);
+        setGroupSessions([]);
+        setAttendanceBySessionId({});
         return;
       }
 
-      const [questResult, sessionResult] = await Promise.all([
+      const [questResult, sessionResult, sessionsResult] = await Promise.all([
         getCoachQuest(accessToken, questId),
-        getCoachQuestSession(accessToken, questId, sessionId)
+        getCoachQuestSession(accessToken, questId, sessionId),
+        listCoachQuestSessions(accessToken, questId, { limit: 100 })
       ]);
+      const siblingSessions = sessionsResult.items
+        .filter((item) => isSameQuestSessionGroup(item, sessionResult))
+        .sort(compareQuestSessionsByAthlete);
 
       setQuest(questResult);
       setSession(sessionResult);
+      setGroupSessions(siblingSessions.length ? siblingSessions : [sessionResult]);
 
-      try {
-        const attendanceResult = await getSessionAttendance(accessToken, sessionId);
-        setAttendance(attendanceResult);
-        setAttendanceSelection(
-          readSelectableAttendanceStatus(attendanceResult.attendance?.status)
-        );
-        setSubmittedAttendanceStatus(
-          readSelectableAttendanceStatus(attendanceResult.attendance?.status)
-        );
-      } catch (attendanceLoadError) {
-        setAttendance(null);
-        setSubmittedAttendanceStatus("");
-        setAttendanceError(
-          attendanceLoadError instanceof Error
-            ? readAttendanceError(attendanceLoadError.message)
-            : "وضعیت حضور و غیاب دریافت نشد."
-        );
-      }
+      await loadAttendanceForSessions(siblingSessions.length ? siblingSessions : [sessionResult]);
     } catch (pageError) {
       setError(
         pageError instanceof Error
@@ -198,14 +196,74 @@ function CoachQuestSessionDetailContent({
   }, [success]);
 
   const isApproved = verification?.verification.status === "APPROVED";
-  const isAttendanceEditable = session?.status === "IN_PROGRESS";
+  const displayedGroupSessions = groupSessions.length
+    ? groupSessions
+    : session
+      ? [session]
+      : [];
+  const isAttendanceEditable = displayedGroupSessions.some(
+    (item) => item.status === "IN_PROGRESS"
+  );
+  const hasScheduledSessions = displayedGroupSessions.some(
+    (item) => item.status === "SCHEDULED"
+  );
   const isSessionClosed =
-    session?.status === "COMPLETED" ||
-    session?.status === "CANCELLED" ||
-    session?.status === "NO_SHOW";
+    displayedGroupSessions.length > 0 &&
+    displayedGroupSessions.every(
+      (item) =>
+        item.status === "COMPLETED" ||
+        item.status === "CANCELLED" ||
+        item.status === "NO_SHOW"
+    );
+
+  async function loadAttendanceForSessions(sessions: CoachQuestSession[]) {
+    const results = await Promise.allSettled(
+      sessions.map((item) => getSessionAttendance(accessToken, item.id))
+    );
+    const nextAttendance: AttendanceBySessionId = {};
+    const nextSelections: AttendanceSelectionBySessionId = {};
+    const nextSubmitted: AttendanceSelectionBySessionId = {};
+    const nextErrors: AttendanceErrorBySessionId = {};
+
+    results.forEach((result, index) => {
+      const item = sessions[index];
+
+      if (!item) {
+        return;
+      }
+
+      if (result.status === "fulfilled") {
+        const selectedStatus = readSelectableAttendanceStatus(
+          result.value.attendance?.status
+        );
+
+        nextAttendance[item.id] = result.value;
+        nextSelections[item.id] = selectedStatus;
+        nextSubmitted[item.id] = selectedStatus;
+        return;
+      }
+
+      nextAttendance[item.id] = null;
+      nextSelections[item.id] = "";
+      nextSubmitted[item.id] = "";
+      nextErrors[item.id] =
+        result.reason instanceof Error
+          ? readAttendanceError(result.reason.message)
+          : "وضعیت حضور و غیاب دریافت نشد.";
+    });
+
+    setAttendanceBySessionId(nextAttendance);
+    setAttendanceSelectionBySessionId(nextSelections);
+    setSubmittedAttendanceBySessionId(nextSubmitted);
+    setAttendanceErrorBySessionId(nextErrors);
+  }
 
   async function handleStartSession() {
-    if (!session || !quest || session.status !== "SCHEDULED") {
+    const scheduledSessions = displayedGroupSessions.filter(
+      (item) => item.status === "SCHEDULED"
+    );
+
+    if (!quest || !scheduledSessions.length) {
       return;
     }
 
@@ -214,13 +272,23 @@ function CoachQuestSessionDetailContent({
     setSuccess("");
 
     try {
-      const updatedSession = await updateCoachQuestSessionStatus(
-        accessToken,
-        quest.id,
-        session.id,
-        { status: "IN_PROGRESS" }
+      const updatedSessions = await Promise.all(
+        scheduledSessions.map((item) =>
+          updateCoachQuestSessionStatus(accessToken, quest.id, item.id, {
+            status: "IN_PROGRESS"
+          })
+        )
       );
-      setSession(updatedSession);
+      const updatedById = new Map(
+        updatedSessions.map((updatedSession) => [updatedSession.id, updatedSession])
+      );
+
+      setGroupSessions((current) =>
+        current.map((item) => updatedById.get(item.id) ?? item)
+      );
+      setSession((current) =>
+        current ? updatedById.get(current.id) ?? current : current
+      );
       setSuccess("جلسه شروع شد.");
     } catch (statusError) {
       setError(
@@ -234,39 +302,73 @@ function CoachQuestSessionDetailContent({
   }
 
   async function submitAttendance() {
-    if (!session || !isAttendanceEditable) {
+    const editableSessions = displayedGroupSessions.filter(
+      (item) => item.status === "IN_PROGRESS"
+    );
+
+    if (!editableSessions.length || !isAttendanceEditable) {
       return;
     }
 
-    if (!attendanceSelection) {
-      setAttendanceError("وضعیت حضور و غیاب را انتخاب کن.");
+    const missingSelection = editableSessions.find(
+      (item) => !attendanceSelectionBySessionId[item.id]
+    );
+
+    if (missingSelection) {
+      setAttendanceErrorBySessionId((current) => ({
+        ...current,
+        [missingSelection.id]: "وضعیت حضور و غیاب را انتخاب کن."
+      }));
       return;
     }
 
     setIsAttendanceSubmitting(true);
-    setAttendanceError("");
+    setAttendanceErrorBySessionId({});
     setSuccess("");
 
     try {
-      const updatedAttendance = await markSessionAttendance(
-        accessToken,
-        session.id,
-        {
-          status: attendanceSelection,
-          ...(attendanceSelection === "EXCUSED" &&
-          coordinatedAbsenceNote.trim()
-            ? { note: coordinatedAbsenceNote.trim() }
-            : {})
-        }
+      const updatedAttendances = await Promise.all(
+        editableSessions.map((item) => {
+          const selectedStatus = attendanceSelectionBySessionId[
+            item.id
+          ] as AttendanceSelection;
+
+          return markSessionAttendance(accessToken, item.id, {
+            status: selectedStatus,
+            ...(selectedStatus === "EXCUSED" && coordinatedAbsenceNote.trim()
+              ? { note: coordinatedAbsenceNote.trim() }
+              : {})
+          });
+        })
       );
-      setAttendance(updatedAttendance);
-      setSubmittedAttendanceStatus(attendanceSelection);
+
+      setAttendanceBySessionId((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          updatedAttendances.map((updatedAttendance) => [
+            updatedAttendance.session.id,
+            updatedAttendance
+          ])
+        )
+      }));
+      setSubmittedAttendanceBySessionId((current) => ({
+        ...current,
+        ...Object.fromEntries(
+          editableSessions.map((item) => [
+            item.id,
+            attendanceSelectionBySessionId[item.id] ?? ""
+          ])
+        )
+      }));
       setSuccess("حضور و غیاب ثبت شد.");
     } catch (submitError) {
-      setAttendanceError(
+      const message =
         submitError instanceof Error
           ? readAttendanceError(submitError.message)
-          : "ثبت حضور و غیاب انجام نشد. دوباره تلاش کن."
+          : "ثبت حضور و غیاب انجام نشد. دوباره تلاش کن.";
+
+      setAttendanceErrorBySessionId(
+        Object.fromEntries(editableSessions.map((item) => [item.id, message]))
       );
     } finally {
       setIsAttendanceSubmitting(false);
@@ -311,7 +413,7 @@ function CoachQuestSessionDetailContent({
       {!isLoading && isApproved && session ? (
         <>
           {error ? <Toast description={error} title="خطا" tone="danger" /> : null}
-          {session.status === "SCHEDULED" ? (
+          {hasScheduledSessions ? (
             <SessionActionCard
               isSubmitting={isStatusSubmitting}
               onCancel={() => setIsCancelSessionConfirmOpen(true)}
@@ -325,18 +427,27 @@ function CoachQuestSessionDetailContent({
           ) : null}
           <SessionSummaryCard session={session} />
           <AttendancePanel
-            attendance={attendance}
-            error={attendanceError}
+            attendanceBySessionId={attendanceBySessionId}
+            attendanceErrorBySessionId={attendanceErrorBySessionId}
             isDisabled={!isAttendanceEditable || isAttendanceSubmitting}
             isSubmitting={isAttendanceSubmitting}
             onEndSession={() => router.push(`/coach/quests/${questId}`)}
-            onOpenExcusedModal={() => setIsExcusedModalOpen(true)}
-            selectedStatus={attendanceSelection}
-            submittedStatus={submittedAttendanceStatus}
-            session={session}
-            onSelectStatus={(status) => {
-              setAttendanceSelection(status);
-              setAttendanceError("");
+            onOpenExcusedModal={(rowSessionId) => {
+              setActiveExcusedSessionId(rowSessionId);
+              setIsExcusedModalOpen(true);
+            }}
+            selectedStatuses={attendanceSelectionBySessionId}
+            sessions={displayedGroupSessions}
+            submittedStatuses={submittedAttendanceBySessionId}
+            onSelectStatus={(rowSessionId, status) => {
+              setAttendanceSelectionBySessionId((current) => ({
+                ...current,
+                [rowSessionId]: status
+              }));
+              setAttendanceErrorBySessionId((current) => ({
+                ...current,
+                [rowSessionId]: ""
+              }));
             }}
             onSubmit={() => void submitAttendance()}
           />
@@ -354,8 +465,16 @@ function CoachQuestSessionDetailContent({
         onBack={() => setIsExcusedModalOpen(false)}
         onNoteChange={setCoordinatedAbsenceNote}
         onSubmit={() => {
-          setAttendanceSelection("EXCUSED");
-          setAttendanceError("");
+          if (activeExcusedSessionId) {
+            setAttendanceSelectionBySessionId((current) => ({
+              ...current,
+              [activeExcusedSessionId]: "EXCUSED"
+            }));
+            setAttendanceErrorBySessionId((current) => ({
+              ...current,
+              [activeExcusedSessionId]: ""
+            }));
+          }
           setIsExcusedModalOpen(false);
         }}
       />
@@ -451,42 +570,58 @@ function SessionSummaryCard({ session }: { session: CoachQuestSession }) {
 }
 
 function AttendancePanel({
-  attendance,
-  error,
+  attendanceBySessionId,
+  attendanceErrorBySessionId,
   isDisabled,
   isSubmitting,
   onEndSession,
   onOpenExcusedModal,
   onSelectStatus,
   onSubmit,
-  selectedStatus,
-  submittedStatus,
-  session
+  selectedStatuses,
+  sessions,
+  submittedStatuses
 }: {
-  attendance: CoachAttendanceSession | null;
-  error: string;
+  attendanceBySessionId: AttendanceBySessionId;
+  attendanceErrorBySessionId: AttendanceErrorBySessionId;
   isDisabled: boolean;
   isSubmitting: boolean;
   onEndSession: () => void;
-  onOpenExcusedModal: () => void;
-  onSelectStatus: (status: AttendanceSelection) => void;
+  onOpenExcusedModal: (sessionId: string) => void;
+  onSelectStatus: (sessionId: string, status: AttendanceSelection) => void;
   onSubmit: () => void;
-  selectedStatus: AttendanceSelection | "";
-  submittedStatus: AttendanceSelection | "";
-  session: CoachQuestSession;
+  selectedStatuses: AttendanceSelectionBySessionId;
+  sessions: CoachQuestSession[];
+  submittedStatuses: AttendanceSelectionBySessionId;
 }) {
-  const currentStatus = attendance?.attendance?.status ?? null;
-  const rows = buildAttendanceRows(session);
-  const isProfileMissing = !readSessionAthleteProfileId(session);
-  const isSessionClosed =
-    session.status === "COMPLETED" ||
-    session.status === "CANCELLED" ||
-    session.status === "NO_SHOW";
-  const hasSubmittedAttendance = Boolean(currentStatus);
+  const hasInProgressSession = sessions.some(
+    (session) => session.status === "IN_PROGRESS"
+  );
+  const hasScheduledSession = sessions.some(
+    (session) => session.status === "SCHEDULED"
+  );
+  const isEverySessionClosed =
+    sessions.length > 0 &&
+    sessions.every(
+      (session) =>
+        session.status === "COMPLETED" ||
+        session.status === "CANCELLED" ||
+        session.status === "NO_SHOW"
+    );
   const canEndSession =
-    Boolean(selectedStatus) &&
-    hasSubmittedAttendance &&
-    submittedStatus === selectedStatus;
+    hasInProgressSession &&
+    sessions
+      .filter((session) => session.status === "IN_PROGRESS")
+      .every((session) => {
+        const currentStatus =
+          attendanceBySessionId[session.id]?.attendance?.status ?? null;
+
+        return (
+          Boolean(currentStatus) &&
+          Boolean(selectedStatuses[session.id]) &&
+          submittedStatuses[session.id] === selectedStatuses[session.id]
+        );
+      });
 
   return (
     <Card>
@@ -494,97 +629,102 @@ function AttendancePanel({
         <div>
           <p className="text-ql-card-title text-foreground">حضور و غیاب</p>
           <p className="mt-1 text-ql-meta text-secondary">
-            وضعیت همین جلسه را ثبت کن.
+            برای هر ورزشکار، وضعیت همین جلسه را ثبت کن.
           </p>
         </div>
-        <Badge tone={currentStatus ? attendanceTones[currentStatus] : "neutral"}>
-          {currentStatus ? attendanceLabels[currentStatus] : "ثبت نشده"}
-        </Badge>
+        <Badge tone="neutral">{toPersianNumber(sessions.length)} ورزشکار</Badge>
       </div>
 
-      {session.status === "SCHEDULED" ? (
+      {hasScheduledSession ? (
         <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
           برای ثبت حضور و غیاب، ابتدا جلسه را شروع کن.
         </p>
       ) : null}
 
-      {isSessionClosed ? (
+      {isEverySessionClosed ? (
         <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
           این جلسه بسته شده است.
         </p>
       ) : null}
 
-      {isProfileMissing ? (
-        <p className="mt-3 rounded-control border border-border bg-surface-soft px-3 py-2 text-ql-body text-secondary">
-          برای ثبت حضور، این جلسه باید به پروفایل ورزشکار متصل باشد.
-        </p>
-      ) : null}
-
-      {error ? (
-        <p className="mt-3 rounded-control border border-danger/20 bg-danger/5 px-3 py-2 text-ql-body text-danger">
-          {error}
-        </p>
-      ) : null}
-
       <div className="mt-3 grid gap-2">
-        {rows.map((row) => (
-          <div
-            className="flex flex-col gap-3 rounded-control border border-border/70 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
-            key={row.id}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action/10 text-ql-body font-bold text-action">
-                {row.displayName.slice(0, 1)}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate text-ql-body font-semibold text-foreground">
-                  {row.displayName}
-                </p>
-                <p className="mt-1 text-ql-meta text-muted">
-                  {currentStatus
-                    ? attendanceLabels[currentStatus]
-                    : "حضور و غیاب ثبت نشده"}
-                </p>
+        {sessions.map((session) => {
+          const currentAttendance =
+            attendanceBySessionId[session.id]?.attendance ?? null;
+          const currentStatus = currentAttendance?.status ?? null;
+          const selectedStatus = selectedStatuses[session.id] ?? "";
+          const isProfileMissing = !readSessionAthleteProfileId(session);
+          const rowError = attendanceErrorBySessionId[session.id] ?? "";
+          const isRowDisabled =
+            isDisabled || isProfileMissing || session.status !== "IN_PROGRESS";
+
+          return (
+            <div
+              className="flex flex-col gap-3 rounded-control border border-border/70 bg-white px-3 py-3 sm:flex-row sm:items-center sm:justify-between"
+              key={session.id}
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-action/10 text-ql-body font-bold text-action">
+                  {readSessionAthleteName(session).slice(0, 1)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-ql-body font-semibold text-foreground">
+                    {readSessionAthleteName(session)}
+                  </p>
+                  <p className="mt-1 text-ql-meta text-muted">
+                    {currentStatus
+                      ? attendanceLabels[currentStatus]
+                      : "حضور و غیاب ثبت نشده"}
+                  </p>
+                  {rowError ? (
+                    <p className="mt-1 text-ql-meta text-danger">{rowError}</p>
+                  ) : null}
+                  {isProfileMissing ? (
+                    <p className="mt-1 text-ql-meta text-danger">
+                      پروفایل ورزشکار متصل نیست.
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 sm:w-auto">
+                {attendanceOptions.map((option) => {
+                  const isSelected = selectedStatus === option.value;
+
+                  return (
+                    <button
+                      className={[
+                        "inline-flex min-h-9 items-center justify-center gap-1 rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+                        readAttendanceOptionClass(option.value, isSelected)
+                      ].join(" ")}
+                      disabled={isRowDisabled}
+                      key={option.value}
+                      onClick={() => {
+                        if (option.value === "EXCUSED") {
+                          onOpenExcusedModal(session.id);
+                          return;
+                        }
+
+                        onSelectStatus(session.id, option.value);
+                      }}
+                      type="button"
+                    >
+                      <span aria-hidden="true">{option.marker}</span>
+                      <span>{option.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-
-            <div className="grid grid-cols-3 gap-1.5 sm:w-auto">
-              {attendanceOptions.map((option) => {
-                const isSelected = selectedStatus === option.value;
-
-                return (
-                  <button
-                    className={[
-                      "inline-flex min-h-9 items-center justify-center gap-1 rounded-control border px-2 text-ql-meta font-semibold shadow-soft transition-colors disabled:cursor-not-allowed disabled:opacity-50",
-                      readAttendanceOptionClass(option.value, isSelected)
-                    ].join(" ")}
-                    disabled={isDisabled || isProfileMissing}
-                    key={option.value}
-                    onClick={() => {
-                      if (option.value === "EXCUSED") {
-                        onOpenExcusedModal();
-                        return;
-                      }
-
-                      onSelectStatus(option.value);
-                    }}
-                    type="button"
-                  >
-                    <span aria-hidden="true">{option.marker}</span>
-                    <span>{option.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
-      {session.status === "IN_PROGRESS" ? (
+      {hasInProgressSession ? (
         <div className="mt-3 grid gap-2">
           <Button
             className="w-full bg-success text-white hover:bg-success/90"
-            disabled={isDisabled || isProfileMissing}
+            disabled={isDisabled}
             onClick={onSubmit}
           >
             {isSubmitting ? "در حال ثبت..." : "ثبت حضور و غیاب"}
@@ -745,15 +885,33 @@ function readSessionAthleteProfileId(session: CoachQuestSession) {
   return session.athlete.profileId ?? session.athleteProfileId ?? null;
 }
 
-function buildAttendanceRows(session: CoachQuestSession) {
-  return [
-    {
-      id: session.athlete.profileId ?? session.athleteProfileId ?? session.id,
-      displayName: readSessionAthleteName(session)
-    }
-  ].sort((first, second) =>
-    first.displayName.localeCompare(second.displayName, "fa")
+function isSameQuestSessionGroup(
+  session: CoachQuestSession,
+  selectedSession: CoachQuestSession
+) {
+  return (
+    session.quest.id === selectedSession.quest.id &&
+    session.startsAt === selectedSession.startsAt &&
+    session.endsAt === selectedSession.endsAt &&
+    (session.coachNote?.trim() ?? "") ===
+      (selectedSession.coachNote?.trim() ?? "")
   );
+}
+
+function compareQuestSessionsByAthlete(
+  first: CoachQuestSession,
+  second: CoachQuestSession
+) {
+  const athleteNameDiff = readSessionAthleteName(first).localeCompare(
+    readSessionAthleteName(second),
+    "fa"
+  );
+
+  if (athleteNameDiff) {
+    return athleteNameDiff;
+  }
+
+  return first.id.localeCompare(second.id);
 }
 
 function readAttendanceOptionClass(
@@ -796,6 +954,12 @@ function formatTime(value: string) {
     hour: "2-digit",
     minute: "2-digit"
   }).format(new Date(value));
+}
+
+function toPersianNumber(value: number) {
+  return new Intl.NumberFormat("fa-IR", {
+    maximumFractionDigits: 0
+  }).format(value);
 }
 
 function readFriendlyError(message: string) {
