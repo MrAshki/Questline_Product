@@ -7,12 +7,12 @@ import {
   Max,
   Min
 } from "class-validator";
-import { SessionStatus } from "@prisma/client";
+import { QuestSessionStatus } from "@prisma/client";
 
 export class ListCoachQuestSessionsDto {
-  @IsEnum(SessionStatus)
+  @IsEnum(QuestSessionStatus)
   @IsOptional()
-  status?: SessionStatus;
+  status?: QuestSessionStatus;
 
   @IsDateString()
   @IsOptional()

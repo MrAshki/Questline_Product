@@ -16,7 +16,8 @@ import type { SafeUser } from "../users/users.service";
 import { CoachSessionsService } from "./coach-sessions.service";
 import { CreateCoachQuestSessionDto } from "./dto/create-coach-quest-session.dto";
 import { ListCoachQuestSessionsDto } from "./dto/list-coach-quest-sessions.dto";
-import { UpdateCoachSessionStatusDto } from "./dto/update-coach-session-status.dto";
+import { MarkQuestSessionAttendanceDto } from "./dto/mark-quest-session-attendance.dto";
+import { UpdateCoachQuestSessionStatusDto } from "./dto/update-coach-quest-session-status.dto";
 
 @Controller("coach/quests/:questId/sessions")
 @UseGuards(AuthGuard)
@@ -65,13 +66,48 @@ export class CoachQuestSessionsController {
     @CurrentUser() user: SafeUser,
     @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string,
     @Param("sessionId", new ParseUUIDPipe({ version: "4" })) sessionId: string,
-    @Body() dto: UpdateCoachSessionStatusDto
+    @Body() dto: UpdateCoachQuestSessionStatusDto
   ) {
     return apiSuccess(
       await this.coachSessionsService.updateStatusForQuest(
         user,
         questId,
         sessionId,
+        dto
+      )
+    );
+  }
+
+  @Get(":sessionId/attendance")
+  async getAttendance(
+    @CurrentUser() user: SafeUser,
+    @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string,
+    @Param("sessionId", new ParseUUIDPipe({ version: "4" })) sessionId: string
+  ) {
+    return apiSuccess(
+      await this.coachSessionsService.getAttendanceForQuestSession(
+        user,
+        questId,
+        sessionId
+      )
+    );
+  }
+
+  @Patch(":sessionId/attendance/:questParticipantId")
+  async markAttendance(
+    @CurrentUser() user: SafeUser,
+    @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string,
+    @Param("sessionId", new ParseUUIDPipe({ version: "4" })) sessionId: string,
+    @Param("questParticipantId", new ParseUUIDPipe({ version: "4" }))
+    questParticipantId: string,
+    @Body() dto: MarkQuestSessionAttendanceDto
+  ) {
+    return apiSuccess(
+      await this.coachSessionsService.markAttendanceForQuestSession(
+        user,
+        questId,
+        sessionId,
+        questParticipantId,
         dto
       )
     );
