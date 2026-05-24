@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException
@@ -6,6 +7,8 @@ import {
 import { Prisma, ProfileVisibility, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SafeUser } from "../users/users.service";
+import type { UpdateOwnAthleteProfileDto } from "./dto/update-own-athlete-profile.dto";
+import type { UpdateOwnCoachProfileDto } from "./dto/update-own-coach-profile.dto";
 import type { UpdateProfileVisibilityDto } from "./dto/update-profile-visibility.dto";
 
 type VisibilityLevel = "OWNER" | "PUBLIC" | "PRIVATE_PREVIEW";
@@ -44,6 +47,7 @@ const coachProfileSelect = {
       id: true,
       role: true,
       displayName: true,
+      avatarUrl: true,
       profileVisibility: true,
       deletedAt: true
     }
@@ -60,6 +64,7 @@ const athleteProfileSelect = {
       id: true,
       role: true,
       displayName: true,
+      avatarUrl: true,
       profileVisibility: true,
       deletedAt: true
     }
@@ -184,6 +189,92 @@ export class ProfilesService {
     return this.toCoachOwnProfileResponse(coachProfile);
   }
 
+  async updateMyCoachProfile(
+    user: SafeUser,
+    dto: UpdateOwnCoachProfileDto
+  ) {
+    if (user.role !== UserRole.COACH) {
+      throw new ForbiddenException("Coach role is required");
+    }
+
+    const coachProfile = await this.prisma.coachProfile.findFirst({
+      where: {
+        userId: user.id,
+        deletedAt: null,
+        user: {
+          deletedAt: null
+        }
+      },
+      select: {
+        id: true
+      }
+    });
+
+    if (!coachProfile) {
+      throw new NotFoundException("Coach profile not found");
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: {
+          id: user.id
+        },
+        data: this.buildUserProfileUpdateData(dto)
+      }),
+      this.prisma.coachProfile.update({
+        where: {
+          id: coachProfile.id
+        },
+        data: this.buildCoachProfileUpdateData(dto)
+      })
+    ]);
+
+    return this.getMyCoachProfile(user);
+  }
+
+  async updateMyAthleteProfile(
+    user: SafeUser,
+    dto: UpdateOwnAthleteProfileDto
+  ) {
+    if (user.role !== UserRole.ATHLETE) {
+      throw new ForbiddenException("Athlete role is required");
+    }
+
+    const athleteProfile = await this.prisma.athleteProfile.findFirst({
+      where: {
+        userId: user.id,
+        deletedAt: null,
+        user: {
+          deletedAt: null
+        }
+      },
+      select: {
+        id: true
+      }
+    });
+
+    if (!athleteProfile) {
+      throw new NotFoundException("Athlete profile not found");
+    }
+
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: {
+          id: user.id
+        },
+        data: this.buildUserProfileUpdateData(dto)
+      }),
+      this.prisma.athleteProfile.update({
+        where: {
+          id: athleteProfile.id
+        },
+        data: this.buildAthleteProfileUpdateData(dto)
+      })
+    ]);
+
+    return this.getMyAthleteProfile(user);
+  }
+
   private toProfilePreviewResponse(
     targetUser: ProfilePreviewUser,
     requesterUserId: string
@@ -235,6 +326,7 @@ export class ProfilesService {
       profileVisibility: athleteProfile.user.profileVisibility,
       visibilityLevel: "OWNER" satisfies VisibilityLevel,
       displayName: athleteProfile.user.displayName,
+      avatarUrl: athleteProfile.user.avatarUrl,
       publicName: athleteProfile.publicName,
       city: athleteProfile.city,
       athleteProfileId: athleteProfile.id
@@ -248,6 +340,7 @@ export class ProfilesService {
       profileVisibility: coachProfile.user.profileVisibility,
       visibilityLevel: "OWNER" satisfies VisibilityLevel,
       displayName: coachProfile.user.displayName,
+      avatarUrl: coachProfile.user.avatarUrl,
       publicName: coachProfile.publicName,
       city: coachProfile.city,
       coachProfileId: coachProfile.id,
@@ -286,5 +379,89 @@ export class ProfilesService {
     profile: T | null
   ) {
     return profile && !profile.deletedAt ? profile : null;
+  }
+
+  private buildUserProfileUpdateData(
+    dto: UpdateOwnCoachProfileDto | UpdateOwnAthleteProfileDto
+  ): Prisma.UserUpdateInput {
+    const data: Prisma.UserUpdateInput = {};
+
+    if (dto.displayName !== undefined) {
+      data.displayName = this.normalizeOptionalText(dto.displayName);
+    }
+
+    if (dto.avatarUrl !== undefined) {
+      data.avatarUrl = this.normalizeAvatarUrl(dto.avatarUrl);
+    }
+
+    if (dto.profileVisibility !== undefined) {
+      data.profileVisibility = dto.profileVisibility;
+    }
+
+    return data;
+  }
+
+  private buildCoachProfileUpdateData(
+    dto: UpdateOwnCoachProfileDto
+  ): Prisma.CoachProfileUpdateInput {
+    const data: Prisma.CoachProfileUpdateInput = {};
+
+    if (dto.publicName !== undefined) {
+      data.publicName = this.normalizeOptionalText(dto.publicName);
+    }
+
+    if (dto.bio !== undefined) {
+      data.bio = this.normalizeOptionalText(dto.bio);
+    }
+
+    if (dto.city !== undefined) {
+      data.city = this.normalizeOptionalText(dto.city);
+    }
+
+    return data;
+  }
+
+  private buildAthleteProfileUpdateData(
+    dto: UpdateOwnAthleteProfileDto
+  ): Prisma.AthleteProfileUpdateInput {
+    const data: Prisma.AthleteProfileUpdateInput = {};
+
+    if (dto.publicName !== undefined) {
+      data.publicName = this.normalizeOptionalText(dto.publicName);
+    }
+
+    if (dto.city !== undefined) {
+      data.city = this.normalizeOptionalText(dto.city);
+    }
+
+    return data;
+  }
+
+  private normalizeOptionalText(value: string) {
+    const trimmed = value.trim();
+
+    return trimmed || null;
+  }
+
+  private normalizeAvatarUrl(value: string | null) {
+    if (value === null) {
+      return null;
+    }
+
+    const trimmed = value.trim();
+
+    if (!trimmed) {
+      return null;
+    }
+
+    if (trimmed.length > 500) {
+      throw new BadRequestException("Avatar URL is too long");
+    }
+
+    if (trimmed.startsWith("https://") || /^\/(?!\/)/.test(trimmed)) {
+      return trimmed;
+    }
+
+    throw new BadRequestException("Avatar URL must be HTTPS or an app path");
   }
 }

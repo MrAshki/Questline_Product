@@ -11,6 +11,8 @@ import { AuthGuard } from "../auth/auth.guard";
 import { CurrentUser } from "../auth/current-user.decorator";
 import { apiSuccess } from "../common/api-response";
 import type { SafeUser } from "../users/users.service";
+import { UpdateOwnAthleteProfileDto } from "./dto/update-own-athlete-profile.dto";
+import { UpdateOwnCoachProfileDto } from "./dto/update-own-coach-profile.dto";
 import { UpdateProfileVisibilityDto } from "./dto/update-profile-visibility.dto";
 import { ProfilesService } from "./profiles.service";
 
@@ -42,9 +44,27 @@ export class ProfilesController {
     return apiSuccess(await this.profilesService.getMyCoachProfile(user));
   }
 
+  @Patch("coaches/me/profile")
+  async updateMyCoachProfile(
+    @CurrentUser() user: SafeUser,
+    @Body() dto: UpdateOwnCoachProfileDto
+  ) {
+    return apiSuccess(await this.profilesService.updateMyCoachProfile(user, dto));
+  }
+
   @Get("athletes/me/profile")
   async getMyAthleteProfile(@CurrentUser() user: SafeUser) {
     return apiSuccess(await this.profilesService.getMyAthleteProfile(user));
+  }
+
+  @Patch("athletes/me/profile")
+  async updateMyAthleteProfile(
+    @CurrentUser() user: SafeUser,
+    @Body() dto: UpdateOwnAthleteProfileDto
+  ) {
+    return apiSuccess(
+      await this.profilesService.updateMyAthleteProfile(user, dto)
+    );
   }
 
   @Get("coaches/:id/profile")
