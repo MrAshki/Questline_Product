@@ -38,14 +38,15 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 const coachNavItems: NavItem[] = [
   { href: "/coach/dashboard", icon: "home", label: "امروز" },
+  { href: "/coach/calendar", icon: "calendar-days", label: "تقویم" },
   { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
   { href: "/coach/quests", icon: "calendar-clock", label: "کوئست‌ها" },
-  { disabled: true, icon: "message-circle", label: "پیام‌ها" },
   { href: "/coach/verification", icon: "more-horizontal", label: "بیشتر" }
 ];
 
 const athleteNavItems: NavItem[] = [
   { href: "/athlete/dashboard", icon: "home", label: "خانه" },
+  { href: "/athlete/calendar", icon: "calendar-days", label: "تقویم" },
   { href: "/athlete/sessions", icon: "calendar-days", label: "جلسات" },
   { href: "/athlete/quests", icon: "calendar-clock", label: "کوئست‌ها" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
@@ -151,8 +152,12 @@ function isNavItemActive(pathname: string, item: NavItem) {
   return (
     (item.href === "/coach/athletes" &&
       pathname.startsWith("/coach/athletes/")) ||
+    (item.href === "/coach/calendar" &&
+      pathname.startsWith("/coach/calendar/")) ||
     (item.href === "/coach/quests" &&
       pathname.startsWith("/coach/quests/")) ||
+    (item.href === "/athlete/calendar" &&
+      pathname.startsWith("/athlete/calendar/")) ||
     (item.href === "/athlete/sessions" &&
       pathname.startsWith("/athlete/sessions/")) ||
     (item.href === "/athlete/quests" && pathname.startsWith("/athlete/quests/"))
@@ -164,7 +169,10 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-white/96 px-4 pb-[max(env(safe-area-inset-bottom),0.55rem)] pt-2 shadow-nav backdrop-blur">
-      <div className="mx-auto grid max-w-[480px] grid-cols-5 gap-0.5">
+      <div
+        className="mx-auto grid max-w-[560px] gap-0.5"
+        style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      >
         {items.map((item) => {
           const isActive = isNavItemActive(pathname, item);
           const label = item.disabled ? `${item.label}، به‌زودی` : item.label;

@@ -8,6 +8,9 @@
 import {
   AttendanceStatus,
   AccessStatus,
+  CalendarEventAccessScope,
+  CalendarEventSourceType,
+  CalendarEventStatus,
   CoachAthleteConnectionStatus,
   CoachQuestStatus,
   CoachSportDisciplineApprovalStatus,
@@ -149,6 +152,16 @@ const questOverlapBlockingStatuses = [
   QuestSessionStatus.SCHEDULED,
   QuestSessionStatus.IN_PROGRESS
 ] satisfies QuestSessionStatus[];
+
+const calendarEventStatusByQuestSessionStatus: Record<
+  QuestSessionStatus,
+  CalendarEventStatus
+> = {
+  [QuestSessionStatus.SCHEDULED]: CalendarEventStatus.SCHEDULED,
+  [QuestSessionStatus.IN_PROGRESS]: CalendarEventStatus.IN_PROGRESS,
+  [QuestSessionStatus.COMPLETED]: CalendarEventStatus.COMPLETED,
+  [QuestSessionStatus.CANCELLED]: CalendarEventStatus.CANCELLED
+};
 
 const activeQuestParticipantPaymentStatuses: readonly QuestParticipantPaymentStatus[] = [
   QuestParticipantPaymentStatus.PAID,
@@ -372,23 +385,58 @@ export class CoachSessionsService {
       })
     ]);
 
-    const session = await this.prisma.questSession.create({
-      data: {
-        coachQuestId: quest.id,
-        coachProfileId: coachProfile.id,
-        sportDisciplineId: quest.sportDisciplineId,
-        startsAt,
-        endsAt,
-        locationText: this.normalizeOptionalText(dto.locationText),
-        addressText: this.normalizeOptionalText(dto.addressText),
-        considerations: this.normalizeOptionalText(
-          dto.considerations !== undefined
-            ? dto.considerations
-            : dto.coachNote
-        ),
-        status: QuestSessionStatus.SCHEDULED
-      },
-      include: questSessionInclude
+    const locationText = this.normalizeOptionalText(dto.locationText);
+    const addressText = this.normalizeOptionalText(dto.addressText);
+    const considerations = this.normalizeOptionalText(
+      dto.considerations !== undefined ? dto.considerations : dto.coachNote
+    );
+
+    const session = await this.prisma.$transaction(async (tx) => {
+      const calendarEvent = await tx.calendarEvent.create({
+        data: {
+          title: quest.title,
+          description: null,
+          notes: considerations,
+          startsAt,
+          endsAt,
+          locationText,
+          addressText,
+          status: this.toCalendarEventStatus(QuestSessionStatus.SCHEDULED),
+          accessScope: CalendarEventAccessScope.PARTICIPANTS,
+          ownerUserId: user.id,
+          coachProfileId: coachProfile.id,
+          athleteProfileId: null,
+          sourceType: CalendarEventSourceType.QUEST_SESSION,
+          sourceId: null
+        }
+      });
+
+      const createdSession = await tx.questSession.create({
+        data: {
+          coachQuestId: quest.id,
+          coachProfileId: coachProfile.id,
+          sportDisciplineId: quest.sportDisciplineId,
+          calendarEventId: calendarEvent.id,
+          startsAt,
+          endsAt,
+          locationText,
+          addressText,
+          considerations,
+          status: QuestSessionStatus.SCHEDULED
+        },
+        include: questSessionInclude
+      });
+
+      await tx.calendarEvent.update({
+        where: {
+          id: calendarEvent.id
+        },
+        data: {
+          sourceId: createdSession.id
+        }
+      });
+
+      return createdSession;
     });
 
     return this.toQuestSessionItem(session, quest, requiredParticipants);
@@ -448,31 +496,48 @@ export class CoachSessionsService {
     }
 
     const now = new Date();
-    const updatedSession = await this.prisma.questSession.update({
-      where: {
-        id: session.id
-      },
-      data: {
-        status: dto.status,
-        ...(dto.status === QuestSessionStatus.IN_PROGRESS && !session.startedAt
-          ? { startedAt: now }
-          : {}),
-        ...(dto.status === QuestSessionStatus.COMPLETED && !session.completedAt
-          ? { completedAt: now }
-          : {}),
-        ...(dto.status === QuestSessionStatus.CANCELLED && !session.cancelledAt
-          ? { cancelledAt: now }
-          : {}),
-        ...(dto.status === QuestSessionStatus.CANCELLED &&
-        dto.cancellationReason !== undefined
-          ? {
-              cancellationReason: this.normalizeOptionalText(
-                dto.cancellationReason
-              )
-            }
-          : {})
-      },
-      include: questSessionInclude
+    const sessionUpdateData = {
+      status: dto.status,
+      ...(dto.status === QuestSessionStatus.IN_PROGRESS && !session.startedAt
+        ? { startedAt: now }
+        : {}),
+      ...(dto.status === QuestSessionStatus.COMPLETED && !session.completedAt
+        ? { completedAt: now }
+        : {}),
+      ...(dto.status === QuestSessionStatus.CANCELLED && !session.cancelledAt
+        ? { cancelledAt: now }
+        : {}),
+      ...(dto.status === QuestSessionStatus.CANCELLED &&
+      dto.cancellationReason !== undefined
+        ? {
+            cancellationReason: this.normalizeOptionalText(
+              dto.cancellationReason
+            )
+          }
+        : {})
+    } satisfies Prisma.QuestSessionUpdateInput;
+
+    const updatedSession = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.questSession.update({
+        where: {
+          id: session.id
+        },
+        data: sessionUpdateData,
+        include: questSessionInclude
+      });
+
+      if (session.calendarEventId) {
+        await tx.calendarEvent.update({
+          where: {
+            id: session.calendarEventId
+          },
+          data: {
+            status: this.toCalendarEventStatus(dto.status)
+          }
+        });
+      }
+
+      return updated;
     });
 
     return this.toQuestSessionItem(updatedSession, quest, requiredParticipants);
@@ -1225,6 +1290,10 @@ export class CoachSessionsService {
     }
 
     return value.trim() || null;
+  }
+
+  private toCalendarEventStatus(status: QuestSessionStatus) {
+    return calendarEventStatusByQuestSessionStatus[status];
   }
 }
 

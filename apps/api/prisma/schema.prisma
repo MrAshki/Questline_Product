@@ -148,6 +148,27 @@ enum QuestParticipantPaymentStatus {
   CANCELLED
 }
 
+enum CalendarEventSourceType {
+  QUEST_SESSION
+  COACH_PRIVATE_SESSION
+  GUILD_QUEST
+  CLUB_EVENT
+  REMINDER
+}
+
+enum CalendarEventStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum CalendarEventAccessScope {
+  OWNER_PRIVATE
+  PARTICIPANTS
+  PUBLIC
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -172,6 +193,7 @@ model User {
   markedAttendanceRecords          AttendanceRecord[]             @relation("AttendanceMarkedByUser")
   questSessionAttendancesAsAthlete QuestSessionAttendance[]       @relation("QuestSessionAttendanceAthleteUser")
   markedQuestSessionAttendances    QuestSessionAttendance[]       @relation("QuestSessionAttendanceMarkedByUser")
+  ownedCalendarEvents              CalendarEvent[]                @relation("CalendarEventOwnerUser")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -236,6 +258,7 @@ model CoachProfile {
   trainingSessions        TrainingSession[]
   attendanceRecords       AttendanceRecord[]
   questSessionAttendances QuestSessionAttendance[]
+  calendarEvents          CalendarEvent[]                @relation("CalendarEventCoachProfile")
 
   @@index([nationalId])
   @@index([deletedAt])
@@ -259,6 +282,7 @@ model AthleteProfile {
   trainingSessions        TrainingSession[]
   attendanceRecords       AttendanceRecord[]
   questSessionAttendances QuestSessionAttendance[]
+  calendarEvents          CalendarEvent[]          @relation("CalendarEventAthleteProfile")
 
   @@index([deletedAt])
 }
@@ -463,11 +487,48 @@ model QuestParticipant {
   @@index([deletedAt])
 }
 
+model CalendarEvent {
+  id               String                   @id @default(uuid()) @db.Uuid
+  title            String
+  description      String?
+  notes            String?
+  startsAt         DateTime
+  endsAt           DateTime
+  timezone         String?
+  locationText     String?
+  addressText      String?
+  status           CalendarEventStatus      @default(SCHEDULED)
+  accessScope      CalendarEventAccessScope @default(PARTICIPANTS)
+  ownerUserId      String?                  @db.Uuid
+  coachProfileId   String?                  @db.Uuid
+  athleteProfileId String?                  @db.Uuid
+  sourceType       CalendarEventSourceType
+  sourceId         String?                  @db.Uuid
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  deletedAt        DateTime?
+  ownerUser        User?                    @relation("CalendarEventOwnerUser", fields: [ownerUserId], references: [id], onDelete: SetNull)
+  coachProfile     CoachProfile?            @relation("CalendarEventCoachProfile", fields: [coachProfileId], references: [id], onDelete: SetNull)
+  athleteProfile   AthleteProfile?          @relation("CalendarEventAthleteProfile", fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  questSession     QuestSession?
+
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([status])
+  @@index([sourceType, sourceId])
+  @@index([ownerUserId, startsAt])
+  @@index([coachProfileId, startsAt])
+  @@index([athleteProfileId, startsAt])
+  @@index([accessScope])
+  @@index([deletedAt])
+}
+
 model QuestSession {
   id                 String                   @id @default(uuid()) @db.Uuid
   coachQuestId       String                   @db.Uuid
   coachProfileId     String                   @db.Uuid
   sportDisciplineId  String                   @db.Uuid
+  calendarEventId    String?                  @unique @db.Uuid
   startsAt           DateTime
   endsAt             DateTime
   locationText       String?
@@ -484,6 +545,7 @@ model QuestSession {
   coachQuest         CoachQuest               @relation(fields: [coachQuestId], references: [id], onDelete: Restrict)
   coachProfile       CoachProfile             @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
   sportDiscipline    SportDiscipline          @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  calendarEvent      CalendarEvent?           @relation(fields: [calendarEventId], references: [id], onDelete: SetNull)
   attendances        QuestSessionAttendance[]
 
   @@index([coachQuestId])

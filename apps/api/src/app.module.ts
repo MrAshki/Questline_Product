@@ -7,6 +7,7 @@ import { AthleteSessionsModule } from "./athlete-sessions/athlete-sessions.modul
 import { HealthController } from "./health.controller";
 import { AttendanceModule } from "./attendance/attendance.module";
 import { AuthModule } from "./auth/auth.module";
+import { CalendarModule } from "./calendar/calendar.module";
 import { CoachAthletesModule } from "./coach-athletes/coach-athletes.module";
 import { CoachQuestsModule } from "./coach-quests/coach-quests.module";
 import { CoachRenewalAlertsModule } from "./coach-renewal-alerts/coach-renewal-alerts.module";
@@ -21,6 +22,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     ApiConfigModule,
     PrismaModule,
     AuthModule,
+    CalendarModule,
     CoachVerificationModule,
     CoachAthletesModule,
     CoachQuestsModule,

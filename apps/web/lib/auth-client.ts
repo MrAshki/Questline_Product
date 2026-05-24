@@ -376,6 +376,90 @@ export type QuestSessionAttendanceSummary = {
   isComplete: boolean;
 };
 
+export type CalendarEventStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
+export type CalendarEventSourceType =
+  | "QUEST_SESSION"
+  | "COACH_PRIVATE_SESSION"
+  | "GUILD_QUEST"
+  | "CLUB_EVENT"
+  | "REMINDER";
+
+export type CalendarEventAccessScope =
+  | "OWNER_PRIVATE"
+  | "PARTICIPANTS"
+  | "PUBLIC";
+
+export type CoachCalendarItem = {
+  eventId: string;
+  sourceType: CalendarEventSourceType;
+  sourceId: string | null;
+  questId: string | null;
+  sessionId: string | null;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  locationText: string | null;
+  addressText: string | null;
+  status: CalendarEventStatus;
+  accessScope: CalendarEventAccessScope;
+  participantCount: number | null;
+  attendanceSummary: QuestSessionAttendanceSummary | null;
+  routeTarget: {
+    kind: "QUEST_SESSION" | "EVENT_DETAIL";
+    href: string;
+  };
+};
+
+export type CoachCalendarResponse = {
+  items: CoachCalendarItem[];
+  from: string;
+  to: string;
+};
+
+export type AthleteCalendarItem = {
+  eventId: string;
+  sourceType: CalendarEventSourceType;
+  sourceId: string | null;
+  questId: string | null;
+  sessionId: string | null;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  locationText: string | null;
+  addressText: string | null;
+  status: CalendarEventStatus;
+  accessScope: CalendarEventAccessScope;
+  coach: {
+    coachProfileId: string;
+    displayName: string | null;
+  } | null;
+  myParticipant: {
+    participantId: string;
+    status: QuestParticipantStatus;
+    paymentStatus: QuestParticipantPaymentStatus;
+  } | null;
+  myAttendance: {
+    status: AttendanceStatus;
+    verificationStatus: QuestAttendanceVerificationStatus | null;
+    note: string | null;
+  } | null;
+  routeTarget: {
+    kind: "ATHLETE_QUEST" | "EVENT_DETAIL";
+    href: string;
+  };
+};
+
+export type AthleteCalendarResponse = {
+  items: AthleteCalendarItem[];
+  from: string;
+  to: string;
+};
+
 export type CoachQuestSession = {
   id: string;
   coachQuestId: string;
@@ -994,6 +1078,82 @@ export async function listCoachSessions(
   return request<CoachSessionsListResponse>(`/coach/sessions${suffix}`, {
     accessToken
   });
+}
+
+export async function listCoachCalendar(
+  accessToken: string,
+  query: {
+    from: string;
+    to: string;
+    status?: CalendarEventStatus | "";
+    sourceType?: CalendarEventSourceType | "";
+    questId?: string;
+    sessionId?: string;
+  }
+) {
+  const searchParams = new URLSearchParams();
+
+  searchParams.set("from", query.from);
+  searchParams.set("to", query.to);
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.sourceType) {
+    searchParams.set("sourceType", query.sourceType);
+  }
+
+  if (query.questId) {
+    searchParams.set("questId", query.questId);
+  }
+
+  if (query.sessionId) {
+    searchParams.set("sessionId", query.sessionId);
+  }
+
+  return request<CoachCalendarResponse>(
+    `/coach/calendar?${searchParams.toString()}`,
+    { accessToken }
+  );
+}
+
+export async function listAthleteCalendar(
+  accessToken: string,
+  query: {
+    from: string;
+    to: string;
+    status?: CalendarEventStatus | "";
+    sourceType?: CalendarEventSourceType | "";
+    questId?: string;
+    sessionId?: string;
+  }
+) {
+  const searchParams = new URLSearchParams();
+
+  searchParams.set("from", query.from);
+  searchParams.set("to", query.to);
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.sourceType) {
+    searchParams.set("sourceType", query.sourceType);
+  }
+
+  if (query.questId) {
+    searchParams.set("questId", query.questId);
+  }
+
+  if (query.sessionId) {
+    searchParams.set("sessionId", query.sessionId);
+  }
+
+  return request<AthleteCalendarResponse>(
+    `/athlete/calendar?${searchParams.toString()}`,
+    { accessToken }
+  );
 }
 
 export async function listCoachQuests(

@@ -12,6 +12,7 @@
     "prisma:db-push": "prisma db push",
     "prisma:format": "prisma format",
     "prisma:studio": "prisma studio",
+    "backfill:calendar-events": "node prisma/backfill-calendar-events.js",
     "dev:backfill-profiles": "node prisma/backfill-profile-foundation.js"
   },
   "dependencies": {
