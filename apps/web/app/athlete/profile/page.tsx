@@ -1,0 +1,407 @@
+"use client";
+
+import Link from "next/link";
+import type { FormEvent, ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { RequireRole } from "../../../components/auth";
+import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
+import { AthleteAppShell } from "../../../components/shells";
+import {
+  Button,
+  Card,
+  ErrorState,
+  Input,
+  LoadingSkeleton,
+  PageHeader,
+  Toast
+} from "../../../components/ui";
+import {
+  getMyAthleteProfile,
+  updateMyAthleteProfile,
+  type OwnAthleteProfile,
+  type ProfileVisibility,
+  type SafeUser,
+  type UpdateOwnAthleteProfilePayload
+} from "../../../lib/auth-client";
+import { updateStoredUser } from "../../../lib/auth-storage";
+
+type AthleteProfileFormState = {
+  displayName: string;
+  publicName: string;
+  city: string;
+  avatarUrl: string;
+  profileVisibility: ProfileVisibility;
+};
+
+const emptyForm: AthleteProfileFormState = {
+  displayName: "",
+  publicName: "",
+  city: "",
+  avatarUrl: "",
+  profileVisibility: "PRIVATE"
+};
+
+export default function AthleteProfilePage() {
+  return (
+    <AthleteAppShell title="پروفایل ورزشکار">
+      <RequireRole allowedRoles={["ATHLETE"]}>
+        {({ accessToken, user }) => (
+          <AthleteProfileContent accessToken={accessToken} user={user} />
+        )}
+      </RequireRole>
+    </AthleteAppShell>
+  );
+}
+
+function AthleteProfileContent({
+  accessToken,
+  user
+}: {
+  accessToken: string;
+  user: SafeUser;
+}) {
+  const [profile, setProfile] = useState<OwnAthleteProfile | null>(null);
+  const [form, setForm] = useState<AthleteProfileFormState>(emptyForm);
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadProfile() {
+      setIsLoading(true);
+      setError("");
+
+      try {
+        const nextProfile = await getMyAthleteProfile(accessToken);
+
+        if (!isMounted) {
+          return;
+        }
+
+        setProfile(nextProfile);
+        setForm(readFormFromProfile(nextProfile));
+      } catch (loadError) {
+        if (!isMounted) {
+          return;
+        }
+
+        setError(
+          loadError instanceof Error
+            ? loadError.message
+            : "بارگذاری پروفایل انجام نشد."
+        );
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [accessToken]);
+
+  function updateField(field: keyof AthleteProfileFormState, value: string) {
+    setForm((current) => ({ ...current, [field]: value }));
+    setFormError("");
+    setSuccess("");
+  }
+
+  function updateVisibility(profileVisibility: ProfileVisibility) {
+    setForm((current) => ({ ...current, profileVisibility }));
+    setFormError("");
+    setSuccess("");
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const validationError = validateForm(form);
+
+    if (validationError) {
+      setFormError(validationError);
+      setSuccess("");
+      return;
+    }
+
+    setIsSaving(true);
+    setFormError("");
+    setSuccess("");
+
+    try {
+      const updatedProfile = await updateMyAthleteProfile(
+        accessToken,
+        buildPayload(form)
+      );
+
+      setProfile(updatedProfile);
+      setForm(readFormFromProfile(updatedProfile));
+      updateStoredUser({
+        ...user,
+        displayName: updatedProfile.displayName,
+        avatarUrl: updatedProfile.avatarUrl
+      });
+      setSuccess("پروفایل ورزشکار به‌روزرسانی شد.");
+    } catch (saveError) {
+      setFormError(
+        saveError instanceof Error
+          ? saveError.message
+          : "ذخیره پروفایل انجام نشد."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const previewName =
+    form.publicName.trim() ||
+    form.displayName.trim() ||
+    profile?.publicName ||
+    "ورزشکار";
+
+  return (
+    <div className="flex flex-1 flex-col gap-4" dir="rtl">
+      <PageHeader
+        action={
+          <Link
+            className="inline-flex min-h-10 items-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-secondary shadow-soft"
+            href="/athlete/dashboard"
+          >
+            بازگشت
+          </Link>
+        }
+        description="اطلاعات عمومی و تصویر پروفایل خود را مدیریت کن."
+        title="پروفایل ورزشکار"
+      />
+
+      {success ? (
+        <Toast description={success} title="ذخیره شد" tone="success" />
+      ) : null}
+      {formError ? (
+        <Toast description={formError} title="خطا" tone="danger" />
+      ) : null}
+
+      {isLoading ? <ProfileLoadingState /> : null}
+
+      {!isLoading && error ? (
+        <ErrorState
+          action={
+            <Button onClick={() => window.location.reload()}>تلاش دوباره</Button>
+          }
+          description={error}
+          title="خطا در بارگذاری"
+        />
+      ) : null}
+
+      {!isLoading && !error && profile ? (
+        <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
+          <Card className="p-4">
+            <div className="flex items-center gap-4">
+              <ProfileAvatar
+                avatarUrl={form.avatarUrl}
+                imageAlt="تصویر پروفایل ورزشکار"
+                name={previewName}
+                size="lg"
+              />
+              <div className="min-w-0 text-right">
+                <p className="truncate font-heading text-ql-card-title text-foreground">
+                  {previewName}
+                </p>
+                <p className="mt-1 text-ql-body text-secondary">
+                  پیش‌نمایش تصویر پروفایل
+                </p>
+              </div>
+            </div>
+
+            <Field
+              hint="آدرس تصویر می‌تواند https://... یا مسیر داخلی /... باشد."
+              label="آدرس تصویر"
+            >
+              <Input
+                dir="ltr"
+                maxLength={500}
+                placeholder="https://example.com/avatar.jpg"
+                value={form.avatarUrl}
+                onChange={(event) => updateField("avatarUrl", event.target.value)}
+              />
+            </Field>
+          </Card>
+
+          <Card className="grid gap-4 p-4">
+            <div className="grid gap-3">
+              <Field label="نام نمایشی">
+                <Input
+                  maxLength={80}
+                  value={form.displayName}
+                  onChange={(event) =>
+                    updateField("displayName", event.target.value)
+                  }
+                />
+              </Field>
+              <Field label="نام عمومی">
+                <Input
+                  maxLength={80}
+                  value={form.publicName}
+                  onChange={(event) =>
+                    updateField("publicName", event.target.value)
+                  }
+                />
+              </Field>
+              <Field label="شهر">
+                <Input
+                  maxLength={80}
+                  value={form.city}
+                  onChange={(event) => updateField("city", event.target.value)}
+                />
+              </Field>
+            </div>
+
+            <div className="grid gap-2">
+              <p className="text-ql-body font-medium text-foreground">
+                وضعیت نمایش پروفایل
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <VisibilityButton
+                  active={form.profileVisibility === "PUBLIC"}
+                  description="عمومی: اطلاعات غیرحساس پروفایل دیده می‌شود."
+                  label="عمومی"
+                  onClick={() => updateVisibility("PUBLIC")}
+                />
+                <VisibilityButton
+                  active={form.profileVisibility === "PRIVATE"}
+                  description="خصوصی: فقط پیش‌نمایش محدود دیده می‌شود."
+                  label="خصوصی"
+                  onClick={() => updateVisibility("PRIVATE")}
+                />
+              </div>
+            </div>
+
+            <Button className="w-full" disabled={isSaving} type="submit">
+              {isSaving ? "در حال ذخیره..." : "ذخیره پروفایل"}
+            </Button>
+          </Card>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+function Field({
+  children,
+  hint,
+  label
+}: {
+  children: ReactNode;
+  hint?: string;
+  label: string;
+}) {
+  return (
+    <label className="mt-4 grid gap-2">
+      <span className="text-ql-body font-medium text-foreground">{label}</span>
+      {children}
+      {hint ? <span className="text-ql-meta text-secondary">{hint}</span> : null}
+    </label>
+  );
+}
+
+function VisibilityButton({
+  active,
+  description,
+  label,
+  onClick
+}: {
+  active: boolean;
+  description: string;
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className="min-h-[5.75rem] rounded-card border border-border bg-surface-soft p-3 text-right transition-colors data-[active=true]:border-action data-[active=true]:bg-action/5"
+      data-active={active}
+      type="button"
+      onClick={onClick}
+    >
+      <span className="block text-ql-card-title text-foreground">{label}</span>
+      <span className="mt-1 block text-ql-meta leading-5 text-secondary">
+        {description}
+      </span>
+    </button>
+  );
+}
+
+function ProfileLoadingState() {
+  return (
+    <div className="grid gap-4">
+      <LoadingSkeleton className="h-40 w-full" />
+      <LoadingSkeleton className="h-72 w-full" />
+    </div>
+  );
+}
+
+function readFormFromProfile(
+  profile: OwnAthleteProfile
+): AthleteProfileFormState {
+  return {
+    displayName: profile.displayName ?? "",
+    publicName: profile.publicName ?? "",
+    city: profile.city ?? "",
+    avatarUrl: profile.avatarUrl ?? "",
+    profileVisibility: profile.profileVisibility
+  };
+}
+
+function buildPayload(
+  form: AthleteProfileFormState
+): UpdateOwnAthleteProfilePayload {
+  return {
+    displayName: normalizeNullableText(form.displayName),
+    publicName: normalizeNullableText(form.publicName),
+    city: normalizeNullableText(form.city),
+    avatarUrl: normalizeNullableText(form.avatarUrl),
+    profileVisibility: form.profileVisibility
+  };
+}
+
+function normalizeNullableText(value: string) {
+  const trimmed = value.trim();
+
+  return trimmed || null;
+}
+
+function validateForm(form: AthleteProfileFormState) {
+  if (form.displayName.length > 80) {
+    return "نام نمایشی باید حداکثر ۸۰ کاراکتر باشد.";
+  }
+
+  if (form.publicName.length > 80) {
+    return "نام عمومی باید حداکثر ۸۰ کاراکتر باشد.";
+  }
+
+  if (form.city.length > 80) {
+    return "شهر باید حداکثر ۸۰ کاراکتر باشد.";
+  }
+
+  const avatarUrl = form.avatarUrl.trim();
+
+  if (form.avatarUrl.length > 500) {
+    return "آدرس تصویر باید حداکثر ۵۰۰ کاراکتر باشد.";
+  }
+
+  if (
+    avatarUrl &&
+    !avatarUrl.startsWith("https://") &&
+    !/^\/(?!\/)/.test(avatarUrl)
+  ) {
+    return "آدرس تصویر باید با https:// یا / شروع شود.";
+  }
+
+  return "";
+}

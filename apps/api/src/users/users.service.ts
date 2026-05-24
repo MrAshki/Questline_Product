@@ -4,7 +4,15 @@ import { PrismaService } from "../prisma/prisma.service";
 
 export type SafeUser = Pick<
   User,
-  "id" | "mobile" | "email" | "role" | "status" | "displayName" | "createdAt" | "updatedAt"
+  | "id"
+  | "mobile"
+  | "email"
+  | "role"
+  | "status"
+  | "displayName"
+  | "avatarUrl"
+  | "createdAt"
+  | "updatedAt"
 >;
 
 @Injectable()
@@ -147,6 +155,7 @@ export class UsersService {
       role: user.role,
       status: user.status,
       displayName: user.displayName,
+      avatarUrl: user.avatarUrl,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt
     };

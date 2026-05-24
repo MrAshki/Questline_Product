@@ -13,6 +13,7 @@ export type SafeUser = {
   role: UserRole | null;
   status: string;
   displayName: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -21,6 +22,61 @@ export type AuthSession = {
   accessToken: string;
   refreshToken: string;
   user: SafeUser;
+};
+
+export type ProfileVisibility = "PUBLIC" | "PRIVATE";
+
+export type VisibilityLevel = "OWNER" | "PUBLIC" | "PRIVATE_PREVIEW";
+
+export type ProfilePreview = {
+  userId: string;
+  role: UserRole | null;
+  profileVisibility: ProfileVisibility;
+  visibilityLevel: VisibilityLevel;
+  displayName: string | null;
+  avatarUrl?: string | null;
+  publicName: string | null;
+  city: string | null;
+  coachProfileId: string | null;
+  athleteProfileId: string | null;
+};
+
+export type OwnCoachProfile = {
+  userId: string;
+  role: UserRole | null;
+  profileVisibility: ProfileVisibility;
+  visibilityLevel: "OWNER";
+  displayName: string | null;
+  avatarUrl: string | null;
+  publicName: string | null;
+  city: string | null;
+  coachProfileId: string;
+  bio: string | null;
+};
+
+export type OwnAthleteProfile = {
+  userId: string;
+  role: UserRole | null;
+  profileVisibility: ProfileVisibility;
+  visibilityLevel: "OWNER";
+  displayName: string | null;
+  avatarUrl: string | null;
+  publicName: string | null;
+  city: string | null;
+  athleteProfileId: string;
+};
+
+export type CoachPublicProfile = {
+  userId: string;
+  role: UserRole | null;
+  profileVisibility: ProfileVisibility;
+  visibilityLevel: VisibilityLevel;
+  displayName: string | null;
+  avatarUrl?: string | null;
+  publicName: string | null;
+  city: string | null;
+  coachProfileId: string;
+  bio?: string | null;
 };
 
 export type CoachVerificationStatus =
@@ -877,6 +933,27 @@ export type LoginPayload = {
   password: string;
 };
 
+export type UpdateProfileVisibilityPayload = {
+  visibility: ProfileVisibility;
+};
+
+export type UpdateOwnCoachProfilePayload = {
+  displayName?: string | null;
+  publicName?: string | null;
+  bio?: string | null;
+  city?: string | null;
+  profileVisibility?: ProfileVisibility;
+  avatarUrl?: string | null;
+};
+
+export type UpdateOwnAthleteProfilePayload = {
+  displayName?: string | null;
+  publicName?: string | null;
+  city?: string | null;
+  profileVisibility?: ProfileVisibility;
+  avatarUrl?: string | null;
+};
+
 export async function register(payload: RegisterPayload) {
   return request<{ user: SafeUser }>("/auth/register", {
     method: "POST",
@@ -923,6 +1000,72 @@ export async function getSportDisciplines() {
   return request<{ sportDisciplines: SportDisciplineOption[] }>(
     "/sport-disciplines"
   );
+}
+
+export async function getMyCoachProfile(accessToken: string) {
+  return request<OwnCoachProfile>("/coaches/me/profile", {
+    accessToken
+  });
+}
+
+export async function updateMyCoachProfile(
+  accessToken: string,
+  payload: UpdateOwnCoachProfilePayload
+) {
+  return request<OwnCoachProfile>("/coaches/me/profile", {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function getMyAthleteProfile(accessToken: string) {
+  return request<OwnAthleteProfile>("/athletes/me/profile", {
+    accessToken
+  });
+}
+
+export async function updateMyAthleteProfile(
+  accessToken: string,
+  payload: UpdateOwnAthleteProfilePayload
+) {
+  return request<OwnAthleteProfile>("/athletes/me/profile", {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function updateProfileVisibility(
+  accessToken: string,
+  payload: UpdateProfileVisibilityPayload
+) {
+  return request<{ profileVisibility: ProfileVisibility }>(
+    "/me/profile-visibility",
+    {
+      method: "PATCH",
+      accessToken,
+      body: payload
+    }
+  );
+}
+
+export async function getUserProfilePreview(
+  accessToken: string,
+  userId: string
+) {
+  return request<ProfilePreview>(`/users/${userId}/profile-preview`, {
+    accessToken
+  });
+}
+
+export async function getCoachProfile(
+  accessToken: string,
+  coachProfileId: string
+) {
+  return request<CoachPublicProfile>(`/coaches/${coachProfileId}/profile`, {
+    accessToken
+  });
 }
 
 export async function getCoachVerificationStatus(accessToken: string) {

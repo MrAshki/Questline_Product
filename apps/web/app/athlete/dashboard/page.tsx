@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { RequireRole } from "../../../components/auth";
+import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { AthleteAppShell } from "../../../components/shells";
 import { Card } from "../../../components/ui";
 import type { SafeUser } from "../../../lib/auth-client";
@@ -84,6 +85,7 @@ function AthleteDashboardContent({ user }: { user: SafeUser }) {
   return (
     <div className="flex flex-1 flex-col gap-3.5">
       <ProfileGreeting
+        avatarUrl={user.avatarUrl}
         subtitle="مسیرت را ادامه بده، پیشرفت واقعی است"
         title={displayName}
       />
@@ -143,11 +145,29 @@ function AthleteDashboardContent({ user }: { user: SafeUser }) {
   );
 }
 
-function ProfileGreeting({ subtitle, title }: { subtitle: string; title: string }) {
+function ProfileGreeting({
+  avatarUrl,
+  subtitle,
+  title
+}: {
+  avatarUrl?: string | null;
+  subtitle: string;
+  title: string;
+}) {
   return (
     <header className="grid gap-4 pb-1 pt-1.5" dir="rtl">
       <div className="flex items-center justify-start">
-        <AvatarInitial name={title} />
+        <Link
+          aria-label="پروفایل ورزشکار"
+          className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+          href="/athlete/profile"
+        >
+          <ProfileAvatar
+            avatarUrl={avatarUrl}
+            imageAlt="تصویر پروفایل ورزشکار"
+            name={title}
+          />
+        </Link>
       </div>
       <div className="text-right">
         <h2 className="font-heading text-xl font-bold text-foreground">
@@ -156,14 +176,6 @@ function ProfileGreeting({ subtitle, title }: { subtitle: string; title: string 
         <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
       </div>
     </header>
-  );
-}
-
-function AvatarInitial({ name }: { name: string }) {
-  return (
-    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-priority text-base font-bold text-white shadow-soft ring-4 ring-white">
-      {name.trim().slice(0, 1)}
-    </span>
   );
 }
 

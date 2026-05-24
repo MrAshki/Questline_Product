@@ -24,6 +24,11 @@ enum UserStatus {
   DELETED
 }
 
+enum ProfileVisibility {
+  PUBLIC
+  PRIVATE
+}
+
 enum UserSessionStatus {
   ACTIVE
   REVOKED
@@ -176,7 +181,9 @@ model User {
   passwordHash                     String?
   role                             UserRole?
   status                           UserStatus                     @default(PENDING_ROLE_SELECTION)
+  profileVisibility                ProfileVisibility              @default(PRIVATE)
   displayName                      String?
+  avatarUrl                        String?
   createdAt                        DateTime                       @default(now())
   updatedAt                        DateTime                       @updatedAt
   deletedAt                        DateTime?
@@ -196,6 +203,7 @@ model User {
   ownedCalendarEvents              CalendarEvent[]                @relation("CalendarEventOwnerUser")
 
   @@index([role, status])
+  @@index([profileVisibility])
   @@index([deletedAt])
 }
 

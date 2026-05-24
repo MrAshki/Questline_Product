@@ -15,6 +15,7 @@ import { CoachSessionsModule } from "./coach-sessions/coach-sessions.module";
 import { CoachVerificationModule } from "./coach-verification/coach-verification.module";
 import { ApiConfigModule } from "./config/api-config.module";
 import { PrismaModule } from "./prisma/prisma.module";
+import { ProfilesModule } from "./profiles/profiles.module";
 import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.module";
 
 @Module({
@@ -34,6 +35,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     AthleteSessionsModule,
     AthleteRelationshipSetupModule,
     AdminCoachVerificationsModule,
+    ProfilesModule,
     SportDisciplinesModule
   ],
   controllers: [HealthController]
