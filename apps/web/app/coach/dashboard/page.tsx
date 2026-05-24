@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { RequireRole } from "../../../components/auth";
+import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { CoachAppShell } from "../../../components/shells";
 import {
   Badge,
@@ -321,6 +322,7 @@ function DashboardHome({
   return (
     <>
       <ProfileGreeting
+        avatarUrl={user.avatarUrl}
         iconActions={<PassiveHeaderActions />}
         isVerified={isApproved}
         subtitle="نگاهی سریع به وضعیت امروز شما"
@@ -409,12 +411,14 @@ function DashboardHome({
 }
 
 function ProfileGreeting({
+  avatarUrl,
   iconActions,
   isVerified,
   subtitle,
   title,
   verificationStatusText
 }: {
+  avatarUrl?: string | null;
   iconActions?: ReactNode;
   isVerified: boolean;
   subtitle: string;
@@ -425,7 +429,17 @@ function ProfileGreeting({
     <header className="grid gap-4 pb-1 pt-1.5" dir="rtl">
       <div className="flex items-center justify-between gap-3">
         <div className="relative shrink-0">
-          <AvatarInitial name={title} />
+          <Link
+            aria-label="پروفایل مربی"
+            className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+            href="/coach/profile"
+          >
+            <ProfileAvatar
+              avatarUrl={avatarUrl}
+              imageAlt="تصویر پروفایل مربی"
+              name={title}
+            />
+          </Link>
           {isVerified ? <VerifiedCheckBadge /> : null}
         </div>
         <div className="flex items-center gap-2" dir="ltr">{iconActions}</div>
@@ -478,14 +492,6 @@ function PassiveHeaderActions() {
         <VisualIcon name="calendar" />
       </button>
     </>
-  );
-}
-
-function AvatarInitial({ name }: { name: string }) {
-  return (
-    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-priority text-base font-bold text-white shadow-soft ring-4 ring-white">
-      {name.trim().slice(0, 1)}
-    </span>
   );
 }
 
