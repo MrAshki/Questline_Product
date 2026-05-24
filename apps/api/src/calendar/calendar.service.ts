@@ -60,6 +60,102 @@ type CalendarAttendanceSummary = {
   isComplete: boolean;
 };
 
+const athleteVisibleParticipantStatuses = [
+  QuestParticipantStatus.INVITED,
+  QuestParticipantStatus.PENDING_PAYMENT,
+  QuestParticipantStatus.ACTIVE,
+  QuestParticipantStatus.PAUSED
+] satisfies QuestParticipantStatus[];
+
+type AthleteCalendarIdentity = {
+  userId: string;
+  mobile: string | null;
+  athleteProfileId: string | null;
+};
+
+function buildAthleteCalendarEventInclude(identity: AthleteCalendarIdentity) {
+  const matchingParticipantWhere = buildMatchingParticipantWhere(identity);
+
+  return {
+    coachProfile: {
+      select: {
+        id: true,
+        publicName: true,
+        user: {
+          select: {
+            displayName: true
+          }
+        }
+      }
+    },
+    questSession: {
+      select: {
+        id: true,
+        coachQuestId: true,
+        attendances: {
+          where: {
+            deletedAt: null,
+            OR: [
+              {
+                athleteUserId: identity.userId
+              },
+              ...(identity.athleteProfileId
+                ? [{ athleteProfileId: identity.athleteProfileId }]
+                : [])
+            ]
+          },
+          select: {
+            status: true,
+            verificationStatus: true,
+            note: true
+          },
+          take: 1
+        },
+        coachQuest: {
+          select: {
+            participants: {
+              where: matchingParticipantWhere,
+              select: {
+                id: true,
+                athleteUserId: true,
+                athleteProfileId: true,
+                phone: true,
+                status: true,
+                paymentStatus: true
+              },
+              take: 1
+            }
+          }
+        }
+      }
+    }
+  } satisfies Prisma.CalendarEventInclude;
+}
+
+type AthleteCalendarEventWithSource = Prisma.CalendarEventGetPayload<{
+  include: ReturnType<typeof buildAthleteCalendarEventInclude>;
+}>;
+
+function buildMatchingParticipantWhere(
+  identity: AthleteCalendarIdentity
+): Prisma.QuestParticipantWhereInput {
+  return {
+    deletedAt: null,
+    status: {
+      in: [...athleteVisibleParticipantStatuses]
+    },
+    OR: [
+      {
+        athleteUserId: identity.userId
+      },
+      ...(identity.athleteProfileId
+        ? [{ athleteProfileId: identity.athleteProfileId }]
+        : []),
+      ...(identity.mobile ? [{ phone: identity.mobile }] : [])
+    ]
+  };
+}
+
 @Injectable()
 export class CalendarService {
   constructor(private readonly prisma: PrismaService) {}
@@ -104,6 +200,50 @@ export class CalendarService {
     };
   }
 
+  async listAthleteCalendar(user: SafeUser, query: ListCalendarDto) {
+    const identity = await this.readAthleteIdentity(user);
+    const { from, to } = this.readDateRange(query);
+    const matchingParticipantWhere = buildMatchingParticipantWhere(identity);
+    const where: Prisma.CalendarEventWhereInput = {
+      deletedAt: null,
+      startsAt: {
+        lt: to
+      },
+      endsAt: {
+        gt: from
+      },
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.sourceType ? { sourceType: query.sourceType } : {}),
+      questSession: {
+        is: {
+          ...(query.questId ? { coachQuestId: query.questId } : {}),
+          ...(query.sessionId ? { id: query.sessionId } : {}),
+          deletedAt: null,
+          coachQuest: {
+            deletedAt: null,
+            participants: {
+              some: matchingParticipantWhere
+            }
+          }
+        }
+      }
+    };
+
+    const events = await this.prisma.calendarEvent.findMany({
+      where,
+      include: buildAthleteCalendarEventInclude(identity),
+      orderBy: [{ startsAt: "asc" }, { createdAt: "asc" }]
+    });
+
+    return {
+      items: events.map((event) =>
+        this.toAthleteCalendarEventResponse(event, identity)
+      ),
+      from,
+      to
+    };
+  }
+
   private async readCoachProfile(user: SafeUser) {
     if (user.role !== UserRole.COACH) {
       throw new ForbiddenException("Coach role is required");
@@ -124,6 +264,30 @@ export class CalendarService {
     }
 
     return coachProfile;
+  }
+
+  private async readAthleteIdentity(
+    user: SafeUser
+  ): Promise<AthleteCalendarIdentity> {
+    if (user.role !== UserRole.ATHLETE) {
+      throw new ForbiddenException("Athlete role is required");
+    }
+
+    const athleteProfile = await this.prisma.athleteProfile.findFirst({
+      where: {
+        userId: user.id,
+        deletedAt: null
+      },
+      select: {
+        id: true
+      }
+    });
+
+    return {
+      userId: user.id,
+      mobile: user.mobile || null,
+      athleteProfileId: athleteProfile?.id ?? null
+    };
   }
 
   private readDateRange(query: ListCalendarDto) {
@@ -193,6 +357,88 @@ export class CalendarService {
               href: "#"
             }
     };
+  }
+
+  private toAthleteCalendarEventResponse(
+    event: AthleteCalendarEventWithSource,
+    identity: AthleteCalendarIdentity
+  ) {
+    const questSession =
+      event.sourceType === CalendarEventSourceType.QUEST_SESSION
+        ? event.questSession
+        : null;
+    const questId = questSession?.coachQuestId ?? null;
+    const sessionId = questSession?.id ?? null;
+    const participant = questSession
+      ? this.findMatchingParticipant(
+          questSession.coachQuest.participants,
+          identity
+        )
+      : null;
+    const attendance = questSession?.attendances[0] ?? null;
+
+    return {
+      eventId: event.id,
+      sourceType: event.sourceType,
+      sourceId: event.sourceId,
+      questId,
+      sessionId,
+      title: event.title,
+      startsAt: event.startsAt,
+      endsAt: event.endsAt,
+      locationText: event.locationText,
+      addressText: event.addressText,
+      status: event.status,
+      accessScope: event.accessScope,
+      coach: event.coachProfile
+        ? {
+            coachProfileId: event.coachProfile.id,
+            displayName:
+              event.coachProfile.publicName ||
+              event.coachProfile.user.displayName
+          }
+        : null,
+      myParticipant: participant
+        ? {
+            participantId: participant.id,
+            status: participant.status,
+            paymentStatus: participant.paymentStatus
+          }
+        : null,
+      myAttendance: attendance
+        ? {
+            status: attendance.status,
+            verificationStatus: attendance.verificationStatus,
+            note: attendance.note
+          }
+        : null,
+      routeTarget: questId
+        ? {
+            kind: "ATHLETE_QUEST",
+            href: `/athlete/quests/${questId}`
+          }
+        : {
+            kind: "EVENT_DETAIL",
+            href: "#"
+          }
+    };
+  }
+
+  private findMatchingParticipant(
+    participants: NonNullable<
+      AthleteCalendarEventWithSource["questSession"]
+    >["coachQuest"]["participants"],
+    identity: AthleteCalendarIdentity
+  ) {
+    return (
+      participants.find(
+        (participant) =>
+          participant.athleteUserId === identity.userId ||
+          (Boolean(identity.athleteProfileId) &&
+            participant.athleteProfileId === identity.athleteProfileId) ||
+          (Boolean(identity.mobile) && participant.phone === identity.mobile)
+      ) ?? null
+    );
   }
 
   private buildAttendanceSummary(
