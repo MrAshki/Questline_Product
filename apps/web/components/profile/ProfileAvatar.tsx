@@ -31,6 +31,7 @@ export function ProfileAvatar({
   const [hasImageError, setHasImageError] = useState(false);
   const trimmedAvatarUrl = avatarUrl?.trim() ?? "";
   const initial = name?.trim().slice(0, 1) || "?";
+  const hasInitial = initial !== "?";
   const shouldShowImage = Boolean(trimmedAvatarUrl) && !hasImageError;
 
   useEffect(() => {
@@ -53,8 +54,23 @@ export function ProfileAvatar({
           src={trimmedAvatarUrl}
           onError={() => setHasImageError(true)}
         />
-      ) : (
+      ) : hasInitial ? (
         <span aria-hidden="true">{initial}</span>
+      ) : (
+        <svg
+          aria-hidden="true"
+          className="h-[46%] w-[46%]"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <path
+            d="M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.9"
+          />
+        </svg>
       )}
     </span>
   );
