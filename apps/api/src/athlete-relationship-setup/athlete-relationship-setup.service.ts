@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { CoachAthleteConnectionStatus, Prisma, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import type { SafeUser } from "../users/users.service";
+import { type SafeUser, UsersService } from "../users/users.service";
 import type { SubmitAthleteRelationshipSetupDto } from "./dto/submit-athlete-relationship-setup.dto";
 
 const setupConnectionInclude = {
@@ -27,7 +27,10 @@ type SetupConnectionWithRelations = Prisma.CoachAthleteConnectionGetPayload<{
 
 @Injectable()
 export class AthleteRelationshipSetupService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService
+  ) {}
 
   async getSetup(user: SafeUser, id: string) {
     const connection = await this.readOwnedPendingSetupConnection(user, id);
@@ -41,15 +44,34 @@ export class AthleteRelationshipSetupService {
     dto: SubmitAthleteRelationshipSetupDto
   ) {
     const connection = await this.readOwnedPendingSetupConnection(user, id);
+    const athleteProfile = await this.usersService.ensureAthleteProfileForUser(
+      user.id
+    );
     const updatedConnection = await this.prisma.coachAthleteConnection.update({
       where: {
         id: connection.id
       },
       data: {
-        status: CoachAthleteConnectionStatus.PENDING_SETUP
+        status: CoachAthleteConnectionStatus.PENDING_SETUP,
+        athleteUserId: connection.athleteUserId ?? user.id,
+        athleteProfileId: connection.athleteProfileId ?? athleteProfile?.id
       },
       include: setupConnectionInclude
     });
+
+    if (athleteProfile?.id) {
+      await this.prisma.questParticipant.updateMany({
+        where: {
+          phone: user.mobile,
+          deletedAt: null,
+          athleteProfileId: null
+        },
+        data: {
+          athleteUserId: user.id,
+          athleteProfileId: athleteProfile.id
+        }
+      });
+    }
 
     return this.toSetupResponse(updatedConnection, {
       goal: dto.goal.trim(),

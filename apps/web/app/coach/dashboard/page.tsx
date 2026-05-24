@@ -108,9 +108,15 @@ const workspaceCards: DashboardCard[] = [
     gated: true
   },
   {
-    title: "جلسات",
-    description: "مرور برنامه و ساخت جلسه تمرینی.",
-    href: "/coach/sessions",
+    title: "مدیریت کوئست‌ها",
+    description: "مدیریت کوئست‌ها و جلسه‌های هر کوئست.",
+    href: "/coach/quests",
+    gated: true
+  },
+  {
+    title: "ساخت کوئست",
+    description: "ساخت کوئست عمومی یا اختصاصی برای مسیر تمرین.",
+    href: "/coach/quests/new",
     gated: true
   },
   {
@@ -143,10 +149,10 @@ const coachDashboardVisualFallback = {
   ],
   quickActions: [
     {
-      description: "ثبت جلسه برای ورزشکار تاییدشده",
-      href: "/coach/sessions/new",
+      description: "ساخت کوئست و سپس مدیریت جلسه‌های کوئست",
+      href: "/coach/quests/new",
       label: "ساخت",
-      title: "جلسه جدید"
+      title: "ساخت کوئست"
     },
     {
       description: "مدیریت رابطه‌ها و بسته‌ها",
@@ -281,13 +287,13 @@ function DashboardHome({
   const nextAlert = renewalAlerts[0];
   const priorityAction = isApproved
     ? {
-        href: "/coach/sessions/new",
-        label: "ساخت جلسه",
+        href: "/coach/quests",
+        label: "مدیریت کوئست‌ها",
         meta: "اقدام بعدی",
-        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "برنامه امروز",
+        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "کوئست‌ها",
         description: nextAlert
           ? renewalAlertCopy[nextAlert.type].description
-          : "یک جلسه تمرینی تازه بساز یا برنامه امروز ورزشکارانت را مرور کن."
+          : "یک کوئست تازه بساز یا جلسه‌های کوئست‌ها را مدیریت کن."
       }
     : {
         href: "/coach/verification",
@@ -295,7 +301,7 @@ function DashboardHome({
         meta: getVerificationStatusText(status.verification.status),
         title: "وضعیت حساب",
         description:
-          "برای دعوت ورزشکار و مدیریت جلسات، احراز هویت را تکمیل کن."
+          "برای دعوت ورزشکار و مدیریت کوئست‌ها، احراز هویت را تکمیل کن."
       };
 
   function handleInviteAction() {
@@ -375,7 +381,7 @@ function DashboardHome({
             disabled={!isApproved}
             href={isApproved ? coachDashboardVisualFallback.quickActions[0].href : undefined}
             label={isApproved ? coachDashboardVisualFallback.quickActions[0].label : "قفل"}
-            title="جلسات"
+            title="ساخت کوئست"
           />
         </div>
       </DashboardSection>
@@ -566,7 +572,7 @@ function VisualReminderItem({
             {item.description}
           </p>
         </div>
-        <span className="text-xl text-muted">‹</span>
+        <span className="text-xl text-muted">›</span>
       </div>
     </Card>
   );

@@ -96,6 +96,58 @@ enum AttendanceStatus {
   EXCUSED
 }
 
+enum QuestSessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum QuestAttendanceVerificationStatus {
+  PENDING
+  VERIFIED
+  DISPUTED
+  REJECTED
+  ADMIN_REVIEW
+}
+
+enum CoachQuestVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum CoachQuestStatus {
+  DRAFT
+  PUBLISHED
+  ACTIVE
+  COMPLETED
+  CLOSED
+  CANCELLED
+}
+
+enum QuestParticipantSource {
+  PUBLIC_REGISTRATION
+  PRIVATE_INVITE
+  COACH_ADDED
+}
+
+enum QuestParticipantStatus {
+  INVITED
+  PENDING_PAYMENT
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+  REJECTED
+}
+
+enum QuestParticipantPaymentStatus {
+  PENDING
+  PAID
+  WAIVED
+  CANCELLED
+}
+
 model User {
   id                               String                         @id @default(uuid()) @db.Uuid
   mobile                           String                         @unique
@@ -116,7 +168,10 @@ model User {
   reviewedCoachDisciplineApprovals CoachSportDisciplineApproval[] @relation("CoachDisciplineApprovalReviewer")
   athleteConnections               CoachAthleteConnection[]       @relation("AthleteConnectionUser")
   athleteTrainingSessions          TrainingSession[]              @relation("AthleteTrainingSessionUser")
+  questParticipations              QuestParticipant[]             @relation("QuestParticipantUser")
   markedAttendanceRecords          AttendanceRecord[]             @relation("AttendanceMarkedByUser")
+  questSessionAttendancesAsAthlete QuestSessionAttendance[]       @relation("QuestSessionAttendanceAthleteUser")
+  markedQuestSessionAttendances    QuestSessionAttendance[]       @relation("QuestSessionAttendanceMarkedByUser")
 
   @@index([role, status])
   @@index([deletedAt])
@@ -158,47 +213,52 @@ model RefreshToken {
 }
 
 model CoachProfile {
-  id                  String                         @id @default(uuid()) @db.Uuid
-  userId              String                         @unique @db.Uuid
-  publicName          String?
-  legalFirstName      String?
-  legalLastName       String?
-  nationalId          String?
-  bio                 String?
-  phone               String?
-  city                String?
-  address             String?
-  shebaNumber         String?
-  createdAt           DateTime                       @default(now())
-  updatedAt           DateTime                       @updatedAt
-  deletedAt           DateTime?
-  user                User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  verification        CoachVerification?
-  disciplineApprovals CoachSportDisciplineApproval[]
-  athleteConnections  CoachAthleteConnection[]
-  trainingSessions    TrainingSession[]
-  attendanceRecords   AttendanceRecord[]
+  id                      String                         @id @default(uuid()) @db.Uuid
+  userId                  String                         @unique @db.Uuid
+  publicName              String?
+  legalFirstName          String?
+  legalLastName           String?
+  nationalId              String?
+  bio                     String?
+  phone                   String?
+  city                    String?
+  address                 String?
+  shebaNumber             String?
+  createdAt               DateTime                       @default(now())
+  updatedAt               DateTime                       @updatedAt
+  deletedAt               DateTime?
+  user                    User                           @relation(fields: [userId], references: [id], onDelete: Restrict)
+  verification            CoachVerification?
+  disciplineApprovals     CoachSportDisciplineApproval[]
+  athleteConnections      CoachAthleteConnection[]
+  coachQuests             CoachQuest[]
+  questSessions           QuestSession[]
+  trainingSessions        TrainingSession[]
+  attendanceRecords       AttendanceRecord[]
+  questSessionAttendances QuestSessionAttendance[]
 
   @@index([nationalId])
   @@index([deletedAt])
 }
 
 model AthleteProfile {
-  id               String                   @id @default(uuid()) @db.Uuid
-  userId           String                   @unique @db.Uuid
-  publicName       String?
-  phone            String?
-  city             String?
-  birthDate        DateTime?
-  guardianName     String?
-  guardianMobile   String?
-  createdAt        DateTime                 @default(now())
-  updatedAt        DateTime                 @updatedAt
-  deletedAt        DateTime?
-  user             User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
-  coachConnections CoachAthleteConnection[]
-  trainingSessions TrainingSession[]
-  attendanceRecords AttendanceRecord[]
+  id                      String                   @id @default(uuid()) @db.Uuid
+  userId                  String                   @unique @db.Uuid
+  publicName              String?
+  phone                   String?
+  city                    String?
+  birthDate               DateTime?
+  guardianName            String?
+  guardianMobile          String?
+  createdAt               DateTime                 @default(now())
+  updatedAt               DateTime                 @updatedAt
+  deletedAt               DateTime?
+  user                    User                     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  coachConnections        CoachAthleteConnection[]
+  questParticipations     QuestParticipant[]
+  trainingSessions        TrainingSession[]
+  attendanceRecords       AttendanceRecord[]
+  questSessionAttendances QuestSessionAttendance[]
 
   @@index([deletedAt])
 }
@@ -215,6 +275,8 @@ model SportDiscipline {
   coachApprovals     CoachSportDisciplineApproval[]
   documents          CoachVerificationDocument[]
   athleteConnections CoachAthleteConnection[]
+  coachQuests        CoachQuest[]
+  questSessions      QuestSession[]
   trainingSessions   TrainingSession[]
 
   @@index([isActive])
@@ -307,6 +369,7 @@ model CoachAthleteConnection {
   athleteUser          User?                        @relation("AthleteConnectionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
   athleteProfile       AthleteProfile?              @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
   sportDiscipline      SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  questParticipations  QuestParticipant[]
   trainingSessions     TrainingSession[]
 
   @@index([coachProfileId])
@@ -323,10 +386,161 @@ model CoachAthleteConnection {
   @@index([deletedAt])
 }
 
+model CoachQuest {
+  id                  String               @id @default(uuid()) @db.Uuid
+  coachProfileId      String               @db.Uuid
+  sportDisciplineId   String               @db.Uuid
+  visibility          CoachQuestVisibility @default(PRIVATE)
+  status              CoachQuestStatus     @default(DRAFT)
+  title               String
+  summary             String?
+  description         String?
+  locationText        String?
+  startsAt            DateTime?
+  endsAt              DateTime?
+  capacity            Int?
+  plannedSessionCount Int                  @default(1)
+  priceAmount         Decimal?             @db.Decimal(14, 0)
+  currencyCode        String               @default("IRR")
+  publishedAt         DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  deletedAt           DateTime?
+  coachProfile        CoachProfile         @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  sportDiscipline     SportDiscipline      @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  sessions            TrainingSession[]
+  questSessions       QuestSession[]
+  participants        QuestParticipant[]
+
+  @@index([coachProfileId])
+  @@index([coachProfileId, status])
+  @@index([coachProfileId, startsAt])
+  @@index([sportDisciplineId])
+  @@index([visibility, status])
+  @@index([status])
+  @@index([startsAt])
+  @@index([publishedAt])
+  @@index([deletedAt])
+}
+
+model QuestParticipant {
+  id                       String                        @id @default(uuid()) @db.Uuid
+  coachQuestId             String                        @db.Uuid
+  coachAthleteConnectionId String?                       @db.Uuid
+  athleteUserId            String?                       @db.Uuid
+  athleteProfileId         String?                       @db.Uuid
+  phone                    String
+  localDisplayName         String?
+  source                   QuestParticipantSource
+  status                   QuestParticipantStatus        @default(INVITED)
+  paymentStatus            QuestParticipantPaymentStatus @default(PENDING)
+  invitedAt                DateTime?
+  acceptedAt               DateTime?
+  activatedAt              DateTime?
+  cancelledAt              DateTime?
+  createdAt                DateTime                      @default(now())
+  updatedAt                DateTime                      @updatedAt
+  deletedAt                DateTime?
+  coachQuest               CoachQuest                    @relation(fields: [coachQuestId], references: [id], onDelete: Restrict)
+  coachAthleteConnection   CoachAthleteConnection?       @relation(fields: [coachAthleteConnectionId], references: [id], onDelete: SetNull)
+  athleteUser              User?                         @relation("QuestParticipantUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
+  athleteProfile           AthleteProfile?               @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  attendanceRecords        AttendanceRecord[]
+  questSessionAttendances  QuestSessionAttendance[]
+
+  @@index([coachQuestId])
+  @@index([coachQuestId, status])
+  @@index([coachQuestId, paymentStatus])
+  @@index([coachQuestId, coachAthleteConnectionId])
+  @@index([coachQuestId, athleteUserId])
+  @@index([coachQuestId, athleteProfileId])
+  @@index([coachAthleteConnectionId])
+  @@index([athleteUserId])
+  @@index([athleteProfileId])
+  @@index([phone])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([deletedAt])
+}
+
+model QuestSession {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  coachQuestId       String                   @db.Uuid
+  coachProfileId     String                   @db.Uuid
+  sportDisciplineId  String                   @db.Uuid
+  startsAt           DateTime
+  endsAt             DateTime
+  locationText       String?
+  addressText        String?
+  considerations     String?
+  status             QuestSessionStatus       @default(SCHEDULED)
+  startedAt          DateTime?
+  completedAt        DateTime?
+  cancelledAt        DateTime?
+  cancellationReason String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+  deletedAt          DateTime?
+  coachQuest         CoachQuest               @relation(fields: [coachQuestId], references: [id], onDelete: Restrict)
+  coachProfile       CoachProfile             @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  sportDiscipline    SportDiscipline          @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
+  attendances        QuestSessionAttendance[]
+
+  @@index([coachQuestId])
+  @@index([coachProfileId])
+  @@index([sportDisciplineId])
+  @@index([startsAt])
+  @@index([endsAt])
+  @@index([status])
+  @@index([deletedAt])
+  @@index([coachQuestId, startsAt])
+  @@index([coachQuestId, status])
+  @@index([coachProfileId, startsAt])
+}
+
+model QuestSessionAttendance {
+  id                 String                            @id @default(uuid()) @db.Uuid
+  questSessionId     String                            @db.Uuid
+  questParticipantId String                            @db.Uuid
+  athleteUserId      String                            @db.Uuid
+  athleteProfileId   String                            @db.Uuid
+  coachProfileId     String                            @db.Uuid
+  status             AttendanceStatus
+  note               String?
+  excusedReason      String?
+  markedByUserId     String?                           @db.Uuid
+  markedAt           DateTime?
+  verificationStatus QuestAttendanceVerificationStatus @default(PENDING)
+  createdAt          DateTime                          @default(now())
+  updatedAt          DateTime                          @updatedAt
+  deletedAt          DateTime?
+  questSession       QuestSession                      @relation(fields: [questSessionId], references: [id], onDelete: Restrict)
+  questParticipant   QuestParticipant                  @relation(fields: [questParticipantId], references: [id], onDelete: Restrict)
+  athleteUser        User                              @relation("QuestSessionAttendanceAthleteUser", fields: [athleteUserId], references: [id], onDelete: Restrict)
+  athleteProfile     AthleteProfile                    @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  coachProfile       CoachProfile                      @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  markedByUser       User?                             @relation("QuestSessionAttendanceMarkedByUser", fields: [markedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([questSessionId, questParticipantId])
+  @@index([questSessionId])
+  @@index([questParticipantId])
+  @@index([athleteUserId])
+  @@index([athleteProfileId])
+  @@index([coachProfileId])
+  @@index([status])
+  @@index([verificationStatus])
+  @@index([markedByUserId])
+  @@index([markedAt])
+  @@index([deletedAt])
+  @@index([coachProfileId, markedAt])
+  @@index([athleteProfileId, markedAt])
+}
+
 model TrainingSession {
   id                       String                 @id @default(uuid()) @db.Uuid
   coachProfileId           String                 @db.Uuid
   coachAthleteConnectionId String                 @db.Uuid
+  coachQuestId             String?                @db.Uuid
   athleteUserId            String?                @db.Uuid
   athleteProfileId         String?                @db.Uuid
   sportDisciplineId        String                 @db.Uuid
@@ -342,6 +556,7 @@ model TrainingSession {
   deletedAt                DateTime?
   coachProfile             CoachProfile           @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
   coachAthleteConnection   CoachAthleteConnection @relation(fields: [coachAthleteConnectionId], references: [id], onDelete: Restrict)
+  coachQuest               CoachQuest?            @relation(fields: [coachQuestId], references: [id], onDelete: SetNull)
   athleteUser              User?                  @relation("AthleteTrainingSessionUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
   athleteProfile           AthleteProfile?        @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
   sportDiscipline          SportDiscipline        @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
@@ -349,6 +564,7 @@ model TrainingSession {
 
   @@index([coachProfileId])
   @@index([coachAthleteConnectionId])
+  @@index([coachQuestId])
   @@index([athleteUserId])
   @@index([athleteProfileId])
   @@index([sportDisciplineId])
@@ -358,27 +574,31 @@ model TrainingSession {
   @@index([deletedAt])
   @@index([coachProfileId, startsAt])
   @@index([coachAthleteConnectionId, startsAt])
+  @@index([coachQuestId, startsAt])
   @@index([athleteUserId, startsAt])
 }
 
 model AttendanceRecord {
-  id               String           @id @default(uuid()) @db.Uuid
-  sessionId        String           @db.Uuid
-  athleteProfileId String           @db.Uuid
-  coachProfileId   String           @db.Uuid
-  status           AttendanceStatus
-  markedByUserId   String           @db.Uuid
-  markedAt         DateTime         @default(now())
-  note             String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  session          TrainingSession  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
-  athleteProfile   AthleteProfile   @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
-  coachProfile     CoachProfile     @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
-  markedByUser     User             @relation("AttendanceMarkedByUser", fields: [markedByUserId], references: [id], onDelete: Restrict)
+  id                 String            @id @default(uuid()) @db.Uuid
+  sessionId          String            @db.Uuid
+  questParticipantId String?           @db.Uuid
+  athleteProfileId   String            @db.Uuid
+  coachProfileId     String            @db.Uuid
+  status             AttendanceStatus
+  markedByUserId     String            @db.Uuid
+  markedAt           DateTime          @default(now())
+  note               String?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  session            TrainingSession   @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  questParticipant   QuestParticipant? @relation(fields: [questParticipantId], references: [id], onDelete: SetNull)
+  athleteProfile     AthleteProfile    @relation(fields: [athleteProfileId], references: [id], onDelete: Restrict)
+  coachProfile       CoachProfile      @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  markedByUser       User              @relation("AttendanceMarkedByUser", fields: [markedByUserId], references: [id], onDelete: Restrict)
 
   @@unique([sessionId, athleteProfileId])
   @@index([sessionId])
+  @@index([questParticipantId])
   @@index([athleteProfileId])
   @@index([coachProfileId])
   @@index([markedByUserId])

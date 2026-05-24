@@ -81,12 +81,55 @@ export type SessionStatus =
   | "CANCELLED"
   | "NO_SHOW";
 
+export type QuestSessionStatus =
+  | "SCHEDULED"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED";
+
 export type AttendanceStatus =
   | "PRESENT"
   | "ABSENT"
   | "LATE"
   | "CANCELLED"
   | "EXCUSED";
+
+export type QuestAttendanceVerificationStatus =
+  | "PENDING"
+  | "VERIFIED"
+  | "DISPUTED"
+  | "REJECTED"
+  | "ADMIN_REVIEW";
+
+export type CoachQuestVisibility = "PUBLIC" | "PRIVATE";
+
+export type CoachQuestStatus =
+  | "DRAFT"
+  | "PUBLISHED"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "CLOSED"
+  | "CANCELLED";
+
+export type QuestParticipantSource =
+  | "PUBLIC_REGISTRATION"
+  | "PRIVATE_INVITE"
+  | "COACH_ADDED";
+
+export type QuestParticipantStatus =
+  | "INVITED"
+  | "PENDING_PAYMENT"
+  | "ACTIVE"
+  | "PAUSED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "REJECTED";
+
+export type QuestParticipantPaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "WAIVED"
+  | "CANCELLED";
 
 export type SportDisciplineOption = {
   id: string;
@@ -296,6 +339,8 @@ export type CoachTrainingSession = {
   cancelledAt: string | null;
   createdAt: string;
   updatedAt: string;
+  athleteUserId?: string | null;
+  athleteProfileId?: string | null;
   relationship: {
     id: string;
     localDisplayName: string;
@@ -318,6 +363,77 @@ export type CoachSessionsListResponse = {
   page: number;
   limit: number;
   total: number;
+};
+
+export type QuestSessionAttendanceSummary = {
+  total: number;
+  marked: number;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+  cancelled: number;
+  isComplete: boolean;
+};
+
+export type CoachQuestSession = {
+  id: string;
+  coachQuestId: string;
+  startsAt: string;
+  endsAt: string;
+  locationText: string | null;
+  addressText: string | null;
+  considerations: string | null;
+  status: QuestSessionStatus;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  quest: {
+    id: string;
+    title: string;
+    status: CoachQuestStatus;
+    visibility: CoachQuestVisibility;
+  };
+  participantsCount: number;
+  attendanceSummary: QuestSessionAttendanceSummary;
+};
+
+export type CoachQuestSessionsListResponse = {
+  items: CoachQuestSession[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type QuestSessionAttendanceRecord = {
+  id: string;
+  status: AttendanceStatus;
+  note: string | null;
+  excusedReason: string | null;
+  markedByUserId: string | null;
+  markedAt: string | null;
+  verificationStatus: QuestAttendanceVerificationStatus;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CoachQuestSessionParticipant = {
+  questParticipantId: string;
+  athleteUserId: string;
+  athleteProfileId: string;
+  displayName: string | null;
+  phone: string;
+  profilePhotoUrl: string | null;
+  attendance: QuestSessionAttendanceRecord | null;
+};
+
+export type CoachQuestSessionDetailResponse = {
+  session: CoachQuestSession;
+  quest: CoachQuestSession["quest"];
+  participants: CoachQuestSessionParticipant[];
 };
 
 export type AttendanceRecordSummary = {
@@ -345,9 +461,115 @@ export type CoachAttendanceListResponse = {
   total: number;
 };
 
+export type CoachQuest = {
+  id: string;
+  visibility: CoachQuestVisibility;
+  status: CoachQuestStatus;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  locationText: string | null;
+  startsAt: string | null;
+  endsAt: string | null;
+  capacity: number | null;
+  plannedSessionCount: number;
+  priceAmount: string | null;
+  currencyCode: string;
+  publishedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sportDiscipline: SportDisciplineOption;
+  participantCount: number;
+  activeParticipantCount: number;
+  questSessionsCount: number;
+  isSessionPlanComplete: boolean;
+};
+
+export type CoachQuestsListResponse = {
+  items: CoachQuest[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type QuestParticipant = {
+  id: string;
+  coachQuestId: string;
+  phone: string;
+  localDisplayName: string | null;
+  source: QuestParticipantSource;
+  status: QuestParticipantStatus;
+  paymentStatus: QuestParticipantPaymentStatus;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  activatedAt: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  athleteUser: SafeUser | null;
+  athleteProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+    phone: string | null;
+    city: string | null;
+    createdAt: string;
+    updatedAt: string;
+  } | null;
+  relationship: {
+    id: string;
+    localDisplayName: string;
+    phone: string;
+    status: CoachAthleteConnectionStatus;
+    accessStatus: AccessStatus;
+    renewalStatus: RenewalStatus;
+    sportDisciplineId: string;
+  } | null;
+};
+
+export type QuestParticipantsListResponse = {
+  items: QuestParticipant[];
+  total: number;
+};
+
+export type CreateCoachQuestPayload = {
+  title: string;
+  sportDisciplineId: string;
+  visibility?: CoachQuestVisibility;
+  athletePhone?: string;
+  summary?: string | null;
+  description?: string | null;
+  locationText?: string | null;
+  startsAt?: string | null;
+  endsAt?: string | null;
+  capacity?: number;
+  plannedSessionCount: number;
+  priceAmount?: string | null;
+  currencyCode?: string;
+};
+
+export type UpdateCoachQuestPayload = Partial<CreateCoachQuestPayload>;
+
+export type CreateQuestParticipantPayload = {
+  phone: string;
+  localDisplayName?: string;
+  source?: Extract<QuestParticipantSource, "PRIVATE_INVITE" | "COACH_ADDED">;
+};
+
+export type CreateQuestParticipantResponse = {
+  participant: QuestParticipant;
+  inviteState: "EXISTING_USER" | "EXISTING_RELATIONSHIP" | "PHONE_ONLY_INVITE";
+};
+
 export type MarkSessionAttendancePayload = {
   status: AttendanceStatus;
   note?: string;
+};
+
+export type MarkQuestSessionAttendancePayload = {
+  status: AttendanceStatus;
+  note?: string;
+  excusedReason?: string;
 };
 
 export type AthleteTrainingSession = {
@@ -383,6 +605,45 @@ export type AthleteSessionsListResponse = {
   total: number;
 };
 
+export type AthleteQuestParticipantSummary = {
+  id: string;
+  status: QuestParticipantStatus;
+  paymentStatus: QuestParticipantPaymentStatus;
+  source: QuestParticipantSource;
+  invitedAt: string | null;
+  acceptedAt: string | null;
+  activatedAt: string | null;
+  cancelledAt: string | null;
+};
+
+export type AthleteQuest = {
+  id: string;
+  title: string;
+  summary: string | null;
+  description: string | null;
+  visibility: CoachQuestVisibility;
+  status: CoachQuestStatus;
+  startsAt: string | null;
+  endsAt: string | null;
+  capacity: number | null;
+  priceAmount: string | null;
+  currencyCode: string;
+  sportDiscipline: SportDisciplineOption;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  participant: AthleteQuestParticipantSummary | null;
+};
+
+export type AthleteQuestListResponse = {
+  items: AthleteQuest[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
 export type CreateCoachSessionPayload = {
   coachAthleteConnectionId: string;
   startsAt: string;
@@ -390,10 +651,29 @@ export type CreateCoachSessionPayload = {
   coachNote?: string;
 };
 
+export type CreateCoachQuestSessionPayload = {
+  startsAt: string;
+  endsAt: string;
+  locationText?: string;
+  addressText?: string;
+  considerations?: string;
+  coachNote?: string;
+};
+
+export type CreateCoachQuestSessionResponse = CoachQuestSession;
+
 export type UpdateCoachSessionStatusPayload = {
   status: Extract<
     SessionStatus,
     "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW"
+  >;
+  cancellationReason?: string;
+};
+
+export type UpdateCoachQuestSessionStatusPayload = {
+  status: Extract<
+    QuestSessionStatus,
+    "IN_PROGRESS" | "COMPLETED" | "CANCELLED"
   >;
   cancellationReason?: string;
 };
@@ -716,6 +996,160 @@ export async function listCoachSessions(
   });
 }
 
+export async function listCoachQuests(
+  accessToken: string,
+  query: {
+    status?: CoachQuestStatus | "";
+    visibility?: CoachQuestVisibility | "";
+    sportDisciplineId?: string;
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.visibility) {
+    searchParams.set("visibility", query.visibility);
+  }
+
+  if (query.sportDisciplineId) {
+    searchParams.set("sportDisciplineId", query.sportDisciplineId);
+  }
+
+  if (query.from) {
+    searchParams.set("from", query.from);
+  }
+
+  if (query.to) {
+    searchParams.set("to", query.to);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<CoachQuestsListResponse>(`/coach/quests${suffix}`, {
+    accessToken
+  });
+}
+
+export async function createCoachQuest(
+  accessToken: string,
+  payload: CreateCoachQuestPayload
+) {
+  return request<CoachQuest>("/coach/quests", {
+    method: "POST",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function getCoachQuest(accessToken: string, id: string) {
+  return request<CoachQuest>(`/coach/quests/${id}`, {
+    accessToken
+  });
+}
+
+export async function updateCoachQuest(
+  accessToken: string,
+  id: string,
+  payload: UpdateCoachQuestPayload
+) {
+  return request<CoachQuest>(`/coach/quests/${id}`, {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
+}
+
+export async function publishCoachQuest(accessToken: string, id: string) {
+  return request<CoachQuest>(`/coach/quests/${id}/publish`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function closeCoachQuest(accessToken: string, id: string) {
+  return request<CoachQuest>(`/coach/quests/${id}/close`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function cancelCoachQuest(accessToken: string, id: string) {
+  return request<CoachQuest>(`/coach/quests/${id}/cancel`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function listQuestParticipants(
+  accessToken: string,
+  questId: string
+) {
+  return request<QuestParticipantsListResponse>(
+    `/coach/quests/${questId}/participants`,
+    {
+      accessToken
+    }
+  );
+}
+
+export async function addQuestParticipant(
+  accessToken: string,
+  questId: string,
+  payload: CreateQuestParticipantPayload
+) {
+  return request<CreateQuestParticipantResponse>(
+    `/coach/quests/${questId}/participants`,
+    {
+      method: "POST",
+      accessToken,
+      body: payload
+    }
+  );
+}
+
+export async function activateQuestParticipant(
+  accessToken: string,
+  questId: string,
+  participantId: string
+) {
+  return request<QuestParticipant>(
+    `/coach/quests/${questId}/participants/${participantId}/activate`,
+    {
+      method: "POST",
+      accessToken
+    }
+  );
+}
+
+export async function cancelQuestParticipant(
+  accessToken: string,
+  questId: string,
+  participantId: string
+) {
+  return request<QuestParticipant>(
+    `/coach/quests/${questId}/participants/${participantId}/cancel`,
+    {
+      method: "POST",
+      accessToken
+    }
+  );
+}
+
 export async function createCoachSession(
   accessToken: string,
   payload: CreateCoachSessionPayload
@@ -725,6 +1159,117 @@ export async function createCoachSession(
     accessToken,
     body: payload
   });
+}
+
+export async function listCoachQuestSessions(
+  accessToken: string,
+  questId: string,
+  query: {
+    status?: QuestSessionStatus | "";
+    from?: string;
+    to?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) {
+    searchParams.set("status", query.status);
+  }
+
+  if (query.from) {
+    searchParams.set("from", query.from);
+  }
+
+  if (query.to) {
+    searchParams.set("to", query.to);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<CoachQuestSessionsListResponse>(
+    `/coach/quests/${questId}/sessions${suffix}`,
+    { accessToken }
+  );
+}
+
+export async function createCoachQuestSession(
+  accessToken: string,
+  questId: string,
+  payload: CreateCoachQuestSessionPayload
+) {
+  return request<CreateCoachQuestSessionResponse>(
+    `/coach/quests/${questId}/sessions`,
+    {
+      method: "POST",
+      accessToken,
+      body: payload
+    }
+  );
+}
+
+export async function getCoachQuestSession(
+  accessToken: string,
+  questId: string,
+  sessionId: string
+) {
+  return request<CoachQuestSessionDetailResponse>(
+    `/coach/quests/${questId}/sessions/${sessionId}`,
+    { accessToken }
+  );
+}
+
+export async function updateCoachQuestSessionStatus(
+  accessToken: string,
+  questId: string,
+  sessionId: string,
+  payload: UpdateCoachQuestSessionStatusPayload
+) {
+  return request<CoachQuestSession>(
+    `/coach/quests/${questId}/sessions/${sessionId}/status`,
+    {
+      method: "PATCH",
+      accessToken,
+      body: payload
+    }
+  );
+}
+
+export async function getCoachQuestSessionAttendance(
+  accessToken: string,
+  questId: string,
+  sessionId: string
+) {
+  return request<CoachQuestSessionDetailResponse>(
+    `/coach/quests/${questId}/sessions/${sessionId}/attendance`,
+    { accessToken }
+  );
+}
+
+export async function markQuestSessionAttendance(
+  accessToken: string,
+  questId: string,
+  sessionId: string,
+  questParticipantId: string,
+  payload: MarkQuestSessionAttendancePayload
+) {
+  return request<CoachQuestSessionDetailResponse>(
+    `/coach/quests/${questId}/sessions/${sessionId}/attendance/${questParticipantId}`,
+    {
+      method: "PATCH",
+      accessToken,
+      body: payload
+    }
+  );
 }
 
 export async function getCoachSession(accessToken: string, id: string) {
@@ -888,6 +1433,44 @@ export async function listAthleteSessions(
 
 export async function getAthleteSession(accessToken: string, id: string) {
   return request<AthleteTrainingSession>(`/athlete/sessions/${id}`, {
+    accessToken
+  });
+}
+
+export async function listAthleteQuests(
+  accessToken: string,
+  query: {
+    sportDisciplineId?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.sportDisciplineId) {
+    searchParams.set("sportDisciplineId", query.sportDisciplineId);
+  }
+
+  if (query.page) {
+    searchParams.set("page", String(query.page));
+  }
+
+  if (query.limit) {
+    searchParams.set("limit", String(query.limit));
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<AthleteQuestListResponse>(`/athlete/quests${suffix}`, {
+    accessToken
+  });
+}
+
+export async function getAthleteQuest(
+  accessToken: string,
+  questId: string
+) {
+  return request<AthleteQuest>(`/athlete/quests/${questId}`, {
     accessToken
   });
 }

@@ -35,12 +35,106 @@ export class UsersService {
     return this.prisma.user.findUnique({ where: { id } });
   }
 
-  selectRole(id: string, role: UserRole) {
-    return this.prisma.user.update({
+  async selectRole(id: string, role: UserRole) {
+    const user = await this.prisma.user.update({
       where: { id },
       data: {
         role,
         status: UserStatus.ACTIVE
+      }
+    });
+
+    if (role === UserRole.COACH) {
+      await this.ensureCoachProfileForUser(user.id);
+    }
+
+    if (role === UserRole.ATHLETE) {
+      await this.ensureAthleteProfileForUser(user.id);
+    }
+
+    return user;
+  }
+
+  async ensureCoachProfileForUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        displayName: true,
+        mobile: true
+      }
+    });
+
+    if (!user) {
+      return null;
+    }
+
+    const existingProfile = await this.prisma.coachProfile.findUnique({
+      where: { userId }
+    });
+
+    if (existingProfile) {
+      if (!existingProfile.deletedAt) {
+        return existingProfile;
+      }
+
+      return this.prisma.coachProfile.update({
+        where: { userId },
+        data: {
+          deletedAt: null,
+          publicName: existingProfile.publicName ?? user.displayName,
+          phone: existingProfile.phone ?? user.mobile
+        }
+      });
+    }
+
+    return this.prisma.coachProfile.create({
+      data: {
+        userId,
+        publicName: user.displayName,
+        phone: user.mobile
+      }
+    });
+  }
+
+  async ensureAthleteProfileForUser(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        displayName: true,
+        mobile: true
+      }
+    });
+
+    if (!user) {
+      return null;
+    }
+
+    const existingProfile = await this.prisma.athleteProfile.findUnique({
+      where: { userId }
+    });
+
+    if (existingProfile) {
+      if (!existingProfile.deletedAt) {
+        return existingProfile;
+      }
+
+      return this.prisma.athleteProfile.update({
+        where: { userId },
+        data: {
+          deletedAt: null,
+          publicName: existingProfile.publicName ?? user.displayName,
+          phone: existingProfile.phone ?? user.mobile
+        }
+      });
+    }
+
+    return this.prisma.athleteProfile.create({
+      data: {
+        userId,
+        publicName: user.displayName,
+        phone: user.mobile
       }
     });
   }

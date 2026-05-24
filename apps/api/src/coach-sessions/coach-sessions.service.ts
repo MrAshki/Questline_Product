@@ -6,18 +6,28 @@
   NotFoundException
 } from "@nestjs/common";
 import {
+  AttendanceStatus,
   AccessStatus,
   CoachAthleteConnectionStatus,
+  CoachQuestStatus,
+  CoachSportDisciplineApprovalStatus,
   CoachVerificationStatus,
   Prisma,
+  QuestParticipantPaymentStatus,
+  QuestParticipantStatus,
+  QuestSessionStatus,
   RenewalStatus,
   SessionStatus,
   UserRole
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SafeUser } from "../users/users.service";
+import type { CreateCoachQuestSessionDto } from "./dto/create-coach-quest-session.dto";
 import type { CreateCoachSessionDto } from "./dto/create-coach-session.dto";
+import type { ListCoachQuestSessionsDto } from "./dto/list-coach-quest-sessions.dto";
 import type { ListCoachSessionsDto } from "./dto/list-coach-sessions.dto";
+import type { MarkQuestSessionAttendanceDto } from "./dto/mark-quest-session-attendance.dto";
+import type { UpdateCoachQuestSessionStatusDto } from "./dto/update-coach-quest-session-status.dto";
 import type { UpdateCoachSessionStatusDto } from "./dto/update-coach-session-status.dto";
 
 const sessionInclude = {
@@ -27,9 +37,71 @@ const sessionInclude = {
   sportDiscipline: true
 } satisfies Prisma.TrainingSessionInclude;
 
+const questSessionInclude = {
+  coachQuest: {
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      visibility: true
+    }
+  },
+  attendances: {
+    where: {
+      deletedAt: null
+    }
+  }
+} satisfies Prisma.QuestSessionInclude;
+
+const questSessionQuestSelect = {
+  id: true,
+  coachProfileId: true,
+  sportDisciplineId: true,
+  status: true,
+  title: true,
+  visibility: true
+} satisfies Prisma.CoachQuestSelect;
+
+const requiredQuestParticipantInclude = {
+  athleteUser: {
+    select: {
+      id: true,
+      mobile: true,
+      displayName: true
+    }
+  },
+  athleteProfile: {
+    select: {
+      id: true,
+      publicName: true,
+      phone: true
+    }
+  }
+} satisfies Prisma.QuestParticipantInclude;
+
 type SessionWithRelations = Prisma.TrainingSessionGetPayload<{
   include: typeof sessionInclude;
 }>;
+
+type QuestSessionWithRelations = Prisma.QuestSessionGetPayload<{
+  include: typeof questSessionInclude;
+}>;
+
+type QuestSessionQuest = Prisma.CoachQuestGetPayload<{
+  select: typeof questSessionQuestSelect;
+}>;
+
+type QuestSummary = Pick<
+  QuestSessionQuest,
+  "id" | "title" | "status" | "visibility"
+>;
+
+type RequiredQuestParticipant = Prisma.QuestParticipantGetPayload<{
+  include: typeof requiredQuestParticipantInclude;
+}>;
+
+type QuestSessionAttendanceForResponse =
+  QuestSessionWithRelations["attendances"][number];
 
 type SessionEligibleConnection = {
   status: CoachAthleteConnectionStatus;
@@ -56,6 +128,38 @@ const overlapBlockingStatuses = [
   SessionStatus.SCHEDULED,
   SessionStatus.IN_PROGRESS
 ] satisfies SessionStatus[];
+
+const allowedQuestSessionStatusTransitions: Record<
+  QuestSessionStatus,
+  readonly QuestSessionStatus[]
+> = {
+  [QuestSessionStatus.SCHEDULED]: [
+    QuestSessionStatus.IN_PROGRESS,
+    QuestSessionStatus.CANCELLED
+  ],
+  [QuestSessionStatus.IN_PROGRESS]: [
+    QuestSessionStatus.COMPLETED,
+    QuestSessionStatus.CANCELLED
+  ],
+  [QuestSessionStatus.COMPLETED]: [],
+  [QuestSessionStatus.CANCELLED]: []
+};
+
+const questOverlapBlockingStatuses = [
+  QuestSessionStatus.SCHEDULED,
+  QuestSessionStatus.IN_PROGRESS
+] satisfies QuestSessionStatus[];
+
+const activeQuestParticipantPaymentStatuses: readonly QuestParticipantPaymentStatus[] = [
+  QuestParticipantPaymentStatus.PAID,
+  QuestParticipantPaymentStatus.WAIVED
+] as const;
+
+const questStatusesClosedForNewSessions: readonly CoachQuestStatus[] = [
+  CoachQuestStatus.CANCELLED,
+  CoachQuestStatus.CLOSED,
+  CoachQuestStatus.COMPLETED
+] as const;
 
 @Injectable()
 export class CoachSessionsService {
@@ -184,6 +288,288 @@ export class CoachSessionsService {
     return this.toSessionResponse(updatedSession);
   }
 
+  async listForQuest(
+    user: SafeUser,
+    questId: string,
+    query: ListCoachQuestSessionsDto
+  ) {
+    const coachProfile = await this.readApprovedCoachProfile(user);
+    const quest = await this.readOwnedQuestOrThrow(coachProfile.id, questId);
+
+    await this.assertApprovedDiscipline(
+      coachProfile.id,
+      quest.sportDisciplineId
+    );
+
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const startsAt = this.buildStartsAtFilter(query);
+    const requiredParticipants = await this.readRequiredQuestParticipants(
+      quest.id
+    );
+    const where: Prisma.QuestSessionWhereInput = {
+      coachProfileId: coachProfile.id,
+      coachQuestId: quest.id,
+      deletedAt: null,
+      ...(query.status ? { status: query.status } : {}),
+      ...(startsAt ? { startsAt } : {})
+    };
+    const [items, total] = await Promise.all([
+      this.prisma.questSession.findMany({
+        where,
+        include: questSessionInclude,
+        orderBy: {
+          startsAt: "asc"
+        },
+        skip: (page - 1) * limit,
+        take: limit
+      }),
+      this.prisma.questSession.count({ where })
+    ]);
+
+    return {
+      items: items.map((session) =>
+        this.toQuestSessionItem(session, quest, requiredParticipants)
+      ),
+      page,
+      limit,
+      total
+    };
+  }
+
+  async createForQuest(
+    user: SafeUser,
+    questId: string,
+    dto: CreateCoachQuestSessionDto
+  ) {
+    const coachProfile = await this.readApprovedCoachProfile(user);
+    const quest = await this.readOwnedQuestOrThrow(coachProfile.id, questId);
+    const startsAt = new Date(dto.startsAt);
+    const endsAt = new Date(dto.endsAt);
+
+    this.assertQuestCanReceiveSessions(quest);
+    await this.assertApprovedDiscipline(
+      coachProfile.id,
+      quest.sportDisciplineId
+    );
+    this.assertValidSessionTime(startsAt, endsAt);
+
+    const requiredParticipants = await this.readRequiredQuestParticipants(
+      quest.id
+    );
+
+    await Promise.all([
+      this.assertNoQuestSessionOverlap({
+        coachProfileId: coachProfile.id,
+        endsAt,
+        startsAt
+      }),
+      this.assertNoLegacyTrainingSessionOverlap({
+        coachProfileId: coachProfile.id,
+        endsAt,
+        participants: requiredParticipants,
+        startsAt
+      })
+    ]);
+
+    const session = await this.prisma.questSession.create({
+      data: {
+        coachQuestId: quest.id,
+        coachProfileId: coachProfile.id,
+        sportDisciplineId: quest.sportDisciplineId,
+        startsAt,
+        endsAt,
+        locationText: this.normalizeOptionalText(dto.locationText),
+        addressText: this.normalizeOptionalText(dto.addressText),
+        considerations: this.normalizeOptionalText(
+          dto.considerations !== undefined
+            ? dto.considerations
+            : dto.coachNote
+        ),
+        status: QuestSessionStatus.SCHEDULED
+      },
+      include: questSessionInclude
+    });
+
+    return this.toQuestSessionItem(session, quest, requiredParticipants);
+  }
+
+  async getByIdForQuest(user: SafeUser, questId: string, sessionId: string) {
+    const coachProfile = await this.readApprovedCoachProfile(user);
+    const quest = await this.readOwnedQuestOrThrow(coachProfile.id, questId);
+
+    await this.assertApprovedDiscipline(
+      coachProfile.id,
+      quest.sportDisciplineId
+    );
+
+    const [session, requiredParticipants] = await Promise.all([
+      this.readOwnedQuestSessionOrThrow(coachProfile.id, quest.id, sessionId),
+      this.readRequiredQuestParticipants(quest.id)
+    ]);
+
+    return this.toQuestSessionDetailResponse(
+      session,
+      quest,
+      requiredParticipants
+    );
+  }
+
+  async updateStatusForQuest(
+    user: SafeUser,
+    questId: string,
+    sessionId: string,
+    dto: UpdateCoachQuestSessionStatusDto
+  ) {
+    const coachProfile = await this.readApprovedCoachProfile(user);
+    const quest = await this.readOwnedQuestOrThrow(coachProfile.id, questId);
+
+    await this.assertApprovedDiscipline(
+      coachProfile.id,
+      quest.sportDisciplineId
+    );
+
+    const session = await this.readOwnedQuestSessionOrThrow(
+      coachProfile.id,
+      quest.id,
+      sessionId
+    );
+    const requiredParticipants = await this.readRequiredQuestParticipants(
+      quest.id
+    );
+
+    this.assertAllowedQuestSessionStatusTransition(session.status, dto.status);
+
+    if (dto.status === QuestSessionStatus.COMPLETED) {
+      this.assertQuestSessionAttendanceComplete(
+        session,
+        requiredParticipants
+      );
+    }
+
+    const now = new Date();
+    const updatedSession = await this.prisma.questSession.update({
+      where: {
+        id: session.id
+      },
+      data: {
+        status: dto.status,
+        ...(dto.status === QuestSessionStatus.IN_PROGRESS && !session.startedAt
+          ? { startedAt: now }
+          : {}),
+        ...(dto.status === QuestSessionStatus.COMPLETED && !session.completedAt
+          ? { completedAt: now }
+          : {}),
+        ...(dto.status === QuestSessionStatus.CANCELLED && !session.cancelledAt
+          ? { cancelledAt: now }
+          : {}),
+        ...(dto.status === QuestSessionStatus.CANCELLED &&
+        dto.cancellationReason !== undefined
+          ? {
+              cancellationReason: this.normalizeOptionalText(
+                dto.cancellationReason
+              )
+            }
+          : {})
+      },
+      include: questSessionInclude
+    });
+
+    return this.toQuestSessionItem(updatedSession, quest, requiredParticipants);
+  }
+
+  async getAttendanceForQuestSession(
+    user: SafeUser,
+    questId: string,
+    sessionId: string
+  ) {
+    return this.getByIdForQuest(user, questId, sessionId);
+  }
+
+  async markAttendanceForQuestSession(
+    user: SafeUser,
+    questId: string,
+    sessionId: string,
+    questParticipantId: string,
+    dto: MarkQuestSessionAttendanceDto
+  ) {
+    const coachProfile = await this.readApprovedCoachProfile(user);
+    const quest = await this.readOwnedQuestOrThrow(coachProfile.id, questId);
+
+    await this.assertApprovedDiscipline(
+      coachProfile.id,
+      quest.sportDisciplineId
+    );
+
+    const session = await this.readOwnedQuestSessionOrThrow(
+      coachProfile.id,
+      quest.id,
+      sessionId
+    );
+
+    if (
+      session.status === QuestSessionStatus.CANCELLED ||
+      session.status === QuestSessionStatus.COMPLETED
+    ) {
+      throw new ForbiddenException("Quest session attendance is locked");
+    }
+
+    if (session.status !== QuestSessionStatus.IN_PROGRESS) {
+      throw new ForbiddenException(
+        "Quest session must be in progress to mark attendance"
+      );
+    }
+
+    const participant = await this.readRequiredQuestParticipantOrThrow(
+      quest.id,
+      questParticipantId
+    );
+    const participantIds = this.readRequiredParticipantIds(participant);
+    const now = new Date();
+
+    await this.prisma.questSessionAttendance.upsert({
+      where: {
+        questSessionId_questParticipantId: {
+          questSessionId: session.id,
+          questParticipantId: participant.id
+        }
+      },
+      create: {
+        questSessionId: session.id,
+        questParticipantId: participant.id,
+        athleteUserId: participantIds.athleteUserId,
+        athleteProfileId: participantIds.athleteProfileId,
+        coachProfileId: session.coachProfileId,
+        status: dto.status,
+        markedByUserId: user.id,
+        markedAt: now,
+        note: this.normalizeOptionalText(dto.note),
+        excusedReason: this.normalizeOptionalText(dto.excusedReason)
+      },
+      update: {
+        athleteUserId: participantIds.athleteUserId,
+        athleteProfileId: participantIds.athleteProfileId,
+        coachProfileId: session.coachProfileId,
+        status: dto.status,
+        markedByUserId: user.id,
+        markedAt: now,
+        note: this.normalizeOptionalText(dto.note),
+        excusedReason: this.normalizeOptionalText(dto.excusedReason)
+      }
+    });
+
+    const [updatedSession, requiredParticipants] = await Promise.all([
+      this.readOwnedQuestSessionOrThrow(coachProfile.id, quest.id, session.id),
+      this.readRequiredQuestParticipants(quest.id)
+    ]);
+
+    return this.toQuestSessionDetailResponse(
+      updatedSession,
+      quest,
+      requiredParticipants
+    );
+  }
+
   private async readApprovedCoachProfile(user: SafeUser) {
     if (user.role !== UserRole.COACH) {
       throw new ForbiddenException("Coach role is required");
@@ -213,7 +599,120 @@ export class CoachSessionsService {
     return coachProfile;
   }
 
-  private buildStartsAtFilter(query: ListCoachSessionsDto) {
+  private async readOwnedQuestOrThrow(
+    coachProfileId: string,
+    questId: string
+  ) {
+    const quest = await this.prisma.coachQuest.findFirst({
+      where: {
+        id: questId,
+        coachProfileId,
+        deletedAt: null
+      },
+      select: questSessionQuestSelect
+    });
+
+    if (!quest) {
+      throw new NotFoundException("Quest not found");
+    }
+
+    return quest;
+  }
+
+  private async assertApprovedDiscipline(
+    coachProfileId: string,
+    sportDisciplineId: string
+  ) {
+    const [sportDiscipline, approval] = await Promise.all([
+      this.prisma.sportDiscipline.findFirst({
+        where: {
+          id: sportDisciplineId,
+          isActive: true,
+          deletedAt: null
+        },
+        select: {
+          id: true
+        }
+      }),
+      this.prisma.coachSportDisciplineApproval.findFirst({
+        where: {
+          coachProfileId,
+          sportDisciplineId,
+          status: CoachSportDisciplineApprovalStatus.APPROVED,
+          deletedAt: null
+        },
+        select: {
+          id: true
+        }
+      })
+    ]);
+
+    if (!sportDiscipline) {
+      throw new NotFoundException("Sport discipline not found");
+    }
+
+    if (!approval) {
+      throw new ForbiddenException("Coach is not approved for this discipline");
+    }
+  }
+
+  private assertQuestCanReceiveSessions(quest: QuestSessionQuest) {
+    if (questStatusesClosedForNewSessions.includes(quest.status)) {
+      throw new ForbiddenException(
+        "Quest cannot receive new sessions in this status"
+      );
+    }
+  }
+
+  private async readRequiredQuestParticipants(questId: string) {
+    return this.prisma.questParticipant.findMany({
+      where: this.buildRequiredQuestParticipantWhere(questId),
+      include: requiredQuestParticipantInclude,
+      orderBy: {
+        createdAt: "asc"
+      }
+    });
+  }
+
+  private async readRequiredQuestParticipantOrThrow(
+    questId: string,
+    participantId: string
+  ) {
+    const participant = await this.prisma.questParticipant.findFirst({
+      where: {
+        ...this.buildRequiredQuestParticipantWhere(questId),
+        id: participantId
+      },
+      include: requiredQuestParticipantInclude
+    });
+
+    if (!participant) {
+      throw new NotFoundException("Quest participant not found");
+    }
+
+    return participant;
+  }
+
+  private buildRequiredQuestParticipantWhere(
+    questId: string
+  ): Prisma.QuestParticipantWhereInput {
+    return {
+      coachQuestId: questId,
+      deletedAt: null,
+      status: QuestParticipantStatus.ACTIVE,
+      paymentStatus: {
+        in: [...activeQuestParticipantPaymentStatuses]
+      },
+      athleteUserId: {
+        not: null
+      },
+      athleteProfileId: {
+        not: null
+      }
+    };
+  }
+
+  private buildStartsAtFilter(query: { from?: string; to?: string }) {
     const from = query.from ? new Date(query.from) : undefined;
     const to = query.to ? new Date(query.to) : undefined;
 
@@ -334,6 +833,111 @@ export class CoachSessionsService {
     }
   }
 
+  private async assertNoQuestSessionOverlap({
+    coachProfileId,
+    endsAt,
+    startsAt
+  }: {
+    coachProfileId: string;
+    endsAt: Date;
+    startsAt: Date;
+  }) {
+    const overlap = await this.prisma.questSession.findFirst({
+      where: {
+        coachProfileId,
+        deletedAt: null,
+        status: {
+          in: questOverlapBlockingStatuses
+        },
+        startsAt: {
+          lt: endsAt
+        },
+        endsAt: {
+          gt: startsAt
+        }
+      },
+      select: {
+        id: true,
+        startsAt: true,
+        endsAt: true
+      }
+    });
+
+    if (overlap) {
+      throw new ConflictException({
+        code: "COACH_HAS_OVERLAPPING_QUEST_SESSION",
+        message: "Coach already has a quest session in this time range",
+        overlappingSession: {
+          id: overlap.id,
+          startsAt: overlap.startsAt,
+          endsAt: overlap.endsAt
+        }
+      });
+    }
+  }
+
+  private async assertNoLegacyTrainingSessionOverlap({
+    coachProfileId,
+    endsAt,
+    participants,
+    startsAt
+  }: {
+    coachProfileId: string;
+    endsAt: Date;
+    participants: readonly RequiredQuestParticipant[];
+    startsAt: Date;
+  }) {
+    const athleteUserIds = participants
+      .map((participant) => participant.athleteUserId)
+      .filter((id): id is string => Boolean(id));
+
+    if (!athleteUserIds.length) {
+      return;
+    }
+
+    const overlap = await this.prisma.trainingSession.findFirst({
+      where: {
+        coachProfileId,
+        deletedAt: null,
+        status: {
+          in: overlapBlockingStatuses
+        },
+        athleteUserId: {
+          in: athleteUserIds
+        },
+        startsAt: {
+          lt: endsAt
+        },
+        endsAt: {
+          gt: startsAt
+        }
+      },
+      select: {
+        startsAt: true,
+        endsAt: true,
+        athleteUserId: true,
+        sportDiscipline: {
+          select: {
+            nameFa: true
+          }
+        }
+      }
+    });
+
+    if (overlap) {
+      throw new ConflictException({
+        code: "ATHLETE_HAS_OVERLAPPING_SESSION",
+        message: "Athlete already has another session in this time range",
+        overlappingSession: {
+          athleteUserId: overlap.athleteUserId,
+          startsAt: overlap.startsAt,
+          endsAt: overlap.endsAt,
+          sportDisciplineNameFa: overlap.sportDiscipline.nameFa
+        }
+      });
+    }
+  }
+
   private async readOwnedSessionOrThrow(coachProfileId: string, id: string) {
     const session = await this.prisma.trainingSession.findFirst({
       where: {
@@ -351,12 +955,45 @@ export class CoachSessionsService {
     return session;
   }
 
+  private async readOwnedQuestSessionOrThrow(
+    coachProfileId: string,
+    questId: string,
+    sessionId: string
+  ) {
+    const session = await this.prisma.questSession.findFirst({
+      where: {
+        id: sessionId,
+        coachProfileId,
+        coachQuestId: questId,
+        deletedAt: null
+      },
+      include: questSessionInclude
+    });
+
+    if (!session) {
+      throw new NotFoundException("Quest session not found");
+    }
+
+    return session;
+  }
+
   private assertAllowedStatusTransition(
     currentStatus: SessionStatus,
     nextStatus: SessionStatus
   ) {
     if (!allowedStatusTransitions[currentStatus].includes(nextStatus)) {
       throw new ForbiddenException("Session status transition is not allowed");
+    }
+  }
+
+  private assertAllowedQuestSessionStatusTransition(
+    currentStatus: QuestSessionStatus,
+    nextStatus: QuestSessionStatus
+  ) {
+    if (!allowedQuestSessionStatusTransitions[currentStatus].includes(nextStatus)) {
+      throw new ForbiddenException(
+        "Quest session status transition is not allowed"
+      );
     }
   }
 
@@ -372,6 +1009,8 @@ export class CoachSessionsService {
       cancelledAt: session.cancelledAt,
       createdAt: session.createdAt,
       updatedAt: session.updatedAt,
+      athleteUserId: session.athleteUserId,
+      athleteProfileId: session.athleteProfileId,
       relationship: {
         id: session.coachAthleteConnection.id,
         localDisplayName: session.coachAthleteConnection.localDisplayName,
@@ -393,6 +1032,199 @@ export class CoachSessionsService {
         nameEn: session.sportDiscipline.nameEn
       }
     };
+  }
+
+  private toQuestSessionItem(
+    session: QuestSessionWithRelations,
+    fallbackQuest: QuestSummary,
+    requiredParticipants: readonly RequiredQuestParticipant[]
+  ) {
+    const quest = session.coachQuest ?? fallbackQuest;
+    return {
+      id: session.id,
+      coachQuestId: session.coachQuestId,
+      startsAt: session.startsAt,
+      endsAt: session.endsAt,
+      locationText: session.locationText,
+      addressText: session.addressText,
+      considerations: session.considerations,
+      status: session.status,
+      startedAt: session.startedAt,
+      completedAt: session.completedAt,
+      cancelledAt: session.cancelledAt,
+      cancellationReason: session.cancellationReason,
+      createdAt: session.createdAt,
+      updatedAt: session.updatedAt,
+      quest: this.toQuestSummary(quest),
+      participantsCount: requiredParticipants.length,
+      attendanceSummary: this.buildQuestAttendanceSummary(
+        session.attendances,
+        requiredParticipants
+      )
+    };
+  }
+
+  private toQuestSessionDetailResponse(
+    session: QuestSessionWithRelations,
+    quest: QuestSummary,
+    requiredParticipants: readonly RequiredQuestParticipant[]
+  ) {
+    const attendanceByParticipantId = new Map(
+      session.attendances.map((attendance) => [
+        attendance.questParticipantId,
+        attendance
+      ])
+    );
+    const sessionItem = this.toQuestSessionItem(
+      session,
+      quest,
+      requiredParticipants
+    );
+
+    return {
+      session: sessionItem,
+      quest: sessionItem.quest,
+      participants: requiredParticipants.map((participant) => {
+        const participantIds = this.readRequiredParticipantIds(participant);
+
+        return {
+          questParticipantId: participant.id,
+          athleteUserId: participantIds.athleteUserId,
+          athleteProfileId: participantIds.athleteProfileId,
+          displayName: this.readQuestParticipantDisplayName(participant),
+          phone: participant.phone,
+          profilePhotoUrl: null,
+          attendance: this.toQuestSessionAttendanceResponse(
+            attendanceByParticipantId.get(participant.id) ?? null
+          )
+        };
+      })
+    };
+  }
+
+  private toQuestSummary(quest: QuestSummary) {
+    return {
+      id: quest.id,
+      title: quest.title,
+      status: quest.status,
+      visibility: quest.visibility
+    };
+  }
+
+  private buildQuestAttendanceSummary(
+    attendances: readonly Pick<
+      QuestSessionAttendanceForResponse,
+      "questParticipantId" | "status"
+    >[],
+    requiredParticipants: readonly RequiredQuestParticipant[]
+  ) {
+    const requiredParticipantIds = new Set(
+      requiredParticipants.map((participant) => participant.id)
+    );
+    const summary = {
+      total: requiredParticipants.length,
+      marked: 0,
+      present: 0,
+      absent: 0,
+      late: 0,
+      excused: 0,
+      cancelled: 0,
+      isComplete: false
+    };
+
+    for (const attendance of attendances) {
+      if (!requiredParticipantIds.has(attendance.questParticipantId)) {
+        continue;
+      }
+
+      summary.marked += 1;
+
+      if (attendance.status === AttendanceStatus.PRESENT) {
+        summary.present += 1;
+      } else if (attendance.status === AttendanceStatus.ABSENT) {
+        summary.absent += 1;
+      } else if (attendance.status === AttendanceStatus.LATE) {
+        summary.late += 1;
+      } else if (attendance.status === AttendanceStatus.EXCUSED) {
+        summary.excused += 1;
+      } else if (attendance.status === AttendanceStatus.CANCELLED) {
+        summary.cancelled += 1;
+      }
+    }
+
+    summary.isComplete = summary.total > 0 && summary.marked === summary.total;
+
+    return summary;
+  }
+
+  private assertQuestSessionAttendanceComplete(
+    session: QuestSessionWithRelations,
+    requiredParticipants: readonly RequiredQuestParticipant[]
+  ) {
+    const summary = this.buildQuestAttendanceSummary(
+      session.attendances,
+      requiredParticipants
+    );
+
+    if (!summary.isComplete) {
+      throw new ForbiddenException({
+        code: "QUEST_SESSION_ATTENDANCE_INCOMPLETE",
+        message: "Quest session attendance must be complete before completion",
+        attendanceSummary: summary
+      });
+    }
+  }
+
+  private toQuestSessionAttendanceResponse(
+    attendance: QuestSessionAttendanceForResponse | null
+  ) {
+    if (!attendance) {
+      return null;
+    }
+
+    return {
+      id: attendance.id,
+      status: attendance.status,
+      note: attendance.note,
+      excusedReason: attendance.excusedReason,
+      markedByUserId: attendance.markedByUserId,
+      markedAt: attendance.markedAt,
+      verificationStatus: attendance.verificationStatus,
+      createdAt: attendance.createdAt,
+      updatedAt: attendance.updatedAt
+    };
+  }
+
+  private readQuestParticipantDisplayName(
+    participant: RequiredQuestParticipant
+  ) {
+    return (
+      participant.localDisplayName ||
+      participant.athleteProfile?.publicName ||
+      participant.athleteUser?.displayName ||
+      null
+    );
+  }
+
+  private readRequiredParticipantIds(participant: RequiredQuestParticipant) {
+    if (!participant.athleteUserId || !participant.athleteProfileId) {
+      throw new ForbiddenException(
+        "Quest participant must be linked to an athlete user and profile"
+      );
+    }
+
+    return {
+      athleteUserId: participant.athleteUserId,
+      athleteProfileId: participant.athleteProfileId
+    };
+  }
+
+  private normalizeOptionalText(value: string | null | undefined) {
+    if (value === undefined || value === null) {
+      return null;
+    }
+
+    return value.trim() || null;
   }
 }
 

@@ -12,7 +12,7 @@ import {
   UserRole
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
-import type { SafeUser } from "../users/users.service";
+import { type SafeUser, UsersService } from "../users/users.service";
 import type { CreateCoachAthleteDto } from "./dto/create-coach-athlete.dto";
 import type { ListCoachAthletesDto } from "./dto/list-coach-athletes.dto";
 import type { UpdateCoachAthleteDto } from "./dto/update-coach-athlete.dto";
@@ -40,7 +40,10 @@ type InviteDelivery = "IN_APP" | "DEV_SMS_LINK";
 
 @Injectable()
 export class CoachAthletesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly usersService: UsersService
+  ) {}
 
   async list(user: SafeUser, query: ListCoachAthletesDto) {
     const coachProfile = await this.readApprovedCoachProfile(user);
@@ -115,6 +118,12 @@ export class CoachAthletesService {
     });
     const now = new Date();
     const existingUser = Boolean(athleteUser);
+    const athleteProfile =
+      athleteUser?.role === UserRole.ATHLETE
+        ? await this.usersService.ensureAthleteProfileForUser(athleteUser.id)
+        : athleteUser?.athleteProfile?.deletedAt === null
+          ? athleteUser.athleteProfile
+          : null;
     const delivery: InviteDelivery = existingUser ? "IN_APP" : "DEV_SMS_LINK";
     const status = existingUser
       ? CoachAthleteConnectionStatus.PENDING_ACCEPTANCE
@@ -123,10 +132,7 @@ export class CoachAthletesService {
       data: {
         coachProfileId: coachProfile.id,
         athleteUserId: athleteUser?.id,
-        athleteProfileId:
-          athleteUser?.athleteProfile?.deletedAt === null
-            ? athleteUser.athleteProfile.id
-            : undefined,
+        athleteProfileId: athleteProfile?.id,
         localDisplayName,
         phone,
         sportDisciplineId: dto.sportDisciplineId,

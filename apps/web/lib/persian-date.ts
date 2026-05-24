@@ -148,6 +148,18 @@ function isJalaliLeapYear(jy: number): boolean {
   return jalCal(jy).leap === 0;
 }
 
+export function getJalaliMonthLength(year: number, month: number) {
+  if (month <= 6) {
+    return 31;
+  }
+
+  if (month <= 11) {
+    return 30;
+  }
+
+  return isJalaliLeapYear(year) ? 30 : 29;
+}
+
 function jalaliToGregorian(jy: number, jm: number, jd: number) {
   const r = jalCal(jy);
   const gy = jy + 621;

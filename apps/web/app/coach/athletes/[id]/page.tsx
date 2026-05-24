@@ -492,9 +492,15 @@ function PrimaryActionsCard({
         >
           ساخت جلسه
         </LinkButton>
+        <LinkButton
+          disabled={!isActive}
+          href={`/coach/quests/new?type=private&relationshipId=${athlete.id}`}
+        >
+          ساخت کوئست اختصاصی
+        </LinkButton>
         {!isActive ? (
           <p className="text-ql-meta text-muted">
-            ساخت جلسه بعد از فعال شدن رابطه در دسترس است.
+            ساخت جلسه و کوئست اختصاصی بعد از فعال شدن رابطه در دسترس است.
           </p>
         ) : null}
       </div>
