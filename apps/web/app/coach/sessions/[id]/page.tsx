@@ -7,10 +7,10 @@ export default function CoachSessionDetailPage() {
     <CoachAppShell maxWidth="mobile" title="جزئیات جلسه">
       <Card className="mt-4 p-5 text-right" dir="rtl">
         <p className="font-heading text-ql-title text-foreground">
-          جزئیات جلسه به کوئست منتقل شده
+          مدیریت جلسه‌ها به فضای کوئست منتقل شده است.
         </p>
         <p className="mt-3 text-ql-body leading-7 text-secondary">
-          جلسه‌های جدید از مسیر کوئست‌ها مدیریت می‌شوند. اگر این جلسه قدیمی است، بعد از تکمیل مهاجرت داده‌ها به کوئست متصل می‌شود.
+          برای ساخت و پیگیری جلسه‌های کوئست، وارد فضای کوئست‌ها شو.
         </p>
         <Link
           className="mt-5 inline-flex min-h-control w-full items-center justify-center rounded-control bg-action px-card text-ql-body font-semibold text-white shadow-soft"

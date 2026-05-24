@@ -62,7 +62,7 @@ const statusTones: Record<
 
 export default function CoachQuestsPage() {
   return (
-    <CoachAppShell title="کوئست‌ساز">
+    <CoachAppShell title="کوئست‌ها">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken }) => <CoachQuestsContent accessToken={accessToken} />}
       </RequireRole>
@@ -136,7 +136,7 @@ function CoachQuestsContent({ accessToken }: { accessToken: string }) {
     <div className="flex flex-col gap-4">
       <PageHeader
         kicker="مرکز مربی"
-        title="کوئست‌ساز"
+        title="کوئست‌ها"
         description="ساخت و مدیریت کوئست‌های مربی برای دوره‌ها و مسیرهای تمرینی."
         action={
           <Link
@@ -329,7 +329,7 @@ function VerificationLockedState({
           ? `دلیل بررسی: ${verification.verification.reviewReason}`
           : "برای ساخت و مدیریت کوئست، حساب مربی باید تایید شده باشد."
       }
-      title="کوئست‌ساز پس از تایید مربی فعال می‌شود."
+      title="کوئست‌ها پس از تایید مربی فعال می‌شوند."
     />
   );
 }
@@ -380,7 +380,7 @@ function readFriendlyError(message: string) {
     message.includes("verification") ||
     message.includes("required")
   ) {
-    return "دسترسی کوئست‌ساز برای این حساب فعال نیست.";
+    return "دسترسی به کوئست‌ها برای این حساب فعال نیست.";
   }
 
   return "فهرست کوئست‌ها دریافت نشد. دوباره تلاش کن.";

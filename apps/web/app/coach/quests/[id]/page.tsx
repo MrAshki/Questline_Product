@@ -1834,7 +1834,7 @@ function VerificationLockedState({
           ? `دلیل بررسی: ${verification.verification.reviewReason}`
           : "برای مدیریت کوئست، حساب مربی باید تایید شده باشد."
       }
-      title="کوئست‌ساز پس از تایید مربی فعال می‌شود."
+      title="کوئست‌ها پس از تایید مربی فعال می‌شوند."
     />
   );
 }

@@ -114,9 +114,9 @@ const workspaceCards: DashboardCard[] = [
     gated: true
   },
   {
-    title: "کوئست‌ساز",
+    title: "ساخت کوئست",
     description: "ساخت کوئست عمومی یا اختصاصی برای مسیر تمرین.",
-    href: "/coach/quests",
+    href: "/coach/quests/new",
     gated: true
   },
   {
@@ -149,8 +149,8 @@ const coachDashboardVisualFallback = {
   ],
   quickActions: [
     {
-      description: "ساخت کوئست و مدیریت جلسه‌های آن",
-      href: "/coach/quests",
+      description: "ساخت کوئست و سپس مدیریت جلسه‌های کوئست",
+      href: "/coach/quests/new",
       label: "ساخت",
       title: "ساخت کوئست"
     },
@@ -288,9 +288,9 @@ function DashboardHome({
   const priorityAction = isApproved
     ? {
         href: "/coach/quests",
-        label: "ساخت کوئست",
+        label: "مدیریت کوئست‌ها",
         meta: "اقدام بعدی",
-        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "کوئست‌ساز",
+        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "کوئست‌ها",
         description: nextAlert
           ? renewalAlertCopy[nextAlert.type].description
           : "یک کوئست تازه بساز یا جلسه‌های کوئست‌ها را مدیریت کن."
@@ -381,7 +381,7 @@ function DashboardHome({
             disabled={!isApproved}
             href={isApproved ? coachDashboardVisualFallback.quickActions[0].href : undefined}
             label={isApproved ? coachDashboardVisualFallback.quickActions[0].label : "قفل"}
-            title="کوئست‌ساز"
+            title="ساخت کوئست"
           />
         </div>
       </DashboardSection>
