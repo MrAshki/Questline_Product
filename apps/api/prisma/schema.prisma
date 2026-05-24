@@ -183,6 +183,7 @@ model User {
   status                           UserStatus                     @default(PENDING_ROLE_SELECTION)
   profileVisibility                ProfileVisibility              @default(PRIVATE)
   displayName                      String?
+  avatarUrl                        String?
   createdAt                        DateTime                       @default(now())
   updatedAt                        DateTime                       @updatedAt
   deletedAt                        DateTime?

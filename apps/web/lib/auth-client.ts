@@ -13,6 +13,7 @@ export type SafeUser = {
   role: UserRole | null;
   status: string;
   displayName: string | null;
+  avatarUrl: string | null;
   createdAt: string;
   updatedAt: string;
 };
