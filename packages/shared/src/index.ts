@@ -23,6 +23,14 @@ export const USER_STATUSES = {
 
 export type UserStatus = (typeof USER_STATUSES)[keyof typeof USER_STATUSES];
 
+export const PROFILE_VISIBILITIES = {
+  PUBLIC: "PUBLIC",
+  PRIVATE: "PRIVATE"
+} as const;
+
+export type ProfileVisibility =
+  (typeof PROFILE_VISIBILITIES)[keyof typeof PROFILE_VISIBILITIES];
+
 export const COACH_VERIFICATION_STATUSES = {
   DRAFT: "DRAFT",
   PENDING_REVIEW: "PENDING_REVIEW",
