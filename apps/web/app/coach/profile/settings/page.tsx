@@ -49,12 +49,12 @@ function CoachProfileSettingsContent() {
     <div className="flex flex-1 flex-col gap-3" dir="rtl">
       <SettingsSearchRow />
 
-      <Card className="divide-y divide-border/70 overflow-hidden rounded-[1.25rem] p-0 shadow-none">
+      <Card className="divide-y divide-border/70 overflow-hidden rounded-[1.25rem] p-0">
         <SettingLinkRow
           description="نام، شهر، معرفی و تصویر"
           href="/coach/profile/settings/edit"
           icon="user"
-          label="ویرایش پروفایل"
+          label="تنظیمات پروفایل"
         />
         <SettingLinkRow
           description="وضعیت تایید مربی"

@@ -31,8 +31,9 @@ export function Button({
         size === "sm" ? "min-h-10 px-3 text-ql-meta" : "min-h-control px-4 text-ql-body",
         variant === "primary" && "bg-action text-white hover:bg-action/90",
         variant === "secondary" &&
-          "border border-border bg-surface text-foreground hover:bg-surface-soft",
-        variant === "ghost" && "bg-transparent text-secondary shadow-none hover:bg-surface-soft",
+          "border border-border bg-surface text-foreground hover:border-action/35 hover:bg-surface-soft",
+        variant === "ghost" &&
+          "bg-transparent text-secondary shadow-none hover:bg-surface-soft hover:text-foreground",
         variant === "danger" && "bg-danger text-white hover:bg-danger/90",
         className
       )}
@@ -48,7 +49,7 @@ export function Input({ className, ...props }: InputProps) {
   return (
     <input
       className={cn(
-        "min-h-control w-full rounded-control border border-border bg-surface px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-white disabled:cursor-not-allowed disabled:opacity-60",
+        "ql-control-surface min-h-control w-full rounded-control border border-border bg-elevated px-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-60",
         className
       )}
       {...props}
@@ -62,7 +63,7 @@ export function Textarea({ className, ...props }: TextareaProps) {
   return (
     <textarea
       className={cn(
-        "min-h-24 w-full resize-y rounded-control border border-border bg-surface px-3 py-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-white disabled:cursor-not-allowed disabled:opacity-60",
+        "ql-control-surface min-h-24 w-full resize-y rounded-control border border-border bg-elevated px-3 py-3 text-right text-ql-body text-foreground shadow-soft outline-none transition-colors placeholder:text-muted focus:border-action focus:bg-surface-soft disabled:cursor-not-allowed disabled:opacity-60",
         className
       )}
       {...props}
@@ -74,7 +75,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "w-full rounded-card border border-border/90 bg-surface p-card shadow-surface",
+        "ql-glass-card ql-glass-hover w-full rounded-card border border-border/90 bg-surface p-card shadow-surface transition-colors",
         className
       )}
       {...props}
@@ -91,7 +92,8 @@ export function Badge({ className, tone = "neutral", ...props }: BadgeProps) {
     <span
       className={cn(
         "inline-flex min-h-6 items-center rounded-badge border px-2.5 text-ql-badge",
-        tone === "neutral" && "border-border bg-surface-soft text-secondary",
+        tone === "neutral" &&
+          "ql-badge-surface border-border bg-surface-soft text-secondary",
         tone === "accent" &&
           "border-accent/20 bg-accent/10 text-accent",
         tone === "success" &&
@@ -119,7 +121,7 @@ export function Tabs({ activeValue, className, tabs, ...props }: TabsProps) {
   return (
     <div
       className={cn(
-        "flex gap-1 overflow-x-auto rounded-card border border-border/80 bg-surface p-1 shadow-soft",
+        "ql-glass-card flex gap-1 overflow-x-auto rounded-card border border-border/80 bg-surface p-1 shadow-soft",
         className
       )}
       role="tablist"
@@ -166,10 +168,10 @@ export function Sheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end bg-foreground/30 p-page">
+    <div className="fixed inset-0 z-50 flex items-end bg-slate-950/35 p-page">
       <section
         className={cn(
-          "w-full rounded-card border border-border bg-surface p-4 shadow-surface",
+          "ql-glass-card w-full rounded-card border border-border bg-surface p-4 shadow-surface",
           className
         )}
         role="dialog"
@@ -200,10 +202,10 @@ export function Modal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-foreground/30 p-page">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/35 p-page">
       <section
         className={cn(
-          "w-full max-w-md rounded-card border border-border bg-surface p-4 shadow-surface",
+          "ql-glass-card w-full max-w-md rounded-card border border-border bg-surface p-4 shadow-surface",
           className
         )}
         role="dialog"
@@ -236,7 +238,7 @@ export function Toast({
   return (
     <div
       className={cn(
-        "rounded-card border p-card shadow-surface",
+        "ql-glass-card rounded-card border p-card shadow-surface",
         tone === "neutral" && "border-border bg-surface",
         tone === "accent" && "border-accent/20 bg-accent/5",
         tone === "success" && "border-success/20 bg-success/5",
@@ -307,7 +309,7 @@ export function LoadingSkeleton({
   return (
     <div
       className={cn(
-        "animate-pulse rounded-card border border-border/60 bg-surface-soft shadow-soft",
+        "ql-glass-card animate-pulse rounded-card border border-border/60 bg-surface-soft shadow-soft",
         className ?? "h-20 w-full"
       )}
       aria-busy="true"

@@ -297,7 +297,7 @@ function ProfileTabPanel({
 }) {
   if (activeTab === "quests") {
     return (
-      <Card className="rounded-[1.25rem] border-border/80 p-3 shadow-none">
+      <Card className="rounded-[1.25rem] border-border/80 p-3">
         <SectionHeader
           action={<InlineLink href="/coach/quests">مشاهده کوئست‌ها</InlineLink>}
           title="کوئست‌های مربی"
@@ -315,7 +315,7 @@ function ProfileTabPanel({
 
   if (activeTab === "trust") {
     return (
-      <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3 shadow-none">
+      <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3">
         <SectionHeader
           action={<InlineLink href="/coach/verification">احراز هویت</InlineLink>}
           title="اعتماد و تایید"
@@ -337,7 +337,7 @@ function ProfileTabPanel({
   }
 
   return (
-    <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3 shadow-none">
+    <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3">
       <SectionHeader title="فعالیت پروفایل" />
       <InfoRow
         label="نمایش"

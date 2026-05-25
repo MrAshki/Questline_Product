@@ -24,6 +24,12 @@ import {
   type UpdateOwnCoachProfilePayload
 } from "../../../../../lib/auth-client";
 import { updateStoredUser } from "../../../../../lib/auth-storage";
+import {
+  applyTheme,
+  getStoredTheme,
+  saveTheme,
+  type QuestlineTheme
+} from "../../../../../lib/theme-storage";
 
 type CoachProfileFormState = {
   avatarUrl: string;
@@ -34,6 +40,12 @@ type CoachProfileFormState = {
   publicName: string;
 };
 
+type ThemeOption = {
+  description: string;
+  label: string;
+  value: QuestlineTheme;
+};
+
 const emptyForm: CoachProfileFormState = {
   avatarUrl: "",
   bio: "",
@@ -42,6 +54,19 @@ const emptyForm: CoachProfileFormState = {
   profileVisibility: "PRIVATE",
   publicName: ""
 };
+
+const themeOptions: ThemeOption[] = [
+  {
+    description: "پس‌زمینه روشن و خوانا",
+    label: "روشن",
+    value: "light"
+  },
+  {
+    description: "پس‌زمینه تیره و آرام",
+    label: "تاریک",
+    value: "dark"
+  }
+];
 
 export default function CoachProfileEditPage() {
   return (
@@ -162,6 +187,8 @@ function CoachProfileEditContent({
       ) : null}
       {formError ? <Toast description={formError} title="خطا" tone="danger" /> : null}
 
+      <ThemeSettingsCard />
+
       {isLoading ? <EditLoadingState /> : null}
 
       {!isLoading && error ? (
@@ -174,7 +201,7 @@ function CoachProfileEditContent({
 
       {!isLoading && !error && profile ? (
         <form className="grid gap-3" onSubmit={(event) => void handleSubmit(event)}>
-          <Card className="grid gap-0 divide-y divide-border/70 overflow-hidden rounded-[1.25rem] p-0 shadow-none">
+          <Card className="grid gap-0 divide-y divide-border/70 overflow-hidden rounded-[1.25rem] p-0">
             <div className="flex items-center gap-3 px-4 py-3">
               <ProfileAvatar
                 avatarUrl={form.avatarUrl}
@@ -271,6 +298,70 @@ function CoachProfileEditContent({
   );
 }
 
+function ThemeSettingsCard() {
+  const [theme, setTheme] = useState<QuestlineTheme | null>(null);
+
+  useEffect(() => {
+    const storedTheme = getStoredTheme();
+
+    applyTheme(storedTheme);
+    setTheme(storedTheme);
+  }, []);
+
+  function selectTheme(nextTheme: QuestlineTheme) {
+    setTheme(nextTheme);
+    saveTheme(nextTheme);
+  }
+
+  return (
+    <Card className="grid gap-3 overflow-hidden rounded-[1.25rem] p-4">
+      <div className="grid gap-1">
+        <p className="text-ql-body font-bold text-foreground">ظاهر برنامه</p>
+        <p className="text-ql-meta text-secondary">
+          تم اپلیکیشن را انتخاب کنید.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {themeOptions.map((option) => (
+          <ThemeOptionButton
+            active={theme === option.value}
+            key={option.value}
+            option={option}
+            onClick={() => selectTheme(option.value)}
+          />
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function ThemeOptionButton({
+  active,
+  onClick,
+  option
+}: {
+  active: boolean;
+  onClick: () => void;
+  option: ThemeOption;
+}) {
+  return (
+    <button
+      aria-pressed={active}
+      className="ql-select-card min-h-[4.25rem] rounded-[1rem] border border-border bg-surface-soft p-3 text-right transition-colors hover:border-action/45 hover:bg-action/5 data-[active=true]:border-action data-[active=true]:bg-action/10"
+      data-active={active}
+      type="button"
+      onClick={onClick}
+    >
+      <span className="block text-ql-body font-bold text-foreground">
+        {option.label}
+      </span>
+      <span className="mt-1 block text-ql-meta leading-5 text-secondary">
+        {option.description}
+      </span>
+    </button>
+  );
+}
+
 function BackIconButton() {
   return (
     <Link
@@ -316,7 +407,7 @@ function VisibilityButton({
 }) {
   return (
     <button
-      className="min-h-[4.6rem] rounded-[1rem] border border-border bg-surface-soft p-3 text-right transition-colors data-[active=true]:border-action data-[active=true]:bg-action/5"
+      className="ql-select-card min-h-[4.6rem] rounded-[1rem] border border-border bg-surface-soft p-3 text-right transition-colors hover:border-action/45 hover:bg-action/5 data-[active=true]:border-action data-[active=true]:bg-action/5"
       data-active={active}
       type="button"
       onClick={onClick}
