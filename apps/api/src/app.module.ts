@@ -14,6 +14,7 @@ import { CoachRenewalAlertsModule } from "./coach-renewal-alerts/coach-renewal-a
 import { CoachSessionsModule } from "./coach-sessions/coach-sessions.module";
 import { CoachVerificationModule } from "./coach-verification/coach-verification.module";
 import { ApiConfigModule } from "./config/api-config.module";
+import { FollowsModule } from "./follows/follows.module";
 import { PrismaModule } from "./prisma/prisma.module";
 import { ProfilesModule } from "./profiles/profiles.module";
 import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.module";
@@ -35,6 +36,7 @@ import { SportDisciplinesModule } from "./sport-disciplines/sport-disciplines.mo
     AthleteSessionsModule,
     AthleteRelationshipSetupModule,
     AdminCoachVerificationsModule,
+    FollowsModule,
     ProfilesModule,
     SportDisciplinesModule
   ],
