@@ -64,7 +64,10 @@ const athleteVisibleParticipantStatuses = [
   QuestParticipantStatus.INVITED,
   QuestParticipantStatus.PENDING_PAYMENT,
   QuestParticipantStatus.ACTIVE,
-  QuestParticipantStatus.PAUSED
+  QuestParticipantStatus.PAUSED,
+  QuestParticipantStatus.COMPLETED,
+  QuestParticipantStatus.CANCELLED,
+  QuestParticipantStatus.REJECTED
 ] satisfies QuestParticipantStatus[];
 
 type AthleteCalendarIdentity = {
