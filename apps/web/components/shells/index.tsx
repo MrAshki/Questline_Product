@@ -38,10 +38,10 @@ function cn(...classes: Array<string | false | null | undefined>) {
 
 const coachNavItems: NavItem[] = [
   { href: "/coach/dashboard", icon: "home", label: "امروز" },
-  { href: "/coach/calendar", icon: "calendar-days", label: "تقویم" },
   { href: "/coach/athletes", icon: "users", label: "ورزشکاران" },
-  { href: "/coach/quests", icon: "calendar-clock", label: "کوئست‌ها" },
-  { href: "/coach/verification", icon: "more-horizontal", label: "بیشتر" }
+  { href: "/coach/quests", icon: "calendar-days", label: "جلسات" },
+  { disabled: true, icon: "message-circle", label: "پیام‌ها" },
+  { href: "/coach/operations", icon: "more-horizontal", label: "بیشتر" }
 ];
 
 const athleteNavItems: NavItem[] = [

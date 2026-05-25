@@ -7,6 +7,7 @@ import { RequireRole } from "../../../components/auth";
 import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { CoachAppShell } from "../../../components/shells";
 import {
+  Badge,
   Button,
   Card,
   ErrorState,
@@ -172,9 +173,9 @@ function CoachProfileContent({
         action={
           <Link
             className="inline-flex min-h-10 items-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-secondary shadow-soft"
-            href="/coach/dashboard"
+            href="/coach/operations"
           >
-            بازگشت
+            داشبورد
           </Link>
         }
         description="اطلاعات عمومی و تصویر پروفایل خود را مدیریت کن."
@@ -201,102 +202,155 @@ function CoachProfileContent({
       ) : null}
 
       {!isLoading && !error && profile ? (
-        <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
-          <Card className="p-4">
-            <div className="flex items-center gap-4">
-              <ProfileAvatar
-                avatarUrl={form.avatarUrl}
-                imageAlt="تصویر پروفایل مربی"
-                name={previewName}
-                size="lg"
-              />
-              <div className="min-w-0 text-right">
-                <p className="truncate font-heading text-ql-card-title text-foreground">
-                  {previewName}
-                </p>
-                <p className="mt-1 text-ql-body text-secondary">
-                  پیش‌نمایش تصویر پروفایل
-                </p>
+        <>
+          <ProfileHub profile={profile} previewName={previewName} />
+
+          <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
+            <Card className="p-4">
+              <div className="flex items-center gap-4">
+                <ProfileAvatar
+                  avatarUrl={form.avatarUrl}
+                  imageAlt="تصویر پروفایل مربی"
+                  name={previewName}
+                  size="lg"
+                />
+                <div className="min-w-0 text-right">
+                  <p className="truncate font-heading text-ql-card-title text-foreground">
+                    {previewName}
+                  </p>
+                  <p className="mt-1 text-ql-body text-secondary">
+                    پیش‌نمایش تصویر پروفایل
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <Field
-              hint="آدرس تصویر می‌تواند https://... یا مسیر داخلی /... باشد."
-              label="آدرس تصویر"
-            >
-              <Input
-                dir="ltr"
-                maxLength={500}
-                placeholder="https://example.com/avatar.jpg"
-                value={form.avatarUrl}
-                onChange={(event) => updateField("avatarUrl", event.target.value)}
-              />
-            </Field>
-          </Card>
+              <Field
+                hint="آدرس تصویر می‌تواند https://... یا مسیر داخلی /... باشد."
+                label="آدرس تصویر"
+              >
+                <Input
+                  dir="ltr"
+                  maxLength={500}
+                  placeholder="https://example.com/avatar.jpg"
+                  value={form.avatarUrl}
+                  onChange={(event) => updateField("avatarUrl", event.target.value)}
+                />
+              </Field>
+            </Card>
 
-          <Card className="grid gap-4 p-4">
-            <div className="grid gap-3">
-              <Field label="نام نمایشی">
-                <Input
-                  maxLength={80}
-                  value={form.displayName}
-                  onChange={(event) =>
-                    updateField("displayName", event.target.value)
-                  }
-                />
-              </Field>
-              <Field label="نام عمومی">
-                <Input
-                  maxLength={80}
-                  value={form.publicName}
-                  onChange={(event) =>
-                    updateField("publicName", event.target.value)
-                  }
-                />
-              </Field>
-              <Field label="شهر">
-                <Input
-                  maxLength={80}
-                  value={form.city}
-                  onChange={(event) => updateField("city", event.target.value)}
-                />
-              </Field>
-              <Field label="معرفی کوتاه">
-                <Textarea
-                  maxLength={1000}
-                  value={form.bio}
-                  onChange={(event) => updateField("bio", event.target.value)}
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-2">
-              <p className="text-ql-body font-medium text-foreground">
-                وضعیت نمایش پروفایل
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <VisibilityButton
-                  active={form.profileVisibility === "PUBLIC"}
-                  description="عمومی: اطلاعات غیرحساس پروفایل دیده می‌شود."
-                  label="عمومی"
-                  onClick={() => updateVisibility("PUBLIC")}
-                />
-                <VisibilityButton
-                  active={form.profileVisibility === "PRIVATE"}
-                  description="خصوصی: فقط پیش‌نمایش محدود دیده می‌شود."
-                  label="خصوصی"
-                  onClick={() => updateVisibility("PRIVATE")}
-                />
+            <Card className="grid gap-4 p-4">
+              <div className="grid gap-3">
+                <Field label="نام نمایشی">
+                  <Input
+                    maxLength={80}
+                    value={form.displayName}
+                    onChange={(event) =>
+                      updateField("displayName", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="نام عمومی">
+                  <Input
+                    maxLength={80}
+                    value={form.publicName}
+                    onChange={(event) =>
+                      updateField("publicName", event.target.value)
+                    }
+                  />
+                </Field>
+                <Field label="شهر">
+                  <Input
+                    maxLength={80}
+                    value={form.city}
+                    onChange={(event) => updateField("city", event.target.value)}
+                  />
+                </Field>
+                <Field label="معرفی کوتاه">
+                  <Textarea
+                    maxLength={1000}
+                    value={form.bio}
+                    onChange={(event) => updateField("bio", event.target.value)}
+                  />
+                </Field>
               </div>
-            </div>
 
-            <Button className="w-full" disabled={isSaving} type="submit">
-              {isSaving ? "در حال ذخیره..." : "ذخیره پروفایل"}
-            </Button>
-          </Card>
-        </form>
+              <div className="grid gap-2">
+                <p className="text-ql-body font-medium text-foreground">
+                  وضعیت نمایش پروفایل
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <VisibilityButton
+                    active={form.profileVisibility === "PUBLIC"}
+                    description="عمومی: اطلاعات غیرحساس پروفایل دیده می‌شود."
+                    label="عمومی"
+                    onClick={() => updateVisibility("PUBLIC")}
+                  />
+                  <VisibilityButton
+                    active={form.profileVisibility === "PRIVATE"}
+                    description="خصوصی: فقط پیش‌نمایش محدود دیده می‌شود."
+                    label="خصوصی"
+                    onClick={() => updateVisibility("PRIVATE")}
+                  />
+                </div>
+              </div>
+
+              <Button className="w-full" disabled={isSaving} type="submit">
+                {isSaving ? "در حال ذخیره..." : "ذخیره پروفایل"}
+              </Button>
+            </Card>
+          </form>
+        </>
       ) : null}
     </div>
+  );
+}
+
+function ProfileHub({
+  previewName,
+  profile
+}: {
+  previewName: string;
+  profile: OwnCoachProfile;
+}) {
+  return (
+    <Card className="grid gap-4 p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <ProfileAvatar
+            avatarUrl={profile.avatarUrl}
+            imageAlt="تصویر پروفایل مربی"
+            name={previewName}
+          />
+          <div className="min-w-0 text-right">
+            <p className="truncate font-heading text-ql-card-title text-foreground">
+              {previewName}
+            </p>
+            <p className="mt-1 truncate text-ql-body text-secondary">
+              {profile.city || "شهر ثبت نشده"}
+            </p>
+          </div>
+        </div>
+        <Badge tone={profile.profileVisibility === "PUBLIC" ? "success" : "neutral"}>
+          {profile.profileVisibility === "PUBLIC" ? "عمومی" : "خصوصی"}
+        </Badge>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <HubLink href="/coach/dashboard" label="امروز" />
+        <HubLink href="/coach/operations" label="داشبورد مربی" />
+      </div>
+    </Card>
+  );
+}
+
+function HubLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      className="inline-flex min-h-11 items-center justify-center rounded-control border border-border bg-surface-soft px-3 text-ql-meta font-semibold text-secondary transition-colors hover:border-action hover:text-foreground"
+      href={href}
+    >
+      {label}
+    </Link>
   );
 }
 

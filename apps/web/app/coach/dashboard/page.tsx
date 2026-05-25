@@ -26,13 +26,6 @@ import {
 type VerificationStatus =
   CoachVerificationStatusResponse["verification"]["status"];
 
-type DashboardCard = {
-  title: string;
-  description: string;
-  href?: string;
-  gated?: boolean;
-};
-
 type VisualIconName =
   | "bell"
   | "calendar"
@@ -100,32 +93,6 @@ const severityCardClasses: Record<CoachRenewalAlert["severity"], string> = {
   warning: "border-warning/30 bg-warning/10",
   info: "border-accent/20 bg-accent/5"
 };
-
-const workspaceCards: DashboardCard[] = [
-  {
-    title: "ورزشکاران",
-    description: "مدیریت رابطه‌ها و اطلاعات پایه ورزشکاران.",
-    href: "/coach/athletes",
-    gated: true
-  },
-  {
-    title: "مدیریت کوئست‌ها",
-    description: "مدیریت کوئست‌ها و جلسه‌های هر کوئست.",
-    href: "/coach/quests",
-    gated: true
-  },
-  {
-    title: "ساخت کوئست",
-    description: "ساخت کوئست عمومی یا اختصاصی برای مسیر تمرین.",
-    href: "/coach/quests/new",
-    gated: true
-  },
-  {
-    title: "احراز هویت",
-    description: "وضعیت مدارک و بررسی حساب مربی.",
-    href: "/coach/verification"
-  }
-];
 
 const coachDashboardVisualFallback = {
   kpis: [
@@ -283,7 +250,6 @@ function DashboardHome({
   const displayName =
     status.coachProfile.publicName ||
     user.displayName ||
-    status.coachProfile.phone ||
     "مربی";
   const nextAlert = renewalAlerts[0];
   const priorityAction = isApproved
@@ -342,6 +308,8 @@ function DashboardHome({
         title={priorityAction.title}
       />
 
+      <OperationsCtaCard />
+
       {!isApproved ? <VerificationBanner status={status} /> : null}
 
       <DashboardSection title="خلاصه وضعیت">
@@ -388,25 +356,32 @@ function DashboardHome({
         </div>
       </DashboardSection>
 
-      <DashboardSection title="فضای کاری">
-        <div className="grid gap-3">
-          {workspaceCards.map((card) => (
-            <WorkspaceCard
-              card={card}
-              isApproved={isApproved}
-              key={card.title}
-              onLocked={() => setIsVerificationModalOpen(true)}
-            />
-          ))}
-        </div>
-      </DashboardSection>
-
       <VerificationRequiredModal
         open={isVerificationModalOpen}
         onClose={() => setIsVerificationModalOpen(false)}
         onConfirm={handleVerificationRoute}
       />
     </>
+  );
+}
+
+function OperationsCtaCard() {
+  return (
+    <Link href="/coach/operations">
+      <Card className="border-accent/20 bg-white p-4 transition-colors hover:border-action">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0 text-right">
+            <p className="text-ql-card-title text-foreground">داشبورد مربی</p>
+            <p className="mt-1 text-ql-body text-secondary">
+              مدیریت کامل عملیات، ورزشکاران و مسیرهای کاری.
+            </p>
+          </div>
+          <span className="shrink-0 rounded-control bg-action px-3 py-2 text-ql-meta font-semibold text-white">
+            ورود
+          </span>
+        </div>
+      </Card>
+    </Link>
   );
 }
 
@@ -741,58 +716,6 @@ function QuickLink({
   }
 
   return <Link href={href}>{content}</Link>;
-}
-
-function WorkspaceCard({
-  card,
-  isApproved,
-  onLocked
-}: {
-  card: DashboardCard;
-  isApproved: boolean;
-  onLocked: () => void;
-}) {
-  const isLocked = card.gated && !isApproved;
-
-  if (isLocked) {
-    return (
-      <button className="text-right" onClick={onLocked} type="button">
-        <WorkspaceCardContent card={card} actionLabel="نیازمند احراز هویت" />
-      </button>
-    );
-  }
-
-  if (card.href) {
-    return (
-      <Link href={card.href}>
-        <WorkspaceCardContent card={card} actionLabel="ورود" />
-      </Link>
-    );
-  }
-
-  return <WorkspaceCardContent card={card} actionLabel="به‌زودی" />;
-}
-
-function WorkspaceCardContent({
-  actionLabel,
-  card
-}: {
-  actionLabel: string;
-  card: DashboardCard;
-}) {
-  return (
-    <Card className="p-4 transition-colors hover:border-action">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-ql-card-title text-foreground">{card.title}</p>
-          <p className="mt-1 text-ql-body text-secondary">{card.description}</p>
-        </div>
-        <span className="shrink-0 text-ql-meta font-semibold text-action">
-          {actionLabel}
-        </span>
-      </div>
-    </Card>
-  );
 }
 
 function VisualIcon({
