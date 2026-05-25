@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { HTMLAttributes, ReactNode } from "react";
-import { BrandLogo } from "../brand/BrandLogo";
-import { Badge } from "../ui";
+import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
+import { getStoredUser } from "../../lib/auth-storage";
 
 type ShellProps = HTMLAttributes<HTMLDivElement> & {
   children: ReactNode;
@@ -51,12 +50,6 @@ const athleteNavItems: NavItem[] = [
   { href: "/athlete/quests", icon: "calendar-clock", label: "کوئست‌ها" },
   { disabled: true, icon: "message-circle", label: "پیام‌ها" },
   { disabled: true, icon: "more-horizontal", label: "بیشتر" }
-];
-
-const adminNavItems: NavItem[] = [
-  { href: "/admin", label: "مرور" },
-  { href: "/admin/reviews", label: "بررسی‌ها" },
-  { href: "/admin/users", label: "کاربران" }
 ];
 
 const navIconPaths: Record<NavIconName, { path: string; strokeWidth?: string }> = {
@@ -224,15 +217,78 @@ function MobileBottomNav({ items }: { items: NavItem[] }) {
   );
 }
 
+function readAccountName(fallbackName: string) {
+  return getStoredUser()?.displayName?.trim() || fallbackName;
+}
+
+function useStoredAccountName(fallbackName: string) {
+  const [accountName, setAccountName] = useState(fallbackName);
+
+  useEffect(() => {
+    function refreshAccountName() {
+      setAccountName(readAccountName(fallbackName));
+    }
+
+    refreshAccountName();
+    window.addEventListener("storage", refreshAccountName);
+
+    return () => {
+      window.removeEventListener("storage", refreshAccountName);
+    };
+  }, [fallbackName]);
+
+  return accountName;
+}
+
+function AccountTopRow({
+  fallbackName,
+  settingsHref,
+  widthClass
+}: {
+  fallbackName: string;
+  settingsHref: string;
+  widthClass: string;
+}) {
+  const accountName = useStoredAccountName(fallbackName);
+
+  return (
+    <header className="px-4 pt-3 sm:px-5">
+      <div className={cn("mx-auto flex min-h-10 items-center justify-between gap-3", widthClass)}>
+        <p className="min-w-0 truncate text-right font-heading text-sm font-bold text-foreground">
+          {accountName}
+        </p>
+        <Link
+          aria-label="تنظیمات حساب"
+          className="grid size-9 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-surface hover:text-foreground"
+          href={settingsHref}
+          title="تنظیمات حساب"
+        >
+          <NavIcon className="size-5" name="more-horizontal" />
+          <span className="sr-only">تنظیمات حساب</span>
+        </Link>
+      </div>
+    </header>
+  );
+}
+
 function RoleAppShell({
   children,
   className,
+  fallbackName,
   items,
   maxWidth = "content",
+  settingsHref,
   status,
   title,
   ...props
-}: AppShellProps & { items: NavItem[] }) {
+}: AppShellProps & {
+  fallbackName: string;
+  items: NavItem[];
+  settingsHref: string;
+}) {
+  void status;
+  void title;
+
   const widthClass =
     maxWidth === "mobile"
       ? "max-w-[480px]"
@@ -242,22 +298,14 @@ function RoleAppShell({
 
   return (
     <div className="min-h-dvh bg-background" dir="rtl" {...props}>
-      <header className="sticky top-0 z-30 bg-background/95 px-4 pb-1.5 pt-2 backdrop-blur sm:px-6">
-        <div className={cn("mx-auto flex items-center justify-between gap-3", widthClass)}>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white shadow-soft">
-              <BrandLogo size="md" tone="dark" variant="mark" />
-            </span>
-            <p className="truncate font-heading text-ql-meta font-bold text-secondary">
-              {title}
-            </p>
-          </div>
-          {status ? <div className="shrink-0">{status}</div> : null}
-        </div>
-      </header>
+      <AccountTopRow
+        fallbackName={fallbackName}
+        settingsHref={settingsHref}
+        widthClass={widthClass}
+      />
       <main
         className={cn(
-          "mx-auto flex min-h-[calc(100dvh-53px)] flex-col px-4 pb-24 pt-2 sm:px-5",
+          "mx-auto flex min-h-[calc(100dvh-52px)] flex-col px-4 pb-24 pt-2 sm:px-5",
           widthClass,
           className
         )}
@@ -269,15 +317,13 @@ function RoleAppShell({
   );
 }
 
-export function CoachAppShell({
-  title = "مربی",
-  status,
-  ...props
-}: AppShellProps) {
+export function CoachAppShell({ title, status, ...props }: AppShellProps) {
   return (
     <RoleAppShell
+      fallbackName="مربی QuestLine"
       items={coachNavItems}
       maxWidth="mobile"
+      settingsHref="/coach/profile/settings"
       status={status}
       title={title}
       {...props}
@@ -286,14 +332,16 @@ export function CoachAppShell({
 }
 
 export function AthleteAppShell({
-  title = "ورزشکار",
-  status = <Badge tone="warning">نمای پایه</Badge>,
+  title,
+  status,
   ...props
 }: AppShellProps) {
   return (
     <RoleAppShell
+      fallbackName="ورزشکار QuestLine"
       items={athleteNavItems}
       maxWidth="mobile"
+      settingsHref="/athlete/profile"
       status={status}
       title={title}
       {...props}
@@ -304,32 +352,29 @@ export function AthleteAppShell({
 export function AdminShell({
   children,
   className,
-  status = <Badge tone="neutral">Admin</Badge>,
-  title = "مدیریت",
+  maxWidth = "wide",
+  status,
+  title,
   ...props
 }: AppShellProps) {
+  void status;
+  void title;
+
+  const widthClass =
+    maxWidth === "mobile"
+      ? "max-w-[480px]"
+      : maxWidth === "wide"
+        ? "max-w-5xl"
+        : "max-w-3xl";
+
   return (
-    <div className="min-h-dvh bg-background md:grid md:grid-cols-[15rem_1fr]" dir="rtl" {...props}>
-      <aside className="border-b border-border bg-shell p-page md:min-h-dvh md:border-b-0 md:border-l">
-        <div className="flex items-center justify-between gap-3 md:block">
-          <p className="font-heading text-ql-card-title text-foreground">
-            {title}
-          </p>
-          <div className="md:mt-3">{status}</div>
-        </div>
-        <nav className="mt-4 flex gap-2 overflow-x-auto md:grid">
-          {adminNavItems.map((item) => (
-            <Link
-              className="min-h-10 shrink-0 rounded-control px-3 py-2 text-ql-body font-medium text-secondary hover:bg-surface hover:text-foreground"
-              href={item.href ?? "#"}
-              key={item.label}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-      </aside>
-      <main className={cn("min-w-0 px-page py-section", className)}>
+    <div className="min-h-dvh bg-background" dir="rtl" {...props}>
+      <AccountTopRow
+        fallbackName="مدیر QuestLine"
+        settingsHref="/admin/settings"
+        widthClass={widthClass}
+      />
+      <main className={cn("mx-auto min-w-0 px-4 pb-8 pt-2 sm:px-5", widthClass, className)}>
         {children}
       </main>
     </div>
