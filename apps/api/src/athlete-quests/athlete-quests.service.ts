@@ -7,6 +7,7 @@ import {
   CoachQuestStatus,
   CoachQuestVisibility,
   Prisma,
+  QuestParticipantStatus,
   UserRole
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
@@ -17,6 +18,14 @@ const publicVisibleQuestStatuses = [
   CoachQuestStatus.PUBLISHED,
   CoachQuestStatus.ACTIVE
 ] satisfies CoachQuestStatus[];
+
+const privateQuestReadableParticipantStatuses: QuestParticipantStatus[] = [
+  QuestParticipantStatus.INVITED,
+  QuestParticipantStatus.PENDING_PAYMENT,
+  QuestParticipantStatus.ACTIVE,
+  QuestParticipantStatus.PAUSED,
+  QuestParticipantStatus.COMPLETED
+];
 
 const athleteQuestInclude = {
   coachProfile: {
@@ -40,7 +49,10 @@ const athleteQuestInclude = {
   },
   participants: {
     where: {
-      deletedAt: null
+      deletedAt: null,
+      status: {
+        in: privateQuestReadableParticipantStatuses
+      }
     },
     select: {
       id: true,
@@ -176,6 +188,9 @@ export class AthleteQuestsService {
   ): Prisma.QuestParticipantWhereInput {
     return {
       deletedAt: null,
+      status: {
+        in: privateQuestReadableParticipantStatuses
+      },
       OR: [
         {
           athleteUserId: identity.userId
@@ -203,6 +218,10 @@ export class AthleteQuestsService {
     participant: AthleteQuestParticipant,
     identity: AthleteQuestIdentity
   ) {
+    if (!privateQuestReadableParticipantStatuses.includes(participant.status)) {
+      return false;
+    }
+
     return (
       participant.athleteUserId === identity.userId ||
       (Boolean(identity.athleteProfileId) &&

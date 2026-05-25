@@ -483,10 +483,17 @@ function CalendarEventCard({
 }) {
   const coachName = event.coach?.displayName ?? "";
   const location = readLocation(event);
+  const participantStatus = event.myParticipant?.status;
+  const historyMessage = readParticipantHistoryMessage(participantStatus);
+  const canNavigate =
+    Boolean(event.routeTarget.href) &&
+    event.routeTarget.href !== "#" &&
+    !historyMessage;
   const content = (
     <div
       className={[
-        "rounded-card border border-accent/20 bg-white p-3 text-right shadow-soft transition-colors hover:border-action",
+        "rounded-card border border-accent/20 bg-white p-3 text-right shadow-soft transition-colors",
+        canNavigate ? "hover:border-action" : "",
         compact ? "absolute inset-x-1 overflow-hidden" : ""
       ].join(" ")}
       style={style}
@@ -534,10 +541,16 @@ function CalendarEventCard({
           {location}
         </p>
       ) : null}
+
+      {historyMessage ? (
+        <p className="mt-2 line-clamp-2 text-ql-meta text-muted">
+          {historyMessage}
+        </p>
+      ) : null}
     </div>
   );
 
-  if (event.routeTarget.href && event.routeTarget.href !== "#") {
+  if (canNavigate) {
     return (
       <Link href={event.routeTarget.href} className={compact ? "contents" : ""}>
         {content}
@@ -546,6 +559,20 @@ function CalendarEventCard({
   }
 
   return content;
+}
+
+function readParticipantHistoryMessage(
+  status: QuestParticipantStatus | undefined
+) {
+  if (status === "CANCELLED") {
+    return "این کوئست یا حضور شما لغو شده است.";
+  }
+
+  if (status === "REJECTED") {
+    return "درخواست شما برای این کوئست رد شده است.";
+  }
+
+  return "";
 }
 
 function CalendarLoadingState() {

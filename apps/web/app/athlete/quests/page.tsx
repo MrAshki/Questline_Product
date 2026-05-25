@@ -70,7 +70,7 @@ const paymentStatusLabels: Record<QuestParticipantPaymentStatus, string> = {
 
 export default function AthleteQuestsPage() {
   return (
-    <AthleteAppShell title="کوئست‌ها">
+    <AthleteAppShell title="کوئست‌ها و دعوت‌ها">
       <RequireRole allowedRoles={["ATHLETE"]}>
         {({ accessToken }) => <AthleteQuestsContent accessToken={accessToken} />}
       </RequireRole>
@@ -120,9 +120,9 @@ function AthleteQuestsContent({ accessToken }: { accessToken: string }) {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        kicker="کوئست"
-        title="کوئست‌ها"
-        description="ورزشکار بتواند کوئست‌های عمومی و دعوت‌های خصوصی خود را ببیند."
+        kicker="وضعیت کوئست"
+        title="کوئست‌ها و دعوت‌ها"
+        description="اینجا وضعیت کوئست‌هایی را می‌بینی که به تو مربوط هستند؛ دعوت‌ها، پرداخت‌های در انتظار، کوئست‌های فعال و سوابق."
       />
 
       {isLoading ? <QuestListLoadingState /> : null}

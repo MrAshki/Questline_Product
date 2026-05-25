@@ -96,7 +96,7 @@ function AthleteQuestDetailContent({ accessToken }: { accessToken: string }) {
       setError(
         questError instanceof Error
           ? readFriendlyError(questError.message)
-          : "جزئیات کوئست دریافت نشد."
+          : "این کوئست در دسترس نیست یا دیگر قابل مشاهده نیست."
       );
     } finally {
       setIsLoading(false);
@@ -316,8 +316,8 @@ function readFriendlyError(message: string) {
   }
 
   if (message.includes("not found")) {
-    return "کوئست پیدا نشد یا به این حساب تعلق ندارد.";
+    return "این کوئست در دسترس نیست یا دیگر قابل مشاهده نیست.";
   }
 
-  return "جزئیات کوئست دریافت نشد.";
+  return "این کوئست در دسترس نیست یا دیگر قابل مشاهده نیست.";
 }
