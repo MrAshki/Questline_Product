@@ -26,6 +26,13 @@ export type AuthSession = {
 
 export type ProfileVisibility = "PUBLIC" | "PRIVATE";
 
+export type FollowStatus =
+  | "PENDING"
+  | "ACCEPTED"
+  | "REJECTED"
+  | "BLOCKED"
+  | "CANCELLED";
+
 export type VisibilityLevel = "OWNER" | "PUBLIC" | "PRIVATE_PREVIEW";
 
 export type ProfilePreview = {
@@ -77,6 +84,38 @@ export type CoachPublicProfile = {
   city: string | null;
   coachProfileId: string;
   bio?: string | null;
+};
+
+export type FollowUserSummary = {
+  userId: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  athleteProfileId?: string | null;
+  coachProfileId?: string | null;
+  publicName: string | null;
+  city: string | null;
+};
+
+export type FollowItem = {
+  id: string;
+  status: FollowStatus;
+  requestedAt: string;
+  acceptedAt: string | null;
+  rejectedAt: string | null;
+  cancelledAt: string | null;
+  follower: FollowUserSummary;
+  target: FollowUserSummary;
+};
+
+export type FollowListResponse = {
+  items: FollowItem[];
+};
+
+export type FollowSummaryResponse = {
+  followingAccepted: number;
+  followingPending: number;
+  followersAccepted: number;
+  followersPending: number;
 };
 
 export type CoachVerificationStatus =
@@ -1064,6 +1103,74 @@ export async function getCoachProfile(
   coachProfileId: string
 ) {
   return request<CoachPublicProfile>(`/coaches/${coachProfileId}/profile`, {
+    accessToken
+  });
+}
+
+export async function requestFollow(accessToken: string, targetUserId: string) {
+  return request<FollowItem>(`/follows/${targetUserId}/request`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function acceptFollow(accessToken: string, followId: string) {
+  return request<FollowItem>(`/follows/${followId}/accept`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function rejectFollow(accessToken: string, followId: string) {
+  return request<FollowItem>(`/follows/${followId}/reject`, {
+    method: "POST",
+    accessToken
+  });
+}
+
+export async function deleteFollow(accessToken: string, followId: string) {
+  return request<FollowItem>(`/follows/${followId}`, {
+    method: "DELETE",
+    accessToken
+  });
+}
+
+export async function listFollowing(
+  accessToken: string,
+  status?: FollowStatus
+) {
+  const searchParams = new URLSearchParams();
+
+  if (status) {
+    searchParams.set("status", status);
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<FollowListResponse>(`/me/following${suffix}`, {
+    accessToken
+  });
+}
+
+export async function listFollowers(
+  accessToken: string,
+  status?: FollowStatus
+) {
+  const searchParams = new URLSearchParams();
+
+  if (status) {
+    searchParams.set("status", status);
+  }
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<FollowListResponse>(`/me/followers${suffix}`, {
+    accessToken
+  });
+}
+
+export async function getFollowSummary(accessToken: string) {
+  return request<FollowSummaryResponse>("/me/follows", {
     accessToken
   });
 }
