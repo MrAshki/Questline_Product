@@ -79,10 +79,14 @@ export type CoachPublicProfile = {
   profileVisibility: ProfileVisibility;
   visibilityLevel: VisibilityLevel;
   displayName: string | null;
-  avatarUrl?: string | null;
+  avatarUrl: string | null;
   publicName: string | null;
   city: string | null;
   coachProfileId: string;
+  viewerFollow: {
+    id: string;
+    status: FollowStatus;
+  } | null;
   bio?: string | null;
 };
 

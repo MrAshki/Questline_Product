@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException
 } from "@nestjs/common";
-import { Prisma, ProfileVisibility, UserRole } from "@prisma/client";
+import { FollowStatus, Prisma, ProfileVisibility, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SafeUser } from "../users/users.service";
 import type { UpdateOwnAthleteProfileDto } from "./dto/update-own-athlete-profile.dto";
@@ -83,6 +83,11 @@ type AthleteProfileRecord = Prisma.AthleteProfileGetPayload<{
   select: typeof athleteProfileSelect;
 }>;
 
+type ViewerFollow = {
+  id: string;
+  status: FollowStatus;
+} | null;
+
 @Injectable()
 export class ProfilesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -140,7 +145,12 @@ export class ProfilesService {
       throw new NotFoundException("Coach profile not found");
     }
 
-    return this.toCoachProfileResponse(coachProfile, user.id);
+    const viewerFollow = await this.readViewerFollow(
+      user,
+      coachProfile.user.id
+    );
+
+    return this.toCoachProfileResponse(coachProfile, user.id, viewerFollow);
   }
 
   async getMyAthleteProfile(user: SafeUser) {
@@ -297,7 +307,8 @@ export class ProfilesService {
 
   private toCoachProfileResponse(
     coachProfile: CoachProfileRecord,
-    requesterUserId: string
+    requesterUserId: string,
+    viewerFollow: ViewerFollow
   ) {
     const visibilityLevel = this.readProfileOwnerVisibilityLevel(
       coachProfile.user.id,
@@ -312,11 +323,34 @@ export class ProfilesService {
       profileVisibility: coachProfile.user.profileVisibility,
       visibilityLevel,
       displayName: coachProfile.user.displayName,
+      avatarUrl: coachProfile.user.avatarUrl,
       publicName: coachProfile.publicName,
       city: coachProfile.city,
       coachProfileId: coachProfile.id,
+      viewerFollow,
       ...(isExpanded ? { bio: coachProfile.bio } : {})
     };
+  }
+
+  private async readViewerFollow(
+    requester: SafeUser,
+    targetUserId: string
+  ): Promise<ViewerFollow> {
+    if (requester.role !== UserRole.ATHLETE) {
+      return null;
+    }
+
+    return this.prisma.follow.findFirst({
+      where: {
+        followerUserId: requester.id,
+        targetUserId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        status: true
+      }
+    });
   }
 
   private toAthleteOwnProfileResponse(athleteProfile: AthleteProfileRecord) {

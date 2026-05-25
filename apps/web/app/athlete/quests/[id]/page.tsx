@@ -69,7 +69,7 @@ const participantSourceLabels: Record<QuestParticipantSource, string> = {
 
 export default function AthleteQuestDetailPage() {
   return (
-    <AthleteAppShell maxWidth="mobile" title="جزئیات کوئست">
+    <AthleteAppShell title="جزئیات کوئست">
       <RequireRole allowedRoles={["ATHLETE"]}>
         {({ accessToken }) => (
           <AthleteQuestDetailContent accessToken={accessToken} />
@@ -176,7 +176,7 @@ function QuestOverviewCard({ quest }: { quest: AthleteQuest }) {
       </div>
 
       <div className="mt-5 grid gap-3">
-        <DarkInfoLine label="مربی" value={readCoachName(quest)} />
+        <CoachLinkLine quest={quest} />
         <DarkInfoLine label="زمان" value={formatDateRange(quest)} />
         <DarkInfoLine label="ظرفیت" value={readCapacity(quest)} />
         <DarkInfoLine label="قیمت" value={formatPrice(quest)} />
@@ -256,6 +256,20 @@ function DarkInfoLine({ label, value }: { label: string; value: string }) {
       <span className="text-left text-ql-body font-medium text-white">
         {value}
       </span>
+    </div>
+  );
+}
+
+function CoachLinkLine({ quest }: { quest: AthleteQuest }) {
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-2">
+      <span className="text-ql-meta text-white/60">مربی</span>
+      <Link
+        className="min-w-0 truncate text-left text-ql-body font-medium text-white underline-offset-4 hover:underline"
+        href={`/athlete/coaches/${quest.coach.id}`}
+      >
+        {readCoachName(quest)}
+      </Link>
     </div>
   );
 }
