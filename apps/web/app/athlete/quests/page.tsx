@@ -198,7 +198,13 @@ function QuestCard({ quest }: { quest: AthleteQuest }) {
         <div className="min-w-0">
           <p className="text-ql-card-title text-foreground">{quest.title}</p>
           <p className="mt-1 text-ql-meta text-secondary">
-            {quest.sportDiscipline.nameFa} · {readCoachName(quest)}
+            {quest.sportDiscipline.nameFa} ·{" "}
+            <Link
+              className="font-semibold text-accent underline-offset-4 hover:underline"
+              href={`/athlete/coaches/${quest.coach.id}`}
+            >
+              {readCoachName(quest)}
+            </Link>
           </p>
         </div>
         <Badge tone={questStatusTones[quest.status]}>

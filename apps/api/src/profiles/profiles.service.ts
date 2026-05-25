@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException
 } from "@nestjs/common";
-import { Prisma, ProfileVisibility, UserRole } from "@prisma/client";
+import { FollowStatus, Prisma, ProfileVisibility, UserRole } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SafeUser } from "../users/users.service";
 import type { UpdateOwnAthleteProfileDto } from "./dto/update-own-athlete-profile.dto";
@@ -83,6 +83,17 @@ type AthleteProfileRecord = Prisma.AthleteProfileGetPayload<{
   select: typeof athleteProfileSelect;
 }>;
 
+type ViewerFollow = {
+  id: string;
+  status: FollowStatus;
+} | null;
+
+type IncomingFollowRequest = {
+  id: string;
+  status: FollowStatus;
+  direction: "INCOMING";
+} | null;
+
 @Injectable()
 export class ProfilesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -140,7 +151,47 @@ export class ProfilesService {
       throw new NotFoundException("Coach profile not found");
     }
 
-    return this.toCoachProfileResponse(coachProfile, user.id);
+    const viewerFollow = await this.readViewerFollow(
+      user,
+      coachProfile.user.id
+    );
+
+    return this.toCoachProfileResponse(coachProfile, user.id, viewerFollow);
+  }
+
+  async getCoachAthleteProfilePreview(
+    user: SafeUser,
+    athleteProfileId: string
+  ) {
+    if (user.role !== UserRole.COACH) {
+      throw new ForbiddenException("Coach role is required");
+    }
+
+    const athleteProfile = await this.prisma.athleteProfile.findFirst({
+      where: {
+        id: athleteProfileId,
+        deletedAt: null,
+        user: {
+          role: UserRole.ATHLETE,
+          deletedAt: null
+        }
+      },
+      select: athleteProfileSelect
+    });
+
+    if (!athleteProfile) {
+      throw new NotFoundException("Athlete profile not found");
+    }
+
+    const viewerFollowRequest = await this.readIncomingFollowRequest(
+      athleteProfile.user.id,
+      user.id
+    );
+
+    return this.toCoachAthleteProfilePreviewResponse(
+      athleteProfile,
+      viewerFollowRequest
+    );
   }
 
   async getMyAthleteProfile(user: SafeUser) {
@@ -297,7 +348,8 @@ export class ProfilesService {
 
   private toCoachProfileResponse(
     coachProfile: CoachProfileRecord,
-    requesterUserId: string
+    requesterUserId: string,
+    viewerFollow: ViewerFollow
   ) {
     const visibilityLevel = this.readProfileOwnerVisibilityLevel(
       coachProfile.user.id,
@@ -312,11 +364,79 @@ export class ProfilesService {
       profileVisibility: coachProfile.user.profileVisibility,
       visibilityLevel,
       displayName: coachProfile.user.displayName,
+      avatarUrl: coachProfile.user.avatarUrl,
       publicName: coachProfile.publicName,
       city: coachProfile.city,
       coachProfileId: coachProfile.id,
+      viewerFollow,
       ...(isExpanded ? { bio: coachProfile.bio } : {})
     };
+  }
+
+  private toCoachAthleteProfilePreviewResponse(
+    athleteProfile: AthleteProfileRecord,
+    viewerFollowRequest: IncomingFollowRequest
+  ) {
+    return {
+      userId: athleteProfile.user.id,
+      athleteProfileId: athleteProfile.id,
+      role: athleteProfile.user.role,
+      displayName: athleteProfile.user.displayName,
+      avatarUrl: athleteProfile.user.avatarUrl,
+      publicName: athleteProfile.publicName,
+      city: athleteProfile.city,
+      profileVisibility: athleteProfile.user.profileVisibility,
+      visibilityLevel:
+        athleteProfile.user.profileVisibility === ProfileVisibility.PUBLIC
+          ? "PUBLIC"
+          : "PRIVATE_PREVIEW",
+      viewerFollowRequest
+    };
+  }
+
+  private async readViewerFollow(
+    requester: SafeUser,
+    targetUserId: string
+  ): Promise<ViewerFollow> {
+    if (requester.role !== UserRole.ATHLETE) {
+      return null;
+    }
+
+    return this.prisma.follow.findFirst({
+      where: {
+        followerUserId: requester.id,
+        targetUserId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        status: true
+      }
+    });
+  }
+
+  private async readIncomingFollowRequest(
+    followerUserId: string,
+    targetUserId: string
+  ): Promise<IncomingFollowRequest> {
+    const follow = await this.prisma.follow.findFirst({
+      where: {
+        followerUserId,
+        targetUserId,
+        deletedAt: null
+      },
+      select: {
+        id: true,
+        status: true
+      }
+    });
+
+    return follow
+      ? {
+          ...follow,
+          direction: "INCOMING"
+        }
+      : null;
   }
 
   private toAthleteOwnProfileResponse(athleteProfile: AthleteProfileRecord) {

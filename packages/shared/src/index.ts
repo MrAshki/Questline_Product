@@ -31,6 +31,17 @@ export const PROFILE_VISIBILITIES = {
 export type ProfileVisibility =
   (typeof PROFILE_VISIBILITIES)[keyof typeof PROFILE_VISIBILITIES];
 
+export const FOLLOW_STATUSES = {
+  PENDING: "PENDING",
+  ACCEPTED: "ACCEPTED",
+  REJECTED: "REJECTED",
+  BLOCKED: "BLOCKED",
+  CANCELLED: "CANCELLED"
+} as const;
+
+export type FollowStatus =
+  (typeof FOLLOW_STATUSES)[keyof typeof FOLLOW_STATUSES];
+
 export const COACH_VERIFICATION_STATUSES = {
   DRAFT: "DRAFT",
   PENDING_REVIEW: "PENDING_REVIEW",

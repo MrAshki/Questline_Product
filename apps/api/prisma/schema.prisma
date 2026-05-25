@@ -29,6 +29,14 @@ enum ProfileVisibility {
   PRIVATE
 }
 
+enum FollowStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  BLOCKED
+  CANCELLED
+}
+
 enum UserSessionStatus {
   ACTIVE
   REVOKED
@@ -201,6 +209,8 @@ model User {
   questSessionAttendancesAsAthlete QuestSessionAttendance[]       @relation("QuestSessionAttendanceAthleteUser")
   markedQuestSessionAttendances    QuestSessionAttendance[]       @relation("QuestSessionAttendanceMarkedByUser")
   ownedCalendarEvents              CalendarEvent[]                @relation("CalendarEventOwnerUser")
+  followingFollows                 Follow[]                       @relation("FollowFollowerUser")
+  followerFollows                  Follow[]                       @relation("FollowTargetUser")
 
   @@index([role, status])
   @@index([profileVisibility])
@@ -267,6 +277,7 @@ model CoachProfile {
   attendanceRecords       AttendanceRecord[]
   questSessionAttendances QuestSessionAttendance[]
   calendarEvents          CalendarEvent[]                @relation("CalendarEventCoachProfile")
+  followerFollows         Follow[]                       @relation("FollowTargetCoachProfile")
 
   @@index([nationalId])
   @@index([deletedAt])
@@ -291,7 +302,35 @@ model AthleteProfile {
   attendanceRecords       AttendanceRecord[]
   questSessionAttendances QuestSessionAttendance[]
   calendarEvents          CalendarEvent[]          @relation("CalendarEventAthleteProfile")
+  followingFollows        Follow[]                 @relation("FollowFollowerAthleteProfile")
 
+  @@index([deletedAt])
+}
+
+model Follow {
+  id                       String          @id @default(uuid()) @db.Uuid
+  followerUserId           String          @db.Uuid
+  targetUserId             String          @db.Uuid
+  followerAthleteProfileId String?         @db.Uuid
+  targetCoachProfileId     String?         @db.Uuid
+  status                   FollowStatus    @default(PENDING)
+  requestedAt              DateTime        @default(now())
+  acceptedAt               DateTime?
+  rejectedAt               DateTime?
+  cancelledAt              DateTime?
+  blockedAt                DateTime?
+  createdAt                DateTime        @default(now())
+  updatedAt                DateTime        @updatedAt
+  deletedAt                DateTime?
+  followerUser             User            @relation("FollowFollowerUser", fields: [followerUserId], references: [id], onDelete: Restrict)
+  targetUser               User            @relation("FollowTargetUser", fields: [targetUserId], references: [id], onDelete: Restrict)
+  followerAthleteProfile   AthleteProfile? @relation("FollowFollowerAthleteProfile", fields: [followerAthleteProfileId], references: [id], onDelete: SetNull)
+  targetCoachProfile       CoachProfile?   @relation("FollowTargetCoachProfile", fields: [targetCoachProfileId], references: [id], onDelete: SetNull)
+
+  @@unique([followerUserId, targetUserId])
+  @@index([followerUserId, status])
+  @@index([targetUserId, status])
+  @@index([targetCoachProfileId, status])
   @@index([deletedAt])
 }
 
