@@ -39,6 +39,20 @@ export class ProfilesController {
     return apiSuccess(await this.profilesService.getProfilePreview(user, id));
   }
 
+  @Get("coach/athlete-profiles/:athleteProfileId/preview")
+  async getCoachAthleteProfilePreview(
+    @CurrentUser() user: SafeUser,
+    @Param("athleteProfileId", new ParseUUIDPipe({ version: "4" }))
+    athleteProfileId: string
+  ) {
+    return apiSuccess(
+      await this.profilesService.getCoachAthleteProfilePreview(
+        user,
+        athleteProfileId
+      )
+    );
+  }
+
   @Get("coaches/me/profile")
   async getMyCoachProfile(@CurrentUser() user: SafeUser) {
     return apiSuccess(await this.profilesService.getMyCoachProfile(user));

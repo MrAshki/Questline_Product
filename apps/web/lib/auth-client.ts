@@ -90,6 +90,23 @@ export type CoachPublicProfile = {
   bio?: string | null;
 };
 
+export type CoachAthleteProfilePreview = {
+  userId: string;
+  athleteProfileId: string;
+  role: "ATHLETE";
+  displayName: string | null;
+  avatarUrl: string | null;
+  publicName: string | null;
+  city: string | null;
+  profileVisibility: ProfileVisibility;
+  visibilityLevel: "PUBLIC" | "PRIVATE_PREVIEW";
+  viewerFollowRequest: {
+    id: string;
+    status: FollowStatus;
+    direction: "INCOMING";
+  } | null;
+};
+
 export type FollowUserSummary = {
   userId: string;
   displayName: string | null;
@@ -1109,6 +1126,18 @@ export async function getCoachProfile(
   return request<CoachPublicProfile>(`/coaches/${coachProfileId}/profile`, {
     accessToken
   });
+}
+
+export async function getCoachAthleteProfilePreview(
+  accessToken: string,
+  athleteProfileId: string
+) {
+  return request<CoachAthleteProfilePreview>(
+    `/coach/athlete-profiles/${athleteProfileId}/preview`,
+    {
+      accessToken
+    }
+  );
 }
 
 export async function requestFollow(accessToken: string, targetUserId: string) {
