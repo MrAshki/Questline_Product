@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { RequireRole } from "../../../components/auth";
-import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { CoachAppShell } from "../../../components/shells";
 import {
   Badge,
@@ -288,9 +287,7 @@ function DashboardHome({
   return (
     <>
       <ProfileGreeting
-        avatarUrl={user.avatarUrl}
         iconActions={<PassiveHeaderActions />}
-        isVerified={isApproved}
         subtitle="نگاهی سریع به وضعیت امروز شما"
         title={displayName}
         verificationStatusText={
@@ -386,63 +383,35 @@ function OperationsCtaCard() {
 }
 
 function ProfileGreeting({
-  avatarUrl,
   iconActions,
-  isVerified,
   subtitle,
   title,
   verificationStatusText
 }: {
-  avatarUrl?: string | null;
   iconActions?: ReactNode;
-  isVerified: boolean;
   subtitle: string;
   title: string;
   verificationStatusText?: string;
 }) {
   return (
-    <header className="grid gap-4 pb-1 pt-1.5" dir="rtl">
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative shrink-0">
-          <Link
-            aria-label="پروفایل مربی"
-            className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
-            href="/coach/profile"
-          >
-            <ProfileAvatar
-              avatarUrl={avatarUrl}
-              imageAlt="تصویر پروفایل مربی"
-              name={title}
-            />
-          </Link>
-          {isVerified ? <VerifiedCheckBadge /> : null}
+    <header className="pb-1 pt-1.5" dir="rtl">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 text-right">
+          <h2 className="font-heading text-xl font-bold text-foreground">
+            سلام {title}
+          </h2>
+          <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
+          {verificationStatusText ? (
+            <p className="mt-2 inline-flex rounded-full border border-warning/25 bg-warning/10 px-2.5 py-1 text-ql-meta font-semibold text-warning">
+              {verificationStatusText}
+            </p>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2" dir="ltr">{iconActions}</div>
-      </div>
-      <div className="text-right">
-        <h2 className="font-heading text-xl font-bold text-foreground">
-          سلام {title}
-        </h2>
-        <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
-        {verificationStatusText ? (
-          <p className="mt-2 inline-flex rounded-full border border-warning/25 bg-warning/10 px-2.5 py-1 text-ql-meta font-semibold text-warning">
-            {verificationStatusText}
-          </p>
-        ) : null}
+        <div className="mt-0.5 flex shrink-0 items-center gap-2" dir="ltr">
+          {iconActions}
+        </div>
       </div>
     </header>
-  );
-}
-
-function VerifiedCheckBadge() {
-  return (
-    <span
-      aria-label="حساب تایید شده"
-      className="absolute -bottom-0.5 -left-0.5 grid size-5 place-items-center rounded-full bg-blue-600 text-white shadow-soft ring-2 ring-white"
-      title="حساب تایید شده"
-    >
-      <VisualIcon className="size-3" name="check" />
-    </span>
   );
 }
 
@@ -484,19 +453,17 @@ function PriorityCard({
   title: string;
 }) {
   return (
-    <Card className="relative isolate min-h-[10.75rem] overflow-hidden border-priority/20 bg-priority p-5 text-white shadow-surface">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(16,169,154,0.28),transparent_30%),linear-gradient(145deg,#071426_0%,#0d2036_58%,#071426_100%)]" />
-      <div className="absolute -bottom-14 -left-8 -z-10 size-40 rounded-full bg-white/8 blur-2xl" />
-      <div className="flex min-h-[8.2rem] flex-col justify-between gap-4">
-        <div>
+    <Card className="relative isolate min-h-[10rem] overflow-hidden border-priority/20 bg-[radial-gradient(circle_at_16%_8%,rgba(16,169,154,0.22),transparent_28%),linear-gradient(145deg,#071426_0%,#0d2036_58%,#071426_100%)] p-4 text-white shadow-surface">
+      <div className="flex min-h-[8rem] flex-col justify-between gap-3">
+        <div className="min-w-0">
           <p className="text-ql-meta text-white/70">{meta}</p>
-          <h2 className="mt-2 font-heading text-xl font-bold">{title}</h2>
-          <p className="mt-2 max-w-[18rem] text-ql-body leading-7 text-white/74">
+          <h2 className="mt-1 font-heading text-lg font-bold">{title}</h2>
+          <p className="mt-1 line-clamp-2 max-w-[18rem] text-ql-meta leading-5 text-white/72">
             {description}
           </p>
         </div>
         <Link
-          className="inline-flex min-h-10 w-fit items-center justify-center rounded-control bg-action px-4 text-ql-meta font-semibold text-white shadow-soft"
+          className="inline-flex min-h-9 w-fit items-center justify-center rounded-control bg-action px-3.5 text-ql-meta font-semibold text-white shadow-soft"
           href={actionHref}
         >
           {actionLabel}

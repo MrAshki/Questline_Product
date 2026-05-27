@@ -1,11 +1,8 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import mainQIcon from "../../../../../asset/main-Q/main-Q.svg";
 import { getStoredUser } from "../../../lib/auth-storage";
 import { ProfileAvatar } from "../../profile/ProfileAvatar";
 import { NavIcon } from "./icons";
@@ -111,26 +108,31 @@ function CreateQuestAction({ pathname }: { pathname: string }) {
       aria-current={isActive ? "page" : undefined}
       aria-label="ایجاد کوئست"
       className={cn(
-        "ql-coach-create-quest relative -mt-9 grid size-16 place-items-center rounded-full transition-transform",
-        "hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/35",
-        isActive && "ring-4 ring-accent/25"
+        "ql-coach-create-quest relative grid size-12 place-items-center rounded-full transition-transform",
+        "hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-accent/35",
+        isActive && "ring-2 ring-accent/25"
       )}
       href="/coach/quests/new"
       title="ایجاد کوئست"
     >
       <span
         aria-hidden="true"
-        className="relative grid size-[3.35rem] place-items-center rounded-full"
+        className="ql-coach-create-mark relative grid size-9 place-items-center rounded-full"
       >
-        <img
-          alt=""
-          className="size-[2.35rem] object-contain drop-shadow-sm"
-          decoding="async"
-          src={mainQIcon.src}
-        />
-        <span className="ql-coach-create-plus absolute -left-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-white font-latin text-base font-black leading-none text-accent shadow-soft">
-          +
-        </span>
+        <svg
+          className="ql-coach-create-plus-icon size-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12 5v14M5 12h14"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2.9"
+          />
+        </svg>
       </span>
     </Link>
   );
