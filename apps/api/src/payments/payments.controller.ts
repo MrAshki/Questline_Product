@@ -15,6 +15,7 @@ import { apiSuccess } from "../common/api-response";
 import type { SafeUser } from "../users/users.service";
 import { CreatePaymentDto } from "./dto/create-payment.dto";
 import { ListPaymentsDto } from "./dto/list-payments.dto";
+import { PlaceholderPaymentResultDto } from "./dto/placeholder-payment-result.dto";
 import { UpdatePaymentStatusDto } from "./dto/update-payment-status.dto";
 import { PaymentsService } from "./payments.service";
 
@@ -53,6 +54,17 @@ export class PaymentsController {
     @Param("id", new ParseUUIDPipe({ version: "4" })) id: string
   ) {
     return apiSuccess(await this.paymentsService.getById(user, id));
+  }
+
+  @Post("athlete/payments/:id/placeholder-result")
+  async applyPlaceholderResult(
+    @CurrentUser() user: SafeUser,
+    @Param("id", new ParseUUIDPipe({ version: "4" })) id: string,
+    @Body() dto: PlaceholderPaymentResultDto
+  ) {
+    return apiSuccess(
+      await this.paymentsService.applyPlaceholderResult(user, id, dto)
+    );
   }
 
   @Patch("coach/payments/:id/status")

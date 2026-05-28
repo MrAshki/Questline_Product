@@ -8,12 +8,18 @@ import {
   CoachVerificationStatus,
   PaymentStatus,
   Prisma,
+  QuestParticipantPaymentStatus,
+  QuestParticipantStatus,
   UserRole
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import type { SafeUser } from "../users/users.service";
 import type { CreatePaymentDto } from "./dto/create-payment.dto";
 import type { ListPaymentsDto } from "./dto/list-payments.dto";
+import {
+  PlaceholderPaymentResult,
+  type PlaceholderPaymentResultDto
+} from "./dto/placeholder-payment-result.dto";
 import type { UpdatePaymentStatusDto } from "./dto/update-payment-status.dto";
 
 const paymentInclude = {
@@ -89,7 +95,9 @@ const paymentInclude = {
       localDisplayName: true,
       source: true,
       status: true,
-      paymentStatus: true
+      paymentStatus: true,
+      acceptedAt: true,
+      termsAcceptedAt: true
     }
   }
 } satisfies Prisma.PaymentInclude;
@@ -224,22 +232,88 @@ export class PaymentsService {
     const coachProfile = await this.readApprovedCoachProfile(user);
     const payment = await this.readOwnedCoachPaymentOrThrow(coachProfile.id, id);
     const now = new Date();
-    const updatedPayment = await this.prisma.payment.update({
-      where: {
-        id: payment.id
-      },
-      data: {
-        status: dto.status,
-        statusUpdatedAt: now,
-        ...(dto.note !== undefined ? { note: this.normalizeNote(dto.note) } : {}),
-        ...(dto.status === PaymentStatus.PAID && !payment.settledAt
-          ? { settledAt: now }
-          : {}),
-        ...(dto.status === PaymentStatus.CANCELLED && !payment.cancelledAt
-          ? { cancelledAt: now }
-          : {})
-      },
-      include: paymentInclude
+
+    const updatedPayment = await this.prisma.$transaction(async (tx) => {
+      await this.syncQuestParticipantForPaymentStatus(tx, payment, dto.status, now);
+
+      return tx.payment.update({
+        where: {
+          id: payment.id
+        },
+        data: {
+          status: dto.status,
+          statusUpdatedAt: now,
+          ...(dto.note !== undefined ? { note: this.normalizeNote(dto.note) } : {}),
+          ...(dto.status === PaymentStatus.PAID && !payment.settledAt
+            ? { settledAt: now }
+            : {}),
+          ...(dto.status === PaymentStatus.CANCELLED && !payment.cancelledAt
+            ? { cancelledAt: now }
+            : {})
+        },
+        include: paymentInclude
+      });
+    });
+
+    return this.toPaymentResponse(updatedPayment);
+  }
+
+  async applyPlaceholderResult(
+    user: SafeUser,
+    id: string,
+    dto: PlaceholderPaymentResultDto
+  ) {
+    this.assertAthlete(user);
+
+    const athleteProfileId = await this.readAthleteProfileId(user);
+    const payment = await this.readOwnedAthletePaymentOrThrow(
+      user,
+      athleteProfileId,
+      id
+    );
+
+    if (!payment.questParticipantId || !payment.questParticipant) {
+      throw new BadRequestException("Payment is not linked to a quest participant");
+    }
+
+    if (payment.status === PaymentStatus.PAID) {
+      return this.toPaymentResponse(payment);
+    }
+
+    if (
+      payment.status !== PaymentStatus.PENDING &&
+      payment.status !== PaymentStatus.FAILED
+    ) {
+      throw new ForbiddenException(
+        "Placeholder result can only be applied to pending or failed payments"
+      );
+    }
+
+    const now = new Date();
+    const nextStatus =
+      dto.result === PlaceholderPaymentResult.SUCCESS
+        ? PaymentStatus.PAID
+        : PaymentStatus.FAILED;
+
+    const updatedPayment = await this.prisma.$transaction(async (tx) => {
+      await this.syncQuestParticipantForPaymentStatus(
+        tx,
+        payment,
+        nextStatus,
+        now
+      );
+
+      return tx.payment.update({
+        where: {
+          id: payment.id
+        },
+        data: {
+          status: nextStatus,
+          statusUpdatedAt: now,
+          ...(nextStatus === PaymentStatus.PAID ? { settledAt: now } : {})
+        },
+        include: paymentInclude
+      });
     });
 
     return this.toPaymentResponse(updatedPayment);
@@ -406,6 +480,122 @@ export class PaymentsService {
     }
 
     return coachProfile;
+  }
+
+  private async syncQuestParticipantForPaymentStatus(
+    tx: Prisma.TransactionClient,
+    payment: PaymentWithRelations,
+    status: PaymentStatus,
+    now: Date
+  ) {
+    if (!payment.questParticipantId) {
+      return;
+    }
+
+    if (status === PaymentStatus.PAID) {
+      if (!payment.questParticipant?.termsAcceptedAt) {
+        throw new ForbiddenException(
+          "Quest terms must be accepted before payment can activate the participant"
+        );
+      }
+
+      if (!payment.athleteUserId || !payment.athleteProfileId) {
+        throw new ForbiddenException(
+          "Athlete user and profile are required before activation"
+        );
+      }
+
+      await this.assertQuestCapacityAvailable(tx, payment, payment.questParticipantId);
+      await tx.questParticipant.update({
+        where: {
+          id: payment.questParticipantId
+        },
+        data: {
+          athleteUserId: payment.athleteUserId,
+          athleteProfileId: payment.athleteProfileId,
+          status: QuestParticipantStatus.ACTIVE,
+          paymentStatus: QuestParticipantPaymentStatus.PAID,
+          acceptedAt: payment.questParticipant?.acceptedAt ?? now,
+          activatedAt: now,
+          cancelledAt: null
+        }
+      });
+      return;
+    }
+
+    if (status === PaymentStatus.CANCELLED) {
+      await tx.questParticipant.update({
+        where: {
+          id: payment.questParticipantId
+        },
+        data: {
+          status: QuestParticipantStatus.CANCELLED,
+          paymentStatus: QuestParticipantPaymentStatus.CANCELLED,
+          cancelledAt: now
+        }
+      });
+      return;
+    }
+
+    if (
+      status === PaymentStatus.FAILED ||
+      status === PaymentStatus.OVERDUE ||
+      status === PaymentStatus.REFUNDED
+    ) {
+      await tx.questParticipant.update({
+        where: {
+          id: payment.questParticipantId
+        },
+        data: {
+          status: QuestParticipantStatus.PENDING_PAYMENT,
+          paymentStatus: QuestParticipantPaymentStatus.PENDING
+        }
+      });
+    }
+  }
+
+  private async assertQuestCapacityAvailable(
+    tx: Prisma.TransactionClient,
+    payment: PaymentWithRelations,
+    participantId: string
+  ) {
+    const quest = payment.coachQuestId
+      ? await tx.coachQuest.findFirst({
+          where: {
+            id: payment.coachQuestId,
+            deletedAt: null
+          },
+          select: {
+            id: true,
+            capacity: true
+          }
+        })
+      : null;
+
+    if (!quest || quest.capacity === null) {
+      return;
+    }
+
+    const activeParticipantCount = await tx.questParticipant.count({
+      where: {
+        coachQuestId: quest.id,
+        id: {
+          not: participantId
+        },
+        status: QuestParticipantStatus.ACTIVE,
+        paymentStatus: {
+          in: [
+            QuestParticipantPaymentStatus.PAID,
+            QuestParticipantPaymentStatus.WAIVED
+          ]
+        },
+        deletedAt: null
+      }
+    });
+
+    if (activeParticipantCount >= quest.capacity) {
+      throw new BadRequestException("Quest capacity is full");
+    }
   }
 
   private assertAthlete(user: SafeUser) {
@@ -611,7 +801,9 @@ export class PaymentsService {
             localDisplayName: payment.questParticipant.localDisplayName,
             source: payment.questParticipant.source,
             status: payment.questParticipant.status,
-            paymentStatus: payment.questParticipant.paymentStatus
+            paymentStatus: payment.questParticipant.paymentStatus,
+            acceptedAt: payment.questParticipant.acceptedAt,
+            termsAcceptedAt: payment.questParticipant.termsAcceptedAt
           }
         : null
     };

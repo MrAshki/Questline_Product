@@ -521,6 +521,7 @@ model QuestParticipant {
   paymentStatus            QuestParticipantPaymentStatus @default(PENDING)
   invitedAt                DateTime?
   acceptedAt               DateTime?
+  termsAcceptedAt          DateTime?
   activatedAt              DateTime?
   cancelledAt              DateTime?
   createdAt                DateTime                      @default(now())
