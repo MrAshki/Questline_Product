@@ -20,3 +20,10 @@ review-*.md
 *review*.md
 mvp-*-screenshots/
 ui-foundation-polish-review.md
+# Office temporary lock files
+~$*.doc
+~$*.docx
+~$*.xls
+~$*.xlsx
+~$*.ppt
+~$*.pptx
