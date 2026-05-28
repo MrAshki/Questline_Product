@@ -1,11 +1,10 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { RequireRole } from "../../../components/auth";
-import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { CoachAppShell } from "../../../components/shells";
 import {
   Badge,
@@ -26,21 +25,18 @@ import {
 type VerificationStatus =
   CoachVerificationStatusResponse["verification"]["status"];
 
-type DashboardCard = {
-  title: string;
-  description: string;
-  href?: string;
-  gated?: boolean;
-};
-
 type VisualIconName =
   | "bell"
   | "calendar"
   | "check"
   | "clock"
   | "file"
+  | "message"
+  | "plus"
   | "spark"
   | "users";
+
+type Tone = "accent" | "success" | "warning" | "danger" | "neutral";
 
 const verificationStatusLabels: Partial<Record<VerificationStatus, string>> = {
   DRAFT: "تکمیل نشده",
@@ -56,27 +52,27 @@ const renewalAlertCopy: Record<
 > = {
   ACCESS_LIMITED: {
     title: "دسترسی محدود شده",
-    description: "این رابطه فعال محدودیت دسترسی دارد."
+    description: "یک رابطه فعال محدودیت دسترسی دارد."
   },
   ACCESS_ENDED: {
     title: "دسترسی پایان یافته",
-    description: "دسترسی این رابطه فعال پایان یافته است."
+    description: "دسترسی یک رابطه فعال پایان یافته است."
   },
   RENEWAL_REQUIRED: {
     title: "تمدید لازم است",
-    description: "این رابطه فعال نیاز به تمدید دارد."
+    description: "یک رابطه فعال نیاز به تمدید دارد."
   },
   NEAR_END: {
     title: "نزدیک پایان دوره",
-    description: "این رابطه به پایان بسته یا دوره نزدیک شده است."
+    description: "یک بسته یا دوره به پایان نزدیک شده است."
   },
   PERIOD_ENDED: {
-    title: "دوره فعلی پایان یافته",
-    description: "دوره فعلی این رابطه به پایان رسیده است."
+    title: "دوره پایان یافته",
+    description: "دوره فعلی یک رابطه به پایان رسیده است."
   },
   LOW_SESSIONS: {
-    title: "جلسات کمی باقی مانده",
-    description: "از بسته این ورزشکار دو جلسه یا کمتر باقی مانده است."
+    title: "جلسات کم مانده",
+    description: "از بسته ورزشکار دو جلسه یا کمتر باقی مانده است."
   }
 };
 
@@ -86,10 +82,7 @@ const severityLabels: Record<CoachRenewalAlert["severity"], string> = {
   info: "اطلاع"
 };
 
-const severityTones: Record<
-  CoachRenewalAlert["severity"],
-  "neutral" | "accent" | "warning" | "danger"
-> = {
+const severityTones: Record<CoachRenewalAlert["severity"], Tone> = {
   danger: "danger",
   warning: "warning",
   info: "accent"
@@ -101,87 +94,60 @@ const severityCardClasses: Record<CoachRenewalAlert["severity"], string> = {
   info: "border-accent/20 bg-accent/5"
 };
 
-const workspaceCards: DashboardCard[] = [
+const todaySessions = [
   {
-    title: "ورزشکاران",
-    description: "مدیریت رابطه‌ها و اطلاعات پایه ورزشکاران.",
-    href: "/coach/athletes",
-    gated: true
+    action: "ثبت حضور",
+    href: "/coach/attendance",
+    status: "در انتظار حضور",
+    time: "۰۸:۳۰",
+    title: "تمرین تکنیک با آراد"
   },
   {
-    title: "مدیریت کوئست‌ها",
-    description: "مدیریت کوئست‌ها و جلسه‌های هر کوئست.",
+    action: "مشاهده",
     href: "/coach/quests",
-    gated: true
+    status: "آماده شروع",
+    time: "۱۲:۰۰",
+    title: "کوئست استقامت نازنین"
   },
   {
-    title: "ساخت کوئست",
-    description: "ساخت کوئست عمومی یا اختصاصی برای مسیر تمرین.",
-    href: "/coach/quests/new",
-    gated: true
-  },
-  {
-    title: "احراز هویت",
-    description: "وضعیت مدارک و بررسی حساب مربی.",
-    href: "/coach/verification"
+    action: "جزئیات",
+    href: "/coach/calendar",
+    status: "زمان‌بندی شده",
+    time: "۱۸:۱۵",
+    title: "جلسه مرور برنامه هفتگی"
   }
 ];
 
-const coachDashboardVisualFallback = {
-  kpis: [
-    { icon: "calendar", label: "جلسه امروز", value: "۲", tone: "warning" },
-    { icon: "check", label: "حضور ثبت‌نشده", value: "۵", tone: "accent" },
-    { icon: "users", label: "ورزشکار فعال", value: "۳", tone: "success" },
-    { icon: "clock", label: "تمدید نزدیک", value: "۲", tone: "neutral" }
-  ],
-  reminders: [
-    {
-      description: "برای جلوگیری از محدودیت دسترسی",
-      icon: "spark",
-      title: "تمدید ۲ ورزشکار در ۳ روز آینده",
-      tone: "warning"
-    },
-    {
-      description: "لطفا حضور را ثبت کنید",
-      icon: "users",
-      title: "۵ جلسه حضور ثبت نشده",
-      tone: "danger"
-    }
-  ],
-  quickActions: [
-    {
-      description: "ساخت کوئست و سپس مدیریت جلسه‌های کوئست",
-      href: "/coach/quests/new",
-      label: "ساخت",
-      title: "ساخت کوئست"
-    },
-    {
-      description: "مدیریت رابطه‌ها و بسته‌ها",
-      href: "/coach/athletes",
-      label: "مشاهده",
-      title: "ورزشکاران"
-    }
-  ]
-} satisfies {
-  kpis: Array<{
-    icon: VisualIconName;
-    label: string;
-    tone: "accent" | "success" | "warning" | "neutral";
-    value: string;
-  }>;
-  reminders: Array<{
-    description: string;
-    icon: VisualIconName;
-    title: string;
-    tone: "danger" | "warning";
-  }>;
-  quickActions: Array<{
-    description: string;
-    href: string;
-    label: string;
-    title: string;
-  }>;
-};
+const fallbackAlerts = [
+  {
+    description: "برای جلسه صبح، حضور هنوز ثبت نشده است.",
+    href: "/coach/attendance",
+    icon: "check" as const,
+    tone: "danger" as const,
+    title: "حضور ثبت‌نشده"
+  },
+  {
+    description: "یک تمدید یا پرداخت نزدیک به موعد پیگیری است.",
+    href: "/coach/athletes",
+    icon: "clock" as const,
+    tone: "warning" as const,
+    title: "هشدار تمدید"
+  },
+  {
+    description: "درخواست‌های دنبال‌کردن یا پیوستن را بررسی کن.",
+    href: "/coach/follow-requests",
+    icon: "users" as const,
+    tone: "accent" as const,
+    title: "درخواست‌های جدید"
+  },
+  {
+    description: "برای لغو جلسه یا پیام مهم، این بخش محل یادآوری است.",
+    href: "/coach/operations",
+    icon: "message" as const,
+    tone: "neutral" as const,
+    title: "پیام مهم"
+  }
+];
 
 export default function CoachDashboardPage() {
   return (
@@ -240,12 +206,12 @@ function CoachDashboardContent({
   }, [accessToken]);
 
   return (
-    <div className="flex flex-col gap-3.5">
+    <div className="flex flex-col gap-3.5" dir="rtl">
       {isLoading ? (
         <div className="grid gap-3">
-          <LoadingSkeleton className="h-[4.5rem] w-full" />
+          <LoadingSkeleton className="h-20 w-full" />
+          <LoadingSkeleton className="h-36 w-full" />
           <LoadingSkeleton className="h-44 w-full" />
-          <LoadingSkeleton className="h-24 w-full" />
         </div>
       ) : null}
 
@@ -281,28 +247,25 @@ function DashboardHome({
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const isApproved = status.verification.status === "APPROVED";
   const displayName =
-    status.coachProfile.publicName ||
-    user.displayName ||
-    status.coachProfile.phone ||
-    "مربی";
+    status.coachProfile.publicName || user.displayName || "مربی";
   const nextAlert = renewalAlerts[0];
   const priorityAction = isApproved
     ? {
-        href: "/coach/quests",
-        label: "مدیریت کوئست‌ها",
-        meta: "اقدام بعدی",
-        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "کوئست‌ها",
         description: nextAlert
           ? renewalAlertCopy[nextAlert.type].description
-          : "یک کوئست تازه بساز یا جلسه‌های کوئست‌ها را مدیریت کن."
+          : "جلسه بعدی امروز را مرور کن و حضور را بعد از پایان ثبت کن.",
+        href: nextAlert ? `/coach/athletes/${nextAlert.relationshipId}` : "/coach/attendance",
+        label: nextAlert ? "پیگیری هشدار" : "ثبت حضور",
+        meta: "اقدام پیشنهادی امروز",
+        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "آماده‌سازی جلسه بعدی"
       }
     : {
+        description:
+          "برای دعوت ورزشکار و مدیریت کوئست‌ها، احراز هویت مربی را تکمیل کن.",
         href: "/coach/verification",
         label: "تکمیل احراز هویت",
         meta: getVerificationStatusText(status.verification.status),
-        title: "وضعیت حساب",
-        description:
-          "برای دعوت ورزشکار و مدیریت کوئست‌ها، احراز هویت را تکمیل کن."
+        title: "وضعیت حساب مربی"
       };
 
   function handleInviteAction() {
@@ -321,12 +284,9 @@ function DashboardHome({
 
   return (
     <>
-      <ProfileGreeting
-        avatarUrl={user.avatarUrl}
-        iconActions={<PassiveHeaderActions />}
-        isVerified={isApproved}
+      <TodayHeader
         subtitle="نگاهی سریع به وضعیت امروز شما"
-        title={displayName}
+        title={`سلام ${displayName}`}
         verificationStatusText={
           isApproved
             ? undefined
@@ -344,62 +304,14 @@ function DashboardHome({
 
       {!isApproved ? <VerificationBanner status={status} /> : null}
 
-      <DashboardSection title="خلاصه وضعیت">
-        <div className="grid grid-cols-4 gap-2.5">
-          <MetricCard {...coachDashboardVisualFallback.kpis[0]} />
-          <MetricCard {...coachDashboardVisualFallback.kpis[1]} />
-          <MetricCard
-            icon="users"
-            label="رشته‌ها"
-            tone="success"
-            value={toPersianNumber(status.selectedDisciplines.length)}
-          />
-          <MetricCard
-            icon="file"
-            label="مدارک"
-            tone="neutral"
-            value={toPersianNumber(status.documents.length)}
-          />
-        </div>
-      </DashboardSection>
+      <TodaySessionsSection />
 
-      {isApproved ? <RenewalAlertsSection alerts={renewalAlerts} /> : null}
+      <UrgentAlertsSection alerts={renewalAlerts} />
 
-      <DashboardSection title="اقدام‌های سریع">
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            className="min-h-[5.25rem] rounded-card border border-border bg-white p-3.5 text-right shadow-surface transition-colors hover:border-action disabled:cursor-not-allowed disabled:opacity-70"
-            onClick={handleInviteAction}
-            type="button"
-          >
-            <span className="block text-ql-card-title text-foreground">
-              افزودن ورزشکار
-            </span>
-            <span className="mt-2 block text-ql-meta text-action">
-              {isApproved ? "ورود" : "نیازمند احراز هویت"}
-            </span>
-          </button>
-          <QuickLink
-            disabled={!isApproved}
-            href={isApproved ? coachDashboardVisualFallback.quickActions[0].href : undefined}
-            label={isApproved ? coachDashboardVisualFallback.quickActions[0].label : "قفل"}
-            title="ساخت کوئست"
-          />
-        </div>
-      </DashboardSection>
-
-      <DashboardSection title="فضای کاری">
-        <div className="grid gap-3">
-          {workspaceCards.map((card) => (
-            <WorkspaceCard
-              card={card}
-              isApproved={isApproved}
-              key={card.title}
-              onLocked={() => setIsVerificationModalOpen(true)}
-            />
-          ))}
-        </div>
-      </DashboardSection>
+      <QuickActionsSection
+        isApproved={isApproved}
+        onInviteAction={handleInviteAction}
+      />
 
       <VerificationRequiredModal
         open={isVerificationModalOpen}
@@ -410,88 +322,63 @@ function DashboardHome({
   );
 }
 
-function ProfileGreeting({
-  avatarUrl,
-  iconActions,
-  isVerified,
+function TodayHeader({
   subtitle,
   title,
   verificationStatusText
 }: {
-  avatarUrl?: string | null;
-  iconActions?: ReactNode;
-  isVerified: boolean;
   subtitle: string;
   title: string;
   verificationStatusText?: string;
 }) {
   return (
-    <header className="grid gap-4 pb-1 pt-1.5" dir="rtl">
-      <div className="flex items-center justify-between gap-3">
-        <div className="relative shrink-0">
-          <Link
-            aria-label="پروفایل مربی"
-            className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
-            href="/coach/profile"
-          >
-            <ProfileAvatar
-              avatarUrl={avatarUrl}
-              imageAlt="تصویر پروفایل مربی"
-              name={title}
-            />
-          </Link>
-          {isVerified ? <VerifiedCheckBadge /> : null}
+    <header className="pb-1 pt-1.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 text-right">
+          <h1 className="font-heading text-xl font-bold text-foreground">
+            {title}
+          </h1>
+          <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
+          {verificationStatusText ? (
+            <p className="mt-2 inline-flex rounded-full border border-warning/25 bg-warning/10 px-2.5 py-1 text-ql-meta font-semibold text-warning">
+              {verificationStatusText}
+            </p>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2" dir="ltr">{iconActions}</div>
-      </div>
-      <div className="text-right">
-        <h2 className="font-heading text-xl font-bold text-foreground">
-          سلام {title}
-        </h2>
-        <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
-        {verificationStatusText ? (
-          <p className="mt-2 inline-flex rounded-full border border-warning/25 bg-warning/10 px-2.5 py-1 text-ql-meta font-semibold text-warning">
-            {verificationStatusText}
-          </p>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-2" dir="ltr">
+          <PassiveIconButton
+            icon="bell"
+            indicator
+            label="اعلان‌ها، نمایشی"
+          />
+          <PassiveIconButton icon="calendar" label="تقویم، نمایشی" />
+        </div>
       </div>
     </header>
   );
 }
 
-function VerifiedCheckBadge() {
+function PassiveIconButton({
+  icon,
+  indicator,
+  label
+}: {
+  icon: VisualIconName;
+  indicator?: boolean;
+  label: string;
+}) {
   return (
-    <span
-      aria-label="حساب تایید شده"
-      className="absolute -bottom-0.5 -left-0.5 grid size-5 place-items-center rounded-full bg-blue-600 text-white shadow-soft ring-2 ring-white"
-      title="حساب تایید شده"
+    <button
+      aria-label={label}
+      className="relative grid size-10 cursor-not-allowed place-items-center rounded-control border border-border bg-surface text-foreground shadow-soft"
+      disabled
+      type="button"
     >
-      <VisualIcon className="size-3" name="check" />
-    </span>
-  );
-}
-
-function PassiveHeaderActions() {
-  return (
-    <>
-      <button
-        aria-label="اعلان‌ها، نمایشی"
-        className="relative grid size-10 cursor-not-allowed place-items-center rounded-control bg-white text-foreground shadow-soft"
-        disabled
-        type="button"
-      >
+      {indicator ? (
         <span className="absolute right-2.5 top-2 size-2.5 rounded-full bg-danger" />
-        <VisualIcon name="bell" />
-      </button>
-      <button
-        aria-label="تقویم، نمایشی"
-        className="grid size-10 cursor-not-allowed place-items-center rounded-control bg-white text-foreground shadow-soft"
-        disabled
-        type="button"
-      >
-        <VisualIcon name="calendar" />
-      </button>
-    </>
+      ) : null}
+      <VisualIcon name={icon} />
+    </button>
   );
 }
 
@@ -509,19 +396,19 @@ function PriorityCard({
   title: string;
 }) {
   return (
-    <Card className="relative isolate min-h-[10.75rem] overflow-hidden border-priority/20 bg-priority p-5 text-white shadow-surface">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(16,169,154,0.28),transparent_30%),linear-gradient(145deg,#071426_0%,#0d2036_58%,#071426_100%)]" />
-      <div className="absolute -bottom-14 -left-8 -z-10 size-40 rounded-full bg-white/8 blur-2xl" />
-      <div className="flex min-h-[8.2rem] flex-col justify-between gap-4">
-        <div>
-          <p className="text-ql-meta text-white/70">{meta}</p>
-          <h2 className="mt-2 font-heading text-xl font-bold">{title}</h2>
-          <p className="mt-2 max-w-[18rem] text-ql-body leading-7 text-white/74">
+    <Card className="border-accent/25 bg-accent/5 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 text-right">
+          <p className="text-ql-meta font-semibold text-accent">{meta}</p>
+          <h2 className="mt-1 font-heading text-lg font-bold text-foreground">
+            {title}
+          </h2>
+          <p className="mt-1 text-ql-body leading-6 text-secondary">
             {description}
           </p>
         </div>
         <Link
-          className="inline-flex min-h-10 w-fit items-center justify-center rounded-control bg-action px-4 text-ql-meta font-semibold text-white shadow-soft"
+          className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-control bg-action px-4 text-ql-meta font-semibold text-white shadow-soft"
           href={actionHref}
         >
           {actionLabel}
@@ -531,56 +418,85 @@ function PriorityCard({
   );
 }
 
-function RenewalAlertsSection({ alerts }: { alerts: CoachRenewalAlert[] }) {
-  const visibleAlerts = alerts.slice(0, 3);
-
+function TodaySessionsSection() {
   return (
     <DashboardSection
-      action={<Link className="text-ql-meta font-semibold text-action" href="/coach/athletes">مشاهده همه</Link>}
-      title="یادآوری‌ها"
+      action={
+        <Link className="text-ql-meta font-semibold text-action" href="/coach/calendar">
+          تقویم
+        </Link>
+      }
+      title="جلسات امروز"
     >
-      {visibleAlerts.length ? (
-        <div className="grid gap-3">
-          {visibleAlerts.map((alert) => (
-            <RenewalAlertItem alert={alert} key={alert.id} />
+      <Card className="p-0">
+        <div className="divide-y divide-border/70">
+          {todaySessions.map((session) => (
+            <SessionRow key={`${session.time}-${session.title}`} session={session} />
           ))}
         </div>
-      ) : (
-        <div className="grid gap-2.5">
-          {coachDashboardVisualFallback.reminders.map((item) => (
-            <VisualReminderItem item={item} key={item.title} />
-          ))}
-        </div>
-      )}
+      </Card>
     </DashboardSection>
   );
 }
 
-function VisualReminderItem({
-  item
-}: {
-  item: (typeof coachDashboardVisualFallback.reminders)[number];
-}) {
-  const toneClass =
-    item.tone === "danger"
-      ? "bg-danger text-white"
-      : "bg-warning text-white";
+function SessionRow({ session }: { session: (typeof todaySessions)[number] }) {
+  return (
+    <div className="grid grid-cols-[auto_1fr] gap-3 p-3.5 sm:grid-cols-[auto_1fr_auto] sm:items-center">
+      <div className="rounded-control border border-border bg-surface-soft px-3 py-2 text-center">
+        <p className="font-heading text-base font-bold text-foreground" dir="ltr">
+          {session.time}
+        </p>
+      </div>
+      <div className="min-w-0 text-right">
+        <p className="text-ql-card-title text-foreground">{session.title}</p>
+        <p className="mt-1 text-ql-meta text-secondary">{session.status}</p>
+      </div>
+      <Link
+        className="col-span-2 inline-flex min-h-9 items-center justify-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-foreground shadow-soft sm:col-span-1"
+        href={session.href}
+      >
+        {session.action}
+      </Link>
+    </div>
+  );
+}
+
+function UrgentAlertsSection({ alerts }: { alerts: CoachRenewalAlert[] }) {
+  const visibleRenewalAlerts = alerts.slice(0, 2);
 
   return (
-    <Card className="bg-white p-3.5">
-      <div className="flex items-center gap-3">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-control ${toneClass}`}>
-          <VisualIcon name={item.icon} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-ql-card-title text-foreground">{item.title}</p>
-          <p className="mt-0.5 truncate text-ql-meta text-secondary">
-            {item.description}
-          </p>
-        </div>
-        <span className="text-xl text-muted">›</span>
+    <DashboardSection title="هشدارهای فوری">
+      <div className="grid gap-2.5">
+        {fallbackAlerts.slice(0, visibleRenewalAlerts.length ? 2 : 4).map((alert) => (
+          <StaticAlertItem alert={alert} key={alert.title} />
+        ))}
+        {visibleRenewalAlerts.map((alert) => (
+          <RenewalAlertItem alert={alert} key={alert.id} />
+        ))}
       </div>
-    </Card>
+    </DashboardSection>
+  );
+}
+
+function StaticAlertItem({ alert }: { alert: (typeof fallbackAlerts)[number] }) {
+  return (
+    <Link href={alert.href}>
+      <Card className={`${toneCardClass(alert.tone)} p-3.5`}>
+        <div className="flex items-start gap-3">
+          <span
+            className={`grid size-10 shrink-0 place-items-center rounded-control ${toneIconClass(alert.tone)}`}
+          >
+            <VisualIcon className="size-4" name={alert.icon} />
+          </span>
+          <div className="min-w-0 flex-1 text-right">
+            <p className="text-ql-card-title text-foreground">{alert.title}</p>
+            <p className="mt-1 text-ql-body leading-6 text-secondary">
+              {alert.description}
+            </p>
+          </div>
+        </div>
+      </Card>
+    </Link>
   );
 }
 
@@ -588,34 +504,128 @@ function RenewalAlertItem({ alert }: { alert: CoachRenewalAlert }) {
   const copy = renewalAlertCopy[alert.type];
 
   return (
-    <Card className={`${severityCardClasses[alert.severity]} p-4`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+    <Card className={`${severityCardClasses[alert.severity]} p-3.5`}>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 text-right">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-ql-card-title text-foreground">{copy.title}</p>
             <Badge tone={severityTones[alert.severity]}>
               {severityLabels[alert.severity]}
             </Badge>
           </div>
-          <p className="mt-2 text-ql-body text-secondary">
+          <p className="mt-2 text-ql-body leading-6 text-secondary">
             {copy.description}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2 text-ql-meta text-muted">
+          <div className="mt-2 flex flex-wrap gap-2 text-ql-meta text-muted">
             <span>{alert.athlete.localDisplayName}</span>
             <span>{alert.sportDiscipline.nameFa}</span>
             {alert.remainingSessions !== null ? (
-              <span>{alert.remainingSessions} جلسه باقی مانده</span>
+              <span>{toPersianNumber(alert.remainingSessions)} جلسه باقی مانده</span>
             ) : null}
           </div>
         </div>
         <Link
-          className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-control border border-border bg-white px-3 text-ql-meta font-semibold text-foreground"
+          className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-foreground shadow-soft"
           href={`/coach/athletes/${alert.relationshipId}`}
         >
-          مشاهده
+          پیگیری
         </Link>
       </div>
     </Card>
+  );
+}
+
+function QuickActionsSection({
+  isApproved,
+  onInviteAction
+}: {
+  isApproved: boolean;
+  onInviteAction: () => void;
+}) {
+  return (
+    <DashboardSection title="اقدام‌های سریع">
+      <div className="grid grid-cols-2 gap-2.5">
+        <QuickActionLink
+          disabled={!isApproved}
+          href={isApproved ? "/coach/quests/new" : undefined}
+          icon="plus"
+          label={isApproved ? "شروع" : "قفل"}
+          title="ساخت کوئست"
+        />
+        <button
+          className="rounded-card border border-border bg-surface p-3.5 text-right shadow-surface transition-colors hover:border-action disabled:cursor-not-allowed disabled:opacity-70"
+          onClick={onInviteAction}
+          type="button"
+        >
+          <QuickActionContent
+            icon="users"
+            label={isApproved ? "دعوت" : "نیازمند احراز هویت"}
+            title="دعوت ورزشکار"
+          />
+        </button>
+        <QuickActionLink
+          disabled={!isApproved}
+          href={isApproved ? "/coach/calendar" : undefined}
+          icon="calendar"
+          label={isApproved ? "نمای روز" : "قفل"}
+          title="مشاهده تقویم"
+        />
+        <QuickActionLink
+          href="/coach/operations"
+          icon="file"
+          label="ورود"
+          title="داشبورد عملیات"
+        />
+      </div>
+    </DashboardSection>
+  );
+}
+
+function QuickActionLink({
+  disabled,
+  href,
+  icon,
+  label,
+  title
+}: {
+  disabled?: boolean;
+  href?: string;
+  icon: VisualIconName;
+  label: string;
+  title: string;
+}) {
+  const content = (
+    <Card className="p-3.5 transition-colors hover:border-action">
+      <QuickActionContent icon={icon} label={label} title={title} />
+    </Card>
+  );
+
+  if (disabled || !href) {
+    return <div className="opacity-75">{content}</div>;
+  }
+
+  return <Link href={href}>{content}</Link>;
+}
+
+function QuickActionContent({
+  icon,
+  label,
+  title
+}: {
+  icon: VisualIconName;
+  label: string;
+  title: string;
+}) {
+  return (
+    <span className="flex items-start gap-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-control bg-surface-soft text-action">
+        <VisualIcon className="size-4" name={icon} />
+      </span>
+      <span className="min-w-0 text-right">
+        <span className="block text-ql-card-title text-foreground">{title}</span>
+        <span className="mt-1 block text-ql-meta text-action">{label}</span>
+      </span>
+    </span>
   );
 }
 
@@ -629,11 +639,11 @@ function VerificationBanner({
       <p className="text-ql-card-title text-foreground">
         احراز هویت مربی لازم است
       </p>
-      <p className="mt-2 text-ql-body text-secondary">
+      <p className="mt-2 text-ql-body leading-6 text-secondary">
         برای استفاده از امکانات عملیاتی، مدارک مربی باید تایید شود.
       </p>
       {status.verification.reviewReason ? (
-        <p className="mt-3 text-ql-body text-secondary">
+        <p className="mt-3 text-ql-body leading-6 text-secondary">
           دلیل بررسی: {status.verification.reviewReason}
         </p>
       ) : null}
@@ -687,112 +697,28 @@ function DashboardSection({
   );
 }
 
-function MetricCard({
-  icon,
-  label,
-  tone,
-  value
-}: {
-  icon: VisualIconName;
-  label: ReactNode;
-  tone: "accent" | "success" | "warning" | "neutral";
-  value: ReactNode;
-}) {
-  const toneClass: Record<typeof tone, string> = {
-    accent: "bg-accent/10 text-accent ring-accent/15",
-    neutral: "bg-slate-100 text-slate-600 ring-slate-200",
-    success: "bg-success/10 text-success ring-success/15",
-    warning: "bg-warning/10 text-warning ring-warning/15"
+function toneCardClass(tone: Tone) {
+  const classes: Record<Tone, string> = {
+    accent: "border-accent/20 bg-accent/5",
+    danger: "border-danger/25 bg-danger/5",
+    neutral: "border-border bg-surface",
+    success: "border-success/20 bg-success/5",
+    warning: "border-warning/25 bg-warning/5"
   };
 
-  return (
-    <Card className="min-h-[7.1rem] p-2.5 text-center">
-      <span className={`mx-auto mb-2 grid size-9 place-items-center rounded-full ring-1 ${toneClass[tone]}`}>
-        <VisualIcon className="size-4" name={icon} />
-      </span>
-      <p className="line-clamp-1 font-heading text-lg font-bold text-foreground" dir="auto">
-        {value}
-      </p>
-      <p className="mt-1 text-ql-meta text-secondary">{label}</p>
-    </Card>
-  );
+  return classes[tone];
 }
 
-function QuickLink({
-  disabled,
-  href,
-  label,
-  title
-}: {
-  disabled?: boolean;
-  href?: string;
-  label: string;
-  title: string;
-}) {
-  const content = (
-    <Card className="min-h-[5.4rem] p-4 transition-colors hover:border-action">
-      <p className="text-ql-card-title text-foreground">{title}</p>
-      <p className="mt-2 text-ql-meta text-action">{label}</p>
-    </Card>
-  );
+function toneIconClass(tone: Tone) {
+  const classes: Record<Tone, string> = {
+    accent: "bg-accent/10 text-accent",
+    danger: "bg-danger/10 text-danger",
+    neutral: "bg-surface-soft text-secondary",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning"
+  };
 
-  if (disabled || !href) {
-    return <div className="opacity-75">{content}</div>;
-  }
-
-  return <Link href={href}>{content}</Link>;
-}
-
-function WorkspaceCard({
-  card,
-  isApproved,
-  onLocked
-}: {
-  card: DashboardCard;
-  isApproved: boolean;
-  onLocked: () => void;
-}) {
-  const isLocked = card.gated && !isApproved;
-
-  if (isLocked) {
-    return (
-      <button className="text-right" onClick={onLocked} type="button">
-        <WorkspaceCardContent card={card} actionLabel="نیازمند احراز هویت" />
-      </button>
-    );
-  }
-
-  if (card.href) {
-    return (
-      <Link href={card.href}>
-        <WorkspaceCardContent card={card} actionLabel="ورود" />
-      </Link>
-    );
-  }
-
-  return <WorkspaceCardContent card={card} actionLabel="به‌زودی" />;
-}
-
-function WorkspaceCardContent({
-  actionLabel,
-  card
-}: {
-  actionLabel: string;
-  card: DashboardCard;
-}) {
-  return (
-    <Card className="p-4 transition-colors hover:border-action">
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-ql-card-title text-foreground">{card.title}</p>
-          <p className="mt-1 text-ql-body text-secondary">{card.description}</p>
-        </div>
-        <span className="shrink-0 text-ql-meta font-semibold text-action">
-          {actionLabel}
-        </span>
-      </div>
-    </Card>
-  );
+  return classes[tone];
 }
 
 function VisualIcon({
@@ -809,7 +735,11 @@ function VisualIcon({
     check: "M20 6 9 17l-5-5",
     clock: "M12 6v6l4 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
     file: "M14 2H7a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7l-5-5ZM14 2v5h5M8 13h8M8 17h5",
-    spark: "M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2ZM5 15l.9 2.6L8.5 18l-2.6.9L5 21.5l-.9-2.6L1.5 18l2.6-.9L5 15Z",
+    message:
+      "M21 12a8 8 0 0 1-8 8H7l-4 2 1.5-4A8 8 0 1 1 21 12ZM8 11h8M8 15h5",
+    plus: "M12 5v14M5 12h14",
+    spark:
+      "M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2ZM5 15l.9 2.6L8.5 18l-2.6.9L5 21.5l-.9-2.6L1.5 18l2.6-.9L5 15Z",
     users:
       "M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM22 20a3.5 3.5 0 0 0-5-3.2M17 5.2a3 3 0 0 1 0 5.6"
   };
@@ -833,9 +763,12 @@ function VisualIcon({
 }
 
 function toPersianNumber(value: number) {
-  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(value);
+  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(
+    value
+  );
 }
 
 function getVerificationStatusText(status: VerificationStatus) {
   return verificationStatusLabels[status] ?? "وضعیت نامشخص";
 }
+

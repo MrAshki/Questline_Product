@@ -41,7 +41,7 @@ export function ProfileAvatar({
   return (
     <span
       className={cn(
-        "grid shrink-0 place-items-center overflow-hidden rounded-full border border-border bg-surface-soft font-bold text-secondary shadow-soft ring-4 ring-white",
+        "ql-profile-avatar-fallback grid shrink-0 place-items-center overflow-hidden rounded-full font-bold shadow-soft ring-4 ring-surface",
         sizeClasses[size],
         className
       )}

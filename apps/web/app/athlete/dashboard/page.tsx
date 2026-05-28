@@ -1,73 +1,102 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { RequireRole } from "../../../components/auth";
 import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { AthleteAppShell } from "../../../components/shells";
-import { Card } from "../../../components/ui";
+import { Badge, Card } from "../../../components/ui";
 import type { SafeUser } from "../../../lib/auth-client";
+
+type BadgeTone = "neutral" | "accent" | "success" | "warning" | "danger";
 
 type VisualIconName =
   | "calendar"
   | "card"
-  | "chart"
+  | "check"
+  | "clock"
   | "message"
+  | "profile"
   | "spark"
-  | "trend"
-  | "user";
+  | "users";
 
-const athleteDashboardVisualFallback = {
-  statusCards: [
-    { icon: "chart", label: "پیشرفت ماهانه", tone: "accent", value: "۷۲٪" },
-    { icon: "trend", label: "حضور ثبت شده", tone: "warning", value: "۶" },
-    { icon: "card", label: "پرداخت‌شده", tone: "neutral", value: "تا ۱۴ تیر" },
-    { icon: "calendar", label: "جلسه باقی‌مانده", tone: "success", value: "۸" }
-  ],
-  updates: [
-    {
-      description: "برنامه تمرینی این هفته برایت آماده است.",
-      href: "/athlete/sessions",
-      icon: "message",
-      label: "مشاهده",
-      title: "برنامه تمرین"
-    },
-    {
-      description: "کوئست‌های عمومی و دعوت‌های خصوصی خودت را ببین.",
-      href: "/athlete/quests",
-      icon: "spark",
-      label: "کوئست‌ها",
-      title: "کوئست‌ها"
-    },
-    {
-      description: "اگر دعوت تازه‌ای داری، از اینجا بررسی کن.",
-      href: "/athlete/invites",
-      icon: "spark",
-      label: "دعوت‌ها",
-      title: "ارتباط با مربی"
-    },
-    {
-      description: "پیام‌رسانی در مرحله بعد فعال می‌شود.",
-      icon: "message",
-      label: "به‌زودی",
-      title: "پیام‌ها"
-    }
-  ]
-} satisfies {
-  statusCards: Array<{
-    icon: VisualIconName;
-    label: string;
-    tone: "accent" | "neutral" | "success" | "warning";
-    value: string;
-  }>;
-  updates: Array<{
-    description: string;
-    href?: string;
-    icon: VisualIconName;
-    label: string;
-    title: string;
-  }>;
+type QuickAction = {
+  description: string;
+  disabledLabel?: string;
+  href?: string;
+  icon: VisualIconName;
+  label: string;
 };
+
+type MiniSummary = {
+  badge: string;
+  description: string;
+  icon: VisualIconName;
+  label: string;
+  tone: BadgeTone;
+};
+
+const quickActions: QuickAction[] = [
+  {
+    description: "برنامه هفته",
+    href: "/athlete/calendar",
+    icon: "calendar",
+    label: "تقویم"
+  },
+  {
+    description: "کوئست‌ها / جلسات",
+    href: "/athlete/quests",
+    icon: "spark",
+    label: "کوئست‌ها"
+  },
+  {
+    description: "دعوت مربی",
+    href: "/athlete/invites",
+    icon: "users",
+    label: "دعوت‌ها"
+  },
+  {
+    description: "فاز ۱۴",
+    disabledLabel: "نمایشی",
+    icon: "card",
+    label: "پرداخت‌ها"
+  },
+  {
+    description: "بعدا فعال می‌شود",
+    disabledLabel: "غیرفعال",
+    icon: "message",
+    label: "پیام‌ها"
+  },
+  {
+    description: "پروفایل من",
+    href: "/athlete/profile",
+    icon: "profile",
+    label: "پروفایل"
+  }
+];
+
+const miniSummaries: MiniSummary[] = [
+  {
+    badge: "نمایشی",
+    description: "پرداخت و تمدید تا تکمیل فاز ۱۴ فقط خلاصه امن دارد.",
+    icon: "card",
+    label: "پرداخت و تمدید",
+    tone: "warning"
+  },
+  {
+    badge: "به‌زودی",
+    description: "گفتگو فقط پس از تکمیل پیام‌رسانی و رضایت دوطرفه فعال می‌شود.",
+    icon: "message",
+    label: "پیام‌ها",
+    tone: "neutral"
+  },
+  {
+    badge: "۰ / ۰ / ۰",
+    description: "حضور، غیبت موجه و برنامه فعلی پس از ثبت جلسات نمایش داده می‌شود.",
+    icon: "check",
+    label: "حضور",
+    tone: "success"
+  }
+];
 
 export default function AthleteDashboardPage() {
   return (
@@ -80,198 +109,247 @@ export default function AthleteDashboardPage() {
 }
 
 function AthleteDashboardContent({ user }: { user: SafeUser }) {
-  const displayName = user.displayName || "ورزشکار";
+  const displayName = user.displayName?.trim() || "ورزشکار";
 
   return (
-    <div className="flex flex-1 flex-col gap-3.5">
-      <ProfileGreeting
+    <div className="flex flex-1 flex-col gap-3 pb-4" dir="rtl">
+      <AthleteHomeHeader
         avatarUrl={user.avatarUrl}
-        subtitle="مسیرت را ادامه بده، پیشرفت واقعی است"
-        title={displayName}
+        displayName={displayName}
       />
 
-      <PriorityCard
-        actionHref="/athlete/invites"
-        actionLabel="بررسی دعوت‌ها"
-        description="دعوت مربی را بررسی کن یا برنامه جلسات ثبت‌شده را از بخش جلسات ببین."
-        meta="جلسه بعدی"
-        title="برنامه تمرین"
-      />
-
-      <section className="grid gap-2.5">
-        <h2 className="px-1 text-ql-card-title text-foreground">وضعیت من</h2>
-        <div className="grid grid-cols-4 gap-2.5">
-          {athleteDashboardVisualFallback.statusCards.map((card) => (
-            <MetricCard {...card} key={card.label} />
-          ))}
-        </div>
-      </section>
-
-      <section className="grid gap-2.5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="px-1 text-ql-card-title text-foreground">
-            پیام‌های جدید
-          </h2>
-          <Link className="text-ql-meta font-semibold text-action" href="/athlete/invites">
-            مشاهده همه
-          </Link>
-        </div>
-
-        <div className="grid gap-2.5">
-          {athleteDashboardVisualFallback.updates.map((card) =>
-            card.href ? (
-              <Link href={card.href} key={card.title}>
-                <DashboardCardContent
-                  description={card.description}
-                  icon={card.icon}
-                  label={card.label}
-                  title={card.title}
-                />
-              </Link>
-            ) : (
-              <div className="opacity-80" key={card.title}>
-                <DashboardCardContent
-                  description={card.description}
-                  icon={card.icon}
-                  label={card.label}
-                  title={card.title}
-                />
-              </div>
-            )
-          )}
-        </div>
-      </section>
+      <PrimaryStatusCard />
+      <NextSessionCard />
+      <QuickActionsGrid />
+      <MiniSummaries />
     </div>
   );
 }
 
-function ProfileGreeting({
+function AthleteHomeHeader({
   avatarUrl,
-  subtitle,
-  title
+  displayName
 }: {
-  avatarUrl?: string | null;
-  subtitle: string;
-  title: string;
+  avatarUrl: string | null;
+  displayName: string;
 }) {
   return (
-    <header className="grid gap-4 pb-1 pt-1.5" dir="rtl">
-      <div className="flex items-center justify-start">
+    <header className="flex items-start justify-between gap-3 pb-1 pt-2">
+      <div className="min-w-0">
+        <h1 className="font-heading text-ql-title text-foreground">
+          سلام، {displayName}
+        </h1>
+        <p className="mt-1 text-ql-body text-secondary">
+          وضعیت امروز تمرین و کوئست‌های شما
+        </p>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        <IconLink href="/athlete/calendar" icon="calendar" label="تقویم" />
+        <IconLink href="/athlete/settings" icon="profile" label="تنظیمات" />
         <Link
           aria-label="پروفایل ورزشکار"
-          className="block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+          className="rounded-full outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
           href="/athlete/profile"
         >
           <ProfileAvatar
             avatarUrl={avatarUrl}
             imageAlt="تصویر پروفایل ورزشکار"
-            name={title}
+            name={displayName}
           />
         </Link>
-      </div>
-      <div className="text-right">
-        <h2 className="font-heading text-xl font-bold text-foreground">
-          سلام {title}
-        </h2>
-        <p className="mt-1 text-ql-body text-secondary">{subtitle}</p>
       </div>
     </header>
   );
 }
 
-function PriorityCard({
-  actionHref,
-  actionLabel,
-  description,
-  meta,
-  title
-}: {
-  actionHref: string;
-  actionLabel: string;
-  description: string;
-  meta: string;
-  title: string;
-}) {
+function PrimaryStatusCard() {
   return (
-    <Card className="relative isolate min-h-[10.75rem] overflow-hidden border-priority/20 bg-priority p-5 text-white shadow-surface">
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_18%_18%,rgba(16,169,154,0.28),transparent_30%),linear-gradient(145deg,#071426_0%,#0d2036_58%,#071426_100%)]" />
-      <div className="absolute -bottom-14 -left-8 -z-10 size-40 rounded-full bg-white/8 blur-2xl" />
-      <div className="flex min-h-[8.2rem] flex-col justify-between gap-4">
-        <div>
-          <p className="text-ql-meta text-white/70">{meta}</p>
-          <h2 className="mt-2 font-heading text-xl font-bold">{title}</h2>
-          <p className="mt-2 max-w-[18rem] text-ql-body leading-7 text-white/74">
-            {description}
+    <Card className="p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-ql-meta font-semibold text-accent">وضعیت رابطه</p>
+          <h2 className="mt-1 text-ql-card-title text-foreground">
+            مربی فعال هنوز کامل نشده
+          </h2>
+          <p className="mt-1 text-ql-body text-secondary">
+            دعوت مربی را بررسی کن؛ پذیرش دعوت فقط شروع آماده‌سازی است.
           </p>
         </div>
-        <Link
-          className="inline-flex min-h-10 w-fit items-center justify-center rounded-control bg-action px-4 text-ql-meta font-semibold text-white shadow-soft"
-          href={actionHref}
-        >
-          {actionLabel}
-        </Link>
+        <Badge className="shrink-0" tone="warning">
+          در انتظار تکمیل
+        </Badge>
+      </div>
+      <div className="mt-3 flex justify-end">
+        <ActionLink href="/athlete/invites" label="بررسی دعوت‌ها" />
       </div>
     </Card>
   );
 }
 
-function MetricCard({
+function NextSessionCard() {
+  return (
+    <Card className="p-4">
+      <div className="flex items-start gap-3">
+        <IconSurface icon="calendar" tone="accent" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-ql-meta font-semibold text-accent">
+              جلسه بعدی
+            </p>
+            <Badge tone="neutral">در انتظار برنامه</Badge>
+          </div>
+          <p className="mt-1 text-ql-card-title text-foreground">
+            زمان ثبت نشده
+          </p>
+          <p className="mt-1 text-ql-body text-secondary">
+            بعد از ثبت جلسه، زمان، مربی و وضعیت حضور همین‌جا کوتاه نمایش داده
+            می‌شود.
+          </p>
+          <div className="mt-3 flex justify-end">
+            <ActionLink href="/athlete/calendar" label="مشاهده تقویم" />
+          </div>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function QuickActionsGrid() {
+  return (
+    <section className="grid gap-2">
+      <div className="grid grid-cols-2 gap-2">
+        {quickActions.map((action) => (
+          <QuickActionCard action={action} key={action.label} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function MiniSummaries() {
+  return (
+    <Card className="grid gap-1.5 p-3">
+      {miniSummaries.map((item) => (
+        <MiniSummaryRow item={item} key={item.label} />
+      ))}
+    </Card>
+  );
+}
+
+function MiniSummaryRow({ item }: { item: MiniSummary }) {
+  return (
+    <div className="flex items-start gap-2.5 rounded-control px-1 py-2">
+      <IconSurface icon={item.icon} tone={item.tone} />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-ql-body font-semibold text-foreground">
+            {item.label}
+          </p>
+          <Badge tone={item.tone}>{item.badge}</Badge>
+        </div>
+        <p className="mt-0.5 text-ql-meta text-secondary">
+          {item.description}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function QuickActionCard({ action }: { action: QuickAction }) {
+  const content = (
+    <Card
+      className={[
+        "p-3 transition-colors",
+        action.href ? "hover:border-action" : "opacity-80"
+      ].join(" ")}
+    >
+      <div className="flex items-start gap-2.5">
+        <IconSurface
+          icon={action.icon}
+          tone={action.href ? "accent" : "neutral"}
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-1.5">
+            <p className="text-ql-body font-semibold text-foreground">
+              {action.label}
+            </p>
+            {action.disabledLabel ? (
+              <Badge tone="neutral">{action.disabledLabel}</Badge>
+            ) : null}
+          </div>
+          <p className="mt-1 text-ql-meta text-secondary">
+            {action.description}
+          </p>
+        </div>
+      </div>
+    </Card>
+  );
+
+  if (action.href) {
+    return <Link href={action.href}>{content}</Link>;
+  }
+
+  return (
+    <div aria-disabled="true" role="link">
+      {content}
+    </div>
+  );
+}
+
+function IconLink({
+  href,
   icon,
-  label,
-  tone,
-  value
+  label
+}: {
+  href: string;
+  icon: VisualIconName;
+  label: string;
+}) {
+  return (
+    <Link
+      aria-label={label}
+      className="grid size-10 place-items-center rounded-full border border-border bg-surface text-secondary shadow-soft transition-colors hover:border-action hover:text-action focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2"
+      href={href}
+      title={label}
+    >
+      <VisualIcon className="size-5" name={icon} />
+    </Link>
+  );
+}
+
+function ActionLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      className="inline-flex min-h-9 items-center justify-center rounded-control bg-action px-3 text-ql-meta font-semibold text-white shadow-soft transition-colors hover:bg-action/90"
+      href={href}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function IconSurface({
+  icon,
+  tone
 }: {
   icon: VisualIconName;
-  label: ReactNode;
-  tone: "accent" | "neutral" | "success" | "warning";
-  value: ReactNode;
+  tone: BadgeTone;
 }) {
-  const toneClass: Record<typeof tone, string> = {
+  const toneClass: Record<BadgeTone, string> = {
     accent: "bg-accent/10 text-accent ring-accent/15",
-    neutral: "bg-violet-100 text-violet-700 ring-violet-200",
+    danger: "bg-danger/10 text-danger ring-danger/15",
+    neutral: "bg-surface-soft text-secondary ring-border",
     success: "bg-success/10 text-success ring-success/15",
     warning: "bg-warning/10 text-warning ring-warning/15"
   };
 
   return (
-    <Card className="min-h-[7.1rem] p-2.5 text-center">
-      <span className={`mx-auto mb-2 grid size-9 place-items-center rounded-full ring-1 ${toneClass[tone]}`}>
-        <VisualIcon className="size-4" name={icon} />
-      </span>
-      <p className="line-clamp-1 font-heading text-base font-bold text-foreground" dir="auto">
-        {value}
-      </p>
-      <p className="mt-1 text-ql-meta text-secondary">{label}</p>
-    </Card>
-  );
-}
-
-function DashboardCardContent({
-  description,
-  icon,
-  label,
-  title
-}: {
-  description: string;
-  icon: VisualIconName;
-  label: string;
-  title: string;
-}) {
-  return (
-    <Card className="p-3.5 transition-colors hover:border-action">
-      <div className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-control bg-surface-soft text-accent">
-          <VisualIcon name={icon} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="text-ql-card-title text-foreground">{title}</p>
-          <p className="mt-1 text-ql-body text-secondary">{description}</p>
-        </div>
-        <span className="shrink-0 text-ql-meta font-semibold text-action">
-          {label}
-        </span>
-      </div>
-    </Card>
+    <span
+      className={`grid size-9 shrink-0 place-items-center rounded-control ring-1 ${toneClass[tone]}`}
+    >
+      <VisualIcon className="size-4" name={icon} />
+    </span>
   );
 }
 
@@ -286,12 +364,16 @@ function VisualIcon({
     calendar:
       "M8 2v4M16 2v4M4 9h16M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z",
     card: "M3.5 7.5h17M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM7 15h4",
-    chart: "M4 19V5M8 17v-5M13 17V8M18 17v-9M3 19h18",
+    check: "M20 6 9 17l-5-5",
+    clock: "M12 7v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z",
     message:
       "M21 11.5a8.4 8.4 0 0 1-8.6 8.3 9.2 9.2 0 0 1-3.2-.6L4 21l1.8-4.7A8 8 0 0 1 4 11.5a8.5 8.5 0 0 1 17 0Z",
-    spark: "M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2Z",
-    trend: "M4 16l5-5 4 4 7-8M15 7h5v5",
-    user: "M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z"
+    profile:
+      "M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+    spark:
+      "M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2Z",
+    users:
+      "M16 20a4 4 0 0 0-8 0M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 19a3 3 0 0 0-4-2.8M17 5.2a3 3 0 0 1 0 5.6"
   };
 
   return (
