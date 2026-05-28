@@ -161,6 +161,15 @@ enum QuestParticipantPaymentStatus {
   CANCELLED
 }
 
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUNDED
+  OVERDUE
+}
+
 enum CalendarEventSourceType {
   QUEST_SESSION
   COACH_PRIVATE_SESSION
@@ -211,6 +220,7 @@ model User {
   ownedCalendarEvents              CalendarEvent[]                @relation("CalendarEventOwnerUser")
   followingFollows                 Follow[]                       @relation("FollowFollowerUser")
   followerFollows                  Follow[]                       @relation("FollowTargetUser")
+  athletePayments                  Payment[]                      @relation("PaymentAthleteUser")
 
   @@index([role, status])
   @@index([profileVisibility])
@@ -278,6 +288,7 @@ model CoachProfile {
   questSessionAttendances QuestSessionAttendance[]
   calendarEvents          CalendarEvent[]                @relation("CalendarEventCoachProfile")
   followerFollows         Follow[]                       @relation("FollowTargetCoachProfile")
+  payments                Payment[]
 
   @@index([nationalId])
   @@index([deletedAt])
@@ -303,6 +314,7 @@ model AthleteProfile {
   questSessionAttendances QuestSessionAttendance[]
   calendarEvents          CalendarEvent[]          @relation("CalendarEventAthleteProfile")
   followingFollows        Follow[]                 @relation("FollowFollowerAthleteProfile")
+  payments                Payment[]
 
   @@index([deletedAt])
 }
@@ -442,6 +454,7 @@ model CoachAthleteConnection {
   sportDiscipline      SportDiscipline              @relation(fields: [sportDisciplineId], references: [id], onDelete: Restrict)
   questParticipations  QuestParticipant[]
   trainingSessions     TrainingSession[]
+  payments             Payment[]
 
   @@index([coachProfileId])
   @@index([coachProfileId, status])
@@ -482,6 +495,7 @@ model CoachQuest {
   sessions            TrainingSession[]
   questSessions       QuestSession[]
   participants        QuestParticipant[]
+  payments            Payment[]
 
   @@index([coachProfileId])
   @@index([coachProfileId, status])
@@ -518,6 +532,7 @@ model QuestParticipant {
   athleteProfile           AthleteProfile?               @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
   attendanceRecords        AttendanceRecord[]
   questSessionAttendances  QuestSessionAttendance[]
+  payments                 Payment[]
 
   @@index([coachQuestId])
   @@index([coachQuestId, status])
@@ -715,6 +730,48 @@ model AttendanceRecord {
   @@index([markedAt])
   @@index([coachProfileId, markedAt])
   @@index([athleteProfileId, markedAt])
+}
+
+model Payment {
+  id                       String                  @id @default(uuid()) @db.Uuid
+  coachProfileId           String                  @db.Uuid
+  athleteUserId            String?                 @db.Uuid
+  athleteProfileId         String?                 @db.Uuid
+  coachAthleteConnectionId String?                 @db.Uuid
+  coachQuestId             String?                 @db.Uuid
+  questParticipantId       String?                 @db.Uuid
+  amount                   Decimal                 @db.Decimal(14, 0)
+  currencyCode             String                  @default("IRR")
+  status                   PaymentStatus           @default(PENDING)
+  dueAt                    DateTime?
+  settledAt                DateTime?
+  cancelledAt              DateTime?
+  statusUpdatedAt          DateTime?
+  note                     String?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  deletedAt                DateTime?
+  coachProfile             CoachProfile            @relation(fields: [coachProfileId], references: [id], onDelete: Restrict)
+  athleteUser              User?                   @relation("PaymentAthleteUser", fields: [athleteUserId], references: [id], onDelete: SetNull)
+  athleteProfile           AthleteProfile?         @relation(fields: [athleteProfileId], references: [id], onDelete: SetNull)
+  coachAthleteConnection   CoachAthleteConnection? @relation(fields: [coachAthleteConnectionId], references: [id], onDelete: SetNull)
+  coachQuest               CoachQuest?             @relation(fields: [coachQuestId], references: [id], onDelete: SetNull)
+  questParticipant         QuestParticipant?       @relation(fields: [questParticipantId], references: [id], onDelete: SetNull)
+
+  @@index([coachProfileId])
+  @@index([coachProfileId, status])
+  @@index([coachProfileId, dueAt])
+  @@index([athleteUserId])
+  @@index([athleteUserId, status])
+  @@index([athleteProfileId])
+  @@index([athleteProfileId, status])
+  @@index([coachAthleteConnectionId])
+  @@index([coachQuestId])
+  @@index([questParticipantId])
+  @@index([status])
+  @@index([dueAt])
+  @@index([createdAt])
+  @@index([deletedAt])
 }
 
 model AuditLog {
