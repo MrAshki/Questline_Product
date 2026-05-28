@@ -39,11 +39,11 @@ type VisualIconName =
 type Tone = "accent" | "success" | "warning" | "danger" | "neutral";
 
 const verificationStatusLabels: Partial<Record<VerificationStatus, string>> = {
-  DRAFT: "ØªÚ©Ù…ÛŒÙ„ Ù†Ø´Ø¯Ù‡",
-  PENDING_REVIEW: "Ø¯Ø± Ø§Ù†ØªØ¸Ø§Ø± Ø¨Ø±Ø±Ø³ÛŒ",
-  NEEDS_MORE_INFO: "Ù†ÛŒØ§Ø² Ø¨Ù‡ ØªÚ©Ù…ÛŒÙ„",
-  REJECTED: "Ø±Ø¯ Ø´Ø¯Ù‡",
-  SUSPENDED: "ØªØ¹Ù„ÛŒÙ‚ Ø´Ø¯Ù‡"
+  DRAFT: "تکمیل نشده",
+  PENDING_REVIEW: "در انتظار بررسی",
+  NEEDS_MORE_INFO: "نیاز به تکمیل",
+  REJECTED: "رد شده",
+  SUSPENDED: "تعلیق شده"
 };
 
 const renewalAlertCopy: Record<
@@ -51,35 +51,35 @@ const renewalAlertCopy: Record<
   { title: string; description: string }
 > = {
   ACCESS_LIMITED: {
-    title: "Ø¯Ø³ØªØ±Ø³ÛŒ Ù…Ø­Ø¯ÙˆØ¯ Ø´Ø¯Ù‡",
-    description: "ÛŒÚ© Ø±Ø§Ø¨Ø·Ù‡ ÙØ¹Ø§Ù„ Ù…Ø­Ø¯ÙˆØ¯ÛŒØª Ø¯Ø³ØªØ±Ø³ÛŒ Ø¯Ø§Ø±Ø¯."
+    title: "دسترسی محدود شده",
+    description: "یک رابطه فعال محدودیت دسترسی دارد."
   },
   ACCESS_ENDED: {
-    title: "Ø¯Ø³ØªØ±Ø³ÛŒ Ù¾Ø§ÛŒØ§Ù† ÛŒØ§ÙØªÙ‡",
-    description: "Ø¯Ø³ØªØ±Ø³ÛŒ ÛŒÚ© Ø±Ø§Ø¨Ø·Ù‡ ÙØ¹Ø§Ù„ Ù¾Ø§ÛŒØ§Ù† ÛŒØ§ÙØªÙ‡ Ø§Ø³Øª."
+    title: "دسترسی پایان یافته",
+    description: "دسترسی یک رابطه فعال پایان یافته است."
   },
   RENEWAL_REQUIRED: {
-    title: "ØªÙ…Ø¯ÛŒØ¯ Ù„Ø§Ø²Ù… Ø§Ø³Øª",
-    description: "ÛŒÚ© Ø±Ø§Ø¨Ø·Ù‡ ÙØ¹Ø§Ù„ Ù†ÛŒØ§Ø² Ø¨Ù‡ ØªÙ…Ø¯ÛŒØ¯ Ø¯Ø§Ø±Ø¯."
+    title: "تمدید لازم است",
+    description: "یک رابطه فعال نیاز به تمدید دارد."
   },
   NEAR_END: {
-    title: "Ù†Ø²Ø¯ÛŒÚ© Ù¾Ø§ÛŒØ§Ù† Ø¯ÙˆØ±Ù‡",
-    description: "ÛŒÚ© Ø¨Ø³ØªÙ‡ ÛŒØ§ Ø¯ÙˆØ±Ù‡ Ø¨Ù‡ Ù¾Ø§ÛŒØ§Ù† Ù†Ø²Ø¯ÛŒÚ© Ø´Ø¯Ù‡ Ø§Ø³Øª."
+    title: "نزدیک پایان دوره",
+    description: "یک بسته یا دوره به پایان نزدیک شده است."
   },
   PERIOD_ENDED: {
-    title: "Ø¯ÙˆØ±Ù‡ Ù¾Ø§ÛŒØ§Ù† ÛŒØ§ÙØªÙ‡",
-    description: "Ø¯ÙˆØ±Ù‡ ÙØ¹Ù„ÛŒ ÛŒÚ© Ø±Ø§Ø¨Ø·Ù‡ Ø¨Ù‡ Ù¾Ø§ÛŒØ§Ù† Ø±Ø³ÛŒØ¯Ù‡ Ø§Ø³Øª."
+    title: "دوره پایان یافته",
+    description: "دوره فعلی یک رابطه به پایان رسیده است."
   },
   LOW_SESSIONS: {
-    title: "Ø¬Ù„Ø³Ø§Øª Ú©Ù… Ù…Ø§Ù†Ø¯Ù‡",
-    description: "Ø§Ø² Ø¨Ø³ØªÙ‡ ÙˆØ±Ø²Ø´Ú©Ø§Ø± Ø¯Ùˆ Ø¬Ù„Ø³Ù‡ ÛŒØ§ Ú©Ù…ØªØ± Ø¨Ø§Ù‚ÛŒ Ù…Ø§Ù†Ø¯Ù‡ Ø§Ø³Øª."
+    title: "جلسات کم مانده",
+    description: "از بسته ورزشکار دو جلسه یا کمتر باقی مانده است."
   }
 };
 
 const severityLabels: Record<CoachRenewalAlert["severity"], string> = {
-  danger: "ÙÙˆØ±ÛŒ",
-  warning: "Ù†ÛŒØ§Ø²Ù…Ù†Ø¯ ØªÙˆØ¬Ù‡",
-  info: "Ø§Ø·Ù„Ø§Ø¹"
+  danger: "فوری",
+  warning: "نیازمند توجه",
+  info: "اطلاع"
 };
 
 const severityTones: Record<CoachRenewalAlert["severity"], Tone> = {
@@ -96,62 +96,62 @@ const severityCardClasses: Record<CoachRenewalAlert["severity"], string> = {
 
 const todaySessions = [
   {
-    action: "Ø«Ø¨Øª Ø­Ø¶ÙˆØ±",
+    action: "ثبت حضور",
     href: "/coach/attendance",
-    status: "Ø¯Ø± Ø§Ù†ØªØ¸Ø§Ø± Ø­Ø¶ÙˆØ±",
-    time: "Û°Û¸:Û³Û°",
-    title: "ØªÙ…Ø±ÛŒÙ† ØªÚ©Ù†ÛŒÚ© Ø¨Ø§ Ø¢Ø±Ø§Ø¯"
+    status: "در انتظار حضور",
+    time: "۰۸:۳۰",
+    title: "تمرین تکنیک با آراد"
   },
   {
-    action: "Ù…Ø´Ø§Ù‡Ø¯Ù‡",
+    action: "مشاهده",
     href: "/coach/quests",
-    status: "Ø¢Ù…Ø§Ø¯Ù‡ Ø´Ø±ÙˆØ¹",
-    time: "Û±Û²:Û°Û°",
-    title: "Ú©ÙˆØ¦Ø³Øª Ø§Ø³ØªÙ‚Ø§Ù…Øª Ù†Ø§Ø²Ù†ÛŒÙ†"
+    status: "آماده شروع",
+    time: "۱۲:۰۰",
+    title: "کوئست استقامت نازنین"
   },
   {
-    action: "Ø¬Ø²Ø¦ÛŒØ§Øª",
+    action: "جزئیات",
     href: "/coach/calendar",
-    status: "Ø²Ù…Ø§Ù†â€ŒØ¨Ù†Ø¯ÛŒ Ø´Ø¯Ù‡",
-    time: "Û±Û¸:Û±Ûµ",
-    title: "Ø¬Ù„Ø³Ù‡ Ù…Ø±ÙˆØ± Ø¨Ø±Ù†Ø§Ù…Ù‡ Ù‡ÙØªÚ¯ÛŒ"
+    status: "زمان‌بندی شده",
+    time: "۱۸:۱۵",
+    title: "جلسه مرور برنامه هفتگی"
   }
 ];
 
 const fallbackAlerts = [
   {
-    description: "Ø¨Ø±Ø§ÛŒ Ø¬Ù„Ø³Ù‡ ØµØ¨Ø­ØŒ Ø­Ø¶ÙˆØ± Ù‡Ù†ÙˆØ² Ø«Ø¨Øª Ù†Ø´Ø¯Ù‡ Ø§Ø³Øª.",
+    description: "برای جلسه صبح، حضور هنوز ثبت نشده است.",
     href: "/coach/attendance",
     icon: "check" as const,
     tone: "danger" as const,
-    title: "Ø­Ø¶ÙˆØ± Ø«Ø¨Øªâ€ŒÙ†Ø´Ø¯Ù‡"
+    title: "حضور ثبت‌نشده"
   },
   {
-    description: "ÛŒÚ© ØªÙ…Ø¯ÛŒØ¯ ÛŒØ§ Ù¾Ø±Ø¯Ø§Ø®Øª Ù†Ø²Ø¯ÛŒÚ© Ø¨Ù‡ Ù…ÙˆØ¹Ø¯ Ù¾ÛŒÚ¯ÛŒØ±ÛŒ Ø§Ø³Øª.",
+    description: "یک تمدید یا پرداخت نزدیک به موعد پیگیری است.",
     href: "/coach/athletes",
     icon: "clock" as const,
     tone: "warning" as const,
-    title: "Ù‡Ø´Ø¯Ø§Ø± ØªÙ…Ø¯ÛŒØ¯"
+    title: "هشدار تمدید"
   },
   {
-    description: "Ø¯Ø±Ø®ÙˆØ§Ø³Øªâ€ŒÙ‡Ø§ÛŒ Ø¯Ù†Ø¨Ø§Ù„â€ŒÚ©Ø±Ø¯Ù† ÛŒØ§ Ù¾ÛŒÙˆØ³ØªÙ† Ø±Ø§ Ø¨Ø±Ø±Ø³ÛŒ Ú©Ù†.",
+    description: "درخواست‌های دنبال‌کردن یا پیوستن را بررسی کن.",
     href: "/coach/follow-requests",
     icon: "users" as const,
     tone: "accent" as const,
-    title: "Ø¯Ø±Ø®ÙˆØ§Ø³Øªâ€ŒÙ‡Ø§ÛŒ Ø¬Ø¯ÛŒØ¯"
+    title: "درخواست‌های جدید"
   },
   {
-    description: "Ø¨Ø±Ø§ÛŒ Ù„ØºÙˆ Ø¬Ù„Ø³Ù‡ ÛŒØ§ Ù¾ÛŒØ§Ù… Ù…Ù‡Ù…ØŒ Ø§ÛŒÙ† Ø¨Ø®Ø´ Ù…Ø­Ù„ ÛŒØ§Ø¯Ø¢ÙˆØ±ÛŒ Ø§Ø³Øª.",
+    description: "برای لغو جلسه یا پیام مهم، این بخش محل یادآوری است.",
     href: "/coach/operations",
     icon: "message" as const,
     tone: "neutral" as const,
-    title: "Ù¾ÛŒØ§Ù… Ù…Ù‡Ù…"
+    title: "پیام مهم"
   }
 ];
 
 export default function CoachDashboardPage() {
   return (
-    <CoachAppShell title="Ø§Ù…Ø±ÙˆØ²">
+    <CoachAppShell title="امروز">
       <RequireRole allowedRoles={["COACH"]}>
         {({ accessToken, user }) => (
           <CoachDashboardContent accessToken={accessToken} user={user} />
@@ -193,7 +193,7 @@ function CoachDashboardContent({
       setError(
         statusError instanceof Error
           ? statusError.message
-          : "ÙˆØ¶Ø¹ÛŒØª ØªØ§ÛŒÛŒØ¯ Ù…Ø±Ø¨ÛŒ Ø¯Ø±ÛŒØ§ÙØª Ù†Ø´Ø¯."
+          : "وضعیت تایید مربی دریافت نشد."
       );
     } finally {
       setIsLoading(false);
@@ -217,9 +217,9 @@ function CoachDashboardContent({
 
       {!isLoading && error ? (
         <ErrorState
-          action={<Button onClick={() => void loadStatus()}>ØªÙ„Ø§Ø´ Ø¯ÙˆØ¨Ø§Ø±Ù‡</Button>}
+          action={<Button onClick={() => void loadStatus()}>تلاش دوباره</Button>}
           description={error}
-          title="Ø®Ø·Ø§"
+          title="خطا"
         />
       ) : null}
 
@@ -247,25 +247,25 @@ function DashboardHome({
   const [isVerificationModalOpen, setIsVerificationModalOpen] = useState(false);
   const isApproved = status.verification.status === "APPROVED";
   const displayName =
-    status.coachProfile.publicName || user.displayName || "Ù…Ø±Ø¨ÛŒ";
+    status.coachProfile.publicName || user.displayName || "مربی";
   const nextAlert = renewalAlerts[0];
   const priorityAction = isApproved
     ? {
         description: nextAlert
           ? renewalAlertCopy[nextAlert.type].description
-          : "Ø¬Ù„Ø³Ù‡ Ø¨Ø¹Ø¯ÛŒ Ø§Ù…Ø±ÙˆØ² Ø±Ø§ Ù…Ø±ÙˆØ± Ú©Ù† Ùˆ Ø­Ø¶ÙˆØ± Ø±Ø§ Ø¨Ø¹Ø¯ Ø§Ø² Ù¾Ø§ÛŒØ§Ù† Ø«Ø¨Øª Ú©Ù†.",
+          : "جلسه بعدی امروز را مرور کن و حضور را بعد از پایان ثبت کن.",
         href: nextAlert ? `/coach/athletes/${nextAlert.relationshipId}` : "/coach/attendance",
-        label: nextAlert ? "Ù¾ÛŒÚ¯ÛŒØ±ÛŒ Ù‡Ø´Ø¯Ø§Ø±" : "Ø«Ø¨Øª Ø­Ø¶ÙˆØ±",
-        meta: "Ø§Ù‚Ø¯Ø§Ù… Ù¾ÛŒØ´Ù†Ù‡Ø§Ø¯ÛŒ Ø§Ù…Ø±ÙˆØ²",
-        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "Ø¢Ù…Ø§Ø¯Ù‡â€ŒØ³Ø§Ø²ÛŒ Ø¬Ù„Ø³Ù‡ Ø¨Ø¹Ø¯ÛŒ"
+        label: nextAlert ? "پیگیری هشدار" : "ثبت حضور",
+        meta: "اقدام پیشنهادی امروز",
+        title: nextAlert ? renewalAlertCopy[nextAlert.type].title : "آماده‌سازی جلسه بعدی"
       }
     : {
         description:
-          "Ø¨Ø±Ø§ÛŒ Ø¯Ø¹ÙˆØª ÙˆØ±Ø²Ø´Ú©Ø§Ø± Ùˆ Ù…Ø¯ÛŒØ±ÛŒØª Ú©ÙˆØ¦Ø³Øªâ€ŒÙ‡Ø§ØŒ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª Ù…Ø±Ø¨ÛŒ Ø±Ø§ ØªÚ©Ù…ÛŒÙ„ Ú©Ù†.",
+          "برای دعوت ورزشکار و مدیریت کوئست‌ها، احراز هویت مربی را تکمیل کن.",
         href: "/coach/verification",
-        label: "ØªÚ©Ù…ÛŒÙ„ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª",
+        label: "تکمیل احراز هویت",
         meta: getVerificationStatusText(status.verification.status),
-        title: "ÙˆØ¶Ø¹ÛŒØª Ø­Ø³Ø§Ø¨ Ù…Ø±Ø¨ÛŒ"
+        title: "وضعیت حساب مربی"
       };
 
   function handleInviteAction() {
@@ -285,8 +285,8 @@ function DashboardHome({
   return (
     <>
       <TodayHeader
-        subtitle="Ù†Ú¯Ø§Ù‡ÛŒ Ø³Ø±ÛŒØ¹ Ø¨Ù‡ ÙˆØ¶Ø¹ÛŒØª Ø§Ù…Ø±ÙˆØ² Ø´Ù…Ø§"
-        title={`Ø³Ù„Ø§Ù… ${displayName}`}
+        subtitle="نگاهی سریع به وضعیت امروز شما"
+        title={`سلام ${displayName}`}
         verificationStatusText={
           isApproved
             ? undefined
@@ -349,9 +349,9 @@ function TodayHeader({
           <PassiveIconButton
             icon="bell"
             indicator
-            label="Ø§Ø¹Ù„Ø§Ù†â€ŒÙ‡Ø§ØŒ Ù†Ù…Ø§ÛŒØ´ÛŒ"
+            label="اعلان‌ها، نمایشی"
           />
-          <PassiveIconButton icon="calendar" label="ØªÙ‚ÙˆÛŒÙ…ØŒ Ù†Ù…Ø§ÛŒØ´ÛŒ" />
+          <PassiveIconButton icon="calendar" label="تقویم، نمایشی" />
         </div>
       </div>
     </header>
@@ -423,10 +423,10 @@ function TodaySessionsSection() {
     <DashboardSection
       action={
         <Link className="text-ql-meta font-semibold text-action" href="/coach/calendar">
-          ØªÙ‚ÙˆÛŒÙ…
+          تقویم
         </Link>
       }
-      title="Ø¬Ù„Ø³Ø§Øª Ø§Ù…Ø±ÙˆØ²"
+      title="جلسات امروز"
     >
       <Card className="p-0">
         <div className="divide-y divide-border/70">
@@ -465,7 +465,7 @@ function UrgentAlertsSection({ alerts }: { alerts: CoachRenewalAlert[] }) {
   const visibleRenewalAlerts = alerts.slice(0, 2);
 
   return (
-    <DashboardSection title="Ù‡Ø´Ø¯Ø§Ø±Ù‡Ø§ÛŒ ÙÙˆØ±ÛŒ">
+    <DashboardSection title="هشدارهای فوری">
       <div className="grid gap-2.5">
         {fallbackAlerts.slice(0, visibleRenewalAlerts.length ? 2 : 4).map((alert) => (
           <StaticAlertItem alert={alert} key={alert.title} />
@@ -520,7 +520,7 @@ function RenewalAlertItem({ alert }: { alert: CoachRenewalAlert }) {
             <span>{alert.athlete.localDisplayName}</span>
             <span>{alert.sportDiscipline.nameFa}</span>
             {alert.remainingSessions !== null ? (
-              <span>{toPersianNumber(alert.remainingSessions)} Ø¬Ù„Ø³Ù‡ Ø¨Ø§Ù‚ÛŒ Ù…Ø§Ù†Ø¯Ù‡</span>
+              <span>{toPersianNumber(alert.remainingSessions)} جلسه باقی مانده</span>
             ) : null}
           </div>
         </div>
@@ -528,7 +528,7 @@ function RenewalAlertItem({ alert }: { alert: CoachRenewalAlert }) {
           className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-foreground shadow-soft"
           href={`/coach/athletes/${alert.relationshipId}`}
         >
-          Ù¾ÛŒÚ¯ÛŒØ±ÛŒ
+          پیگیری
         </Link>
       </div>
     </Card>
@@ -543,14 +543,14 @@ function QuickActionsSection({
   onInviteAction: () => void;
 }) {
   return (
-    <DashboardSection title="Ø§Ù‚Ø¯Ø§Ù…â€ŒÙ‡Ø§ÛŒ Ø³Ø±ÛŒØ¹">
+    <DashboardSection title="اقدام‌های سریع">
       <div className="grid grid-cols-2 gap-2.5">
         <QuickActionLink
           disabled={!isApproved}
           href={isApproved ? "/coach/quests/new" : undefined}
           icon="plus"
-          label={isApproved ? "Ø´Ø±ÙˆØ¹" : "Ù‚ÙÙ„"}
-          title="Ø³Ø§Ø®Øª Ú©ÙˆØ¦Ø³Øª"
+          label={isApproved ? "شروع" : "قفل"}
+          title="ساخت کوئست"
         />
         <button
           className="rounded-card border border-border bg-surface p-3.5 text-right shadow-surface transition-colors hover:border-action disabled:cursor-not-allowed disabled:opacity-70"
@@ -559,22 +559,22 @@ function QuickActionsSection({
         >
           <QuickActionContent
             icon="users"
-            label={isApproved ? "Ø¯Ø¹ÙˆØª" : "Ù†ÛŒØ§Ø²Ù…Ù†Ø¯ Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª"}
-            title="Ø¯Ø¹ÙˆØª ÙˆØ±Ø²Ø´Ú©Ø§Ø±"
+            label={isApproved ? "دعوت" : "نیازمند احراز هویت"}
+            title="دعوت ورزشکار"
           />
         </button>
         <QuickActionLink
           disabled={!isApproved}
           href={isApproved ? "/coach/calendar" : undefined}
           icon="calendar"
-          label={isApproved ? "Ù†Ù…Ø§ÛŒ Ø±ÙˆØ²" : "Ù‚ÙÙ„"}
-          title="Ù…Ø´Ø§Ù‡Ø¯Ù‡ ØªÙ‚ÙˆÛŒÙ…"
+          label={isApproved ? "نمای روز" : "قفل"}
+          title="مشاهده تقویم"
         />
         <QuickActionLink
           href="/coach/operations"
           icon="file"
-          label="ÙˆØ±ÙˆØ¯"
-          title="Ø¯Ø§Ø´Ø¨ÙˆØ±Ø¯ Ø¹Ù…Ù„ÛŒØ§Øª"
+          label="ورود"
+          title="داشبورد عملیات"
         />
       </div>
     </DashboardSection>
@@ -637,14 +637,14 @@ function VerificationBanner({
   return (
     <Card className="border-warning/25 bg-warning/5 p-4">
       <p className="text-ql-card-title text-foreground">
-        Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª Ù…Ø±Ø¨ÛŒ Ù„Ø§Ø²Ù… Ø§Ø³Øª
+        احراز هویت مربی لازم است
       </p>
       <p className="mt-2 text-ql-body leading-6 text-secondary">
-        Ø¨Ø±Ø§ÛŒ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ø§Ø² Ø§Ù…Ú©Ø§Ù†Ø§Øª Ø¹Ù…Ù„ÛŒØ§ØªÛŒØŒ Ù…Ø¯Ø§Ø±Ú© Ù…Ø±Ø¨ÛŒ Ø¨Ø§ÛŒØ¯ ØªØ§ÛŒÛŒØ¯ Ø´ÙˆØ¯.
+        برای استفاده از امکانات عملیاتی، مدارک مربی باید تایید شود.
       </p>
       {status.verification.reviewReason ? (
         <p className="mt-3 text-ql-body leading-6 text-secondary">
-          Ø¯Ù„ÛŒÙ„ Ø¨Ø±Ø±Ø³ÛŒ: {status.verification.reviewReason}
+          دلیل بررسی: {status.verification.reviewReason}
         </p>
       ) : null}
     </Card>
@@ -662,17 +662,17 @@ function VerificationRequiredModal({
 }) {
   return (
     <Modal
-      description="Ø¨Ø±Ø§ÛŒ Ø¯Ø¹ÙˆØª ÙˆØ±Ø²Ø´Ú©Ø§Ø± Ùˆ Ø§Ø³ØªÙØ§Ø¯Ù‡ Ø§Ø² Ø§Ù…Ú©Ø§Ù†Ø§Øª Ø¹Ù…Ù„ÛŒØ§ØªÛŒØŒ Ø§Ø¨ØªØ¯Ø§ Ù…Ø¯Ø§Ø±Ú© Ùˆ Ø§Ø·Ù„Ø§Ø¹Ø§Øª Ù…Ø±Ø¨ÛŒ Ø±Ø§ ØªÚ©Ù…ÛŒÙ„ Ú©Ù†."
+      description="برای دعوت ورزشکار و استفاده از امکانات عملیاتی، ابتدا مدارک و اطلاعات مربی را تکمیل کن."
       footer={
         <div className="grid grid-cols-2 gap-3">
           <Button variant="secondary" onClick={onClose}>
-            Ø¨Ø¹Ø¯Ø§
+            بعدا
           </Button>
-          <Button onClick={onConfirm}>Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª</Button>
+          <Button onClick={onConfirm}>احراز هویت</Button>
         </div>
       }
       open={open}
-      title="Ø§Ø­Ø±Ø§Ø² Ù‡ÙˆÛŒØª Ù…Ø±Ø¨ÛŒ Ù„Ø§Ø²Ù… Ø§Ø³Øª"
+      title="احراز هویت مربی لازم است"
     />
   );
 }
@@ -769,6 +769,6 @@ function toPersianNumber(value: number) {
 }
 
 function getVerificationStatusText(status: VerificationStatus) {
-  return verificationStatusLabels[status] ?? "ÙˆØ¶Ø¹ÛŒØª Ù†Ø§Ù…Ø´Ø®Øµ";
+  return verificationStatusLabels[status] ?? "وضعیت نامشخص";
 }
 
