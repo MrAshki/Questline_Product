@@ -1,44 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import type { FormEvent, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { RequireRole } from "../../../components/auth";
 import { ProfileAvatar } from "../../../components/profile/ProfileAvatar";
 import { AthleteAppShell } from "../../../components/shells";
 import {
+  Badge,
   Button,
   Card,
   ErrorState,
-  Input,
-  LoadingSkeleton,
-  PageHeader,
-  Toast
+  LoadingSkeleton
 } from "../../../components/ui";
 import {
   getMyAthleteProfile,
-  updateMyAthleteProfile,
   type OwnAthleteProfile,
   type ProfileVisibility,
-  type SafeUser,
-  type UpdateOwnAthleteProfilePayload
+  type SafeUser
 } from "../../../lib/auth-client";
-import { updateStoredUser } from "../../../lib/auth-storage";
 
-type AthleteProfileFormState = {
-  displayName: string;
-  publicName: string;
-  city: string;
-  avatarUrl: string;
-  profileVisibility: ProfileVisibility;
+type ProfileTab = "overview" | "activity" | "privacy";
+
+type ProfileStats = {
+  coaches: number | null;
+  followers: number | null;
+  following: number | null;
+  quests: number | null;
 };
 
-const emptyForm: AthleteProfileFormState = {
-  displayName: "",
-  publicName: "",
-  city: "",
-  avatarUrl: "",
-  profileVisibility: "PRIVATE"
+const athleteStats: ProfileStats = {
+  coaches: null,
+  followers: null,
+  following: null,
+  quests: null
+};
+
+const visibilityLabels: Record<ProfileVisibility, string> = {
+  PRIVATE: "خصوصی",
+  PUBLIC: "عمومی"
 };
 
 export default function AthleteProfilePage() {
@@ -60,40 +59,51 @@ function AthleteProfileContent({
   accessToken: string;
   user: SafeUser;
 }) {
-  const [profile, setProfile] = useState<OwnAthleteProfile | null>(null);
-  const [form, setForm] = useState<AthleteProfileFormState>(emptyForm);
+  const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
   const [error, setError] = useState("");
-  const [formError, setFormError] = useState("");
-  const [success, setSuccess] = useState("");
   const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
+  const [profile, setProfile] = useState<OwnAthleteProfile | null>(null);
+
+  async function loadProfile() {
+    setIsLoading(true);
+    setError("");
+
+    try {
+      setProfile(await getMyAthleteProfile(accessToken));
+    } catch (loadError) {
+      setProfile(null);
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "بارگذاری پروفایل انجام نشد."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   useEffect(() => {
     let isMounted = true;
 
-    async function loadProfile() {
+    async function loadMountedProfile() {
       setIsLoading(true);
       setError("");
 
       try {
         const nextProfile = await getMyAthleteProfile(accessToken);
 
-        if (!isMounted) {
-          return;
+        if (isMounted) {
+          setProfile(nextProfile);
         }
-
-        setProfile(nextProfile);
-        setForm(readFormFromProfile(nextProfile));
       } catch (loadError) {
-        if (!isMounted) {
-          return;
+        if (isMounted) {
+          setProfile(null);
+          setError(
+            loadError instanceof Error
+              ? loadError.message
+              : "بارگذاری پروفایل انجام نشد."
+          );
         }
-
-        setError(
-          loadError instanceof Error
-            ? loadError.message
-            : "بارگذاری پروفایل انجام نشد."
-        );
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -101,307 +111,309 @@ function AthleteProfileContent({
       }
     }
 
-    void loadProfile();
+    void loadMountedProfile();
 
     return () => {
       isMounted = false;
     };
   }, [accessToken]);
 
-  function updateField(field: keyof AthleteProfileFormState, value: string) {
-    setForm((current) => ({ ...current, [field]: value }));
-    setFormError("");
-    setSuccess("");
-  }
-
-  function updateVisibility(profileVisibility: ProfileVisibility) {
-    setForm((current) => ({ ...current, profileVisibility }));
-    setFormError("");
-    setSuccess("");
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    const validationError = validateForm(form);
-
-    if (validationError) {
-      setFormError(validationError);
-      setSuccess("");
-      return;
-    }
-
-    setIsSaving(true);
-    setFormError("");
-    setSuccess("");
-
-    try {
-      const updatedProfile = await updateMyAthleteProfile(
-        accessToken,
-        buildPayload(form)
-      );
-
-      setProfile(updatedProfile);
-      setForm(readFormFromProfile(updatedProfile));
-      updateStoredUser({
-        ...user,
-        displayName: updatedProfile.displayName,
-        avatarUrl: updatedProfile.avatarUrl
-      });
-      setSuccess("پروفایل ورزشکار به‌روزرسانی شد.");
-    } catch (saveError) {
-      setFormError(
-        saveError instanceof Error
-          ? saveError.message
-          : "ذخیره پروفایل انجام نشد."
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  }
-
-  const previewName =
-    form.publicName.trim() ||
-    form.displayName.trim() ||
-    profile?.publicName ||
-    "ورزشکار";
-
   return (
-    <div className="flex flex-1 flex-col gap-4" dir="rtl">
-      <PageHeader
-        action={
-          <Link
-            className="inline-flex min-h-10 items-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-secondary shadow-soft"
-            href="/athlete/dashboard"
-          >
-            بازگشت
-          </Link>
-        }
-        description="اطلاعات عمومی و تصویر پروفایل خود را مدیریت کن."
-        title="پروفایل ورزشکار"
-      />
-
-      {success ? (
-        <Toast description={success} title="ذخیره شد" tone="success" />
-      ) : null}
-      {formError ? (
-        <Toast description={formError} title="خطا" tone="danger" />
-      ) : null}
-
+    <div className="flex flex-1 flex-col gap-3" dir="rtl">
       {isLoading ? <ProfileLoadingState /> : null}
 
-      {!isLoading && error ? (
+      {!isLoading && (error || !profile) ? (
         <ErrorState
-          action={
-            <Button onClick={() => window.location.reload()}>تلاش دوباره</Button>
-          }
-          description={error}
+          action={<Button onClick={() => void loadProfile()}>تلاش دوباره</Button>}
+          description={error || "پروفایل ورزشکار در دسترس نیست."}
           title="خطا در بارگذاری"
         />
       ) : null}
 
       {!isLoading && !error && profile ? (
-        <form className="grid gap-4" onSubmit={(event) => void handleSubmit(event)}>
-          <Card className="p-4">
-            <div className="flex items-center gap-4">
-              <ProfileAvatar
-                avatarUrl={form.avatarUrl}
-                imageAlt="تصویر پروفایل ورزشکار"
-                name={previewName}
-                size="lg"
-              />
-              <div className="min-w-0 text-right">
-                <p className="truncate font-heading text-ql-card-title text-foreground">
-                  {previewName}
-                </p>
-                <p className="mt-1 text-ql-body text-secondary">
-                  پیش‌نمایش تصویر پروفایل
-                </p>
-              </div>
-            </div>
-
-            <Field
-              hint="آدرس تصویر می‌تواند https://... یا مسیر داخلی /... باشد."
-              label="آدرس تصویر"
-            >
-              <Input
-                dir="ltr"
-                maxLength={500}
-                placeholder="https://example.com/avatar.jpg"
-                value={form.avatarUrl}
-                onChange={(event) => updateField("avatarUrl", event.target.value)}
-              />
-            </Field>
-          </Card>
-
-          <Card className="grid gap-4 p-4">
-            <div className="grid gap-3">
-              <Field label="نام نمایشی">
-                <Input
-                  maxLength={80}
-                  value={form.displayName}
-                  onChange={(event) =>
-                    updateField("displayName", event.target.value)
-                  }
-                />
-              </Field>
-              <Field label="نام عمومی">
-                <Input
-                  maxLength={80}
-                  value={form.publicName}
-                  onChange={(event) =>
-                    updateField("publicName", event.target.value)
-                  }
-                />
-              </Field>
-              <Field label="شهر">
-                <Input
-                  maxLength={80}
-                  value={form.city}
-                  onChange={(event) => updateField("city", event.target.value)}
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-2">
-              <p className="text-ql-body font-medium text-foreground">
-                وضعیت نمایش پروفایل
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <VisibilityButton
-                  active={form.profileVisibility === "PUBLIC"}
-                  description="عمومی: اطلاعات غیرحساس پروفایل دیده می‌شود."
-                  label="عمومی"
-                  onClick={() => updateVisibility("PUBLIC")}
-                />
-                <VisibilityButton
-                  active={form.profileVisibility === "PRIVATE"}
-                  description="خصوصی: فقط پیش‌نمایش محدود دیده می‌شود."
-                  label="خصوصی"
-                  onClick={() => updateVisibility("PRIVATE")}
-                />
-              </div>
-            </div>
-
-            <Button className="w-full" disabled={isSaving} type="submit">
-              {isSaving ? "در حال ذخیره..." : "ذخیره پروفایل"}
-            </Button>
-          </Card>
-        </form>
+        <ProfileHub
+          activeTab={activeTab}
+          profile={profile}
+          stats={athleteStats}
+          user={user}
+          onTabChange={setActiveTab}
+        />
       ) : null}
     </div>
   );
 }
 
-function Field({
-  children,
-  hint,
-  label
+function ProfileHub({
+  activeTab,
+  onTabChange,
+  profile,
+  stats,
+  user
 }: {
-  children: ReactNode;
-  hint?: string;
-  label: string;
+  activeTab: ProfileTab;
+  onTabChange: (tab: ProfileTab) => void;
+  profile: OwnAthleteProfile;
+  stats: ProfileStats;
+  user: SafeUser;
 }) {
+  const displayName = readDisplayName(profile, user);
+  const city = profile.city?.trim() || "شهر ثبت نشده";
+  const sportSummary = "رشته ثبت نشده";
+  const bio =
+    "معرفی کوتاه، هدف تمرینی و تمرکز ورزشی ورزشکار بعدا تکمیل می‌شود.";
+
   return (
-    <label className="mt-4 grid gap-2">
-      <span className="text-ql-body font-medium text-foreground">{label}</span>
-      {children}
-      {hint ? <span className="text-ql-meta text-secondary">{hint}</span> : null}
-    </label>
+    <>
+      <section className="grid gap-3 border-b border-border/70 pb-3">
+        <div className="flex items-center gap-4">
+          <div className="relative shrink-0">
+            <ProfileAvatar
+              avatarUrl={profile.avatarUrl || user.avatarUrl}
+              imageAlt="تصویر پروفایل ورزشکار"
+              name={displayName}
+              size="lg"
+            />
+          </div>
+
+          <StatsRow stats={stats} />
+        </div>
+
+        <div className="grid gap-2 text-right">
+          <div className="flex flex-wrap items-center justify-start gap-2">
+            <h1 className="min-w-0 flex-1 truncate font-heading text-lg font-bold text-foreground">
+              {displayName}
+            </h1>
+            <Badge className="shrink-0" tone="accent">
+              ورزشکار
+            </Badge>
+            <Badge
+              className="shrink-0"
+              tone={profile.profileVisibility === "PUBLIC" ? "success" : "neutral"}
+            >
+              {visibilityLabels[profile.profileVisibility]}
+            </Badge>
+          </div>
+          <p className="truncate text-ql-body text-secondary">
+            {city} · {sportSummary}
+          </p>
+          <p className="line-clamp-2 text-ql-body leading-6 text-secondary">
+            {bio}
+          </p>
+          <div className="flex justify-end">
+            <InlineLink href="/athlete/settings">ویرایش / تنظیمات</InlineLink>
+          </div>
+        </div>
+      </section>
+
+      <ProfileTabs activeTab={activeTab} onTabChange={onTabChange} />
+      <ProfileTabPanel
+        activeTab={activeTab}
+        city={city}
+        profile={profile}
+        sportSummary={sportSummary}
+        stats={stats}
+      />
+    </>
   );
 }
 
-function VisibilityButton({
-  active,
-  description,
-  label,
-  onClick
+function StatsRow({ stats }: { stats: ProfileStats }) {
+  return (
+    <div className="grid min-w-0 flex-1 grid-cols-4 gap-1">
+      <StatItem label="کوئست‌ها" value={stats.quests} />
+      <StatItem label="دنبال‌کننده" value={stats.followers} />
+      <StatItem label="دنبال‌شونده" value={stats.following} />
+      <StatItem label="مربی فعال" value={stats.coaches} />
+    </div>
+  );
+}
+
+function StatItem({ label, value }: { label: string; value: number | null }) {
+  return (
+    <div className="min-w-0 px-0.5 py-1 text-center">
+      <p
+        className="font-heading text-base font-bold text-foreground"
+        dir={value === null ? "rtl" : "ltr"}
+      >
+        {value === null ? "-" : toPersianNumber(value)}
+      </p>
+      <p className="mt-0.5 truncate text-[10px] font-semibold leading-4 text-secondary">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function ProfileTabs({
+  activeTab,
+  onTabChange
 }: {
-  active: boolean;
-  description: string;
-  label: string;
-  onClick: () => void;
+  activeTab: ProfileTab;
+  onTabChange: (tab: ProfileTab) => void;
+}) {
+  const tabs: Array<{ value: ProfileTab; label: string }> = [
+    { value: "overview", label: "نمای کلی" },
+    { value: "activity", label: "فعالیت" },
+    { value: "privacy", label: "حریم خصوصی" }
+  ];
+
+  return (
+    <div className="grid grid-cols-3 border-b border-border/80" role="tablist">
+      {tabs.map((tab) => (
+        <button
+          aria-selected={activeTab === tab.value}
+          className="relative min-h-10 text-ql-meta font-semibold text-secondary transition-colors aria-selected:text-foreground"
+          key={tab.value}
+          role="tab"
+          type="button"
+          onClick={() => onTabChange(tab.value)}
+        >
+          {tab.label}
+          {activeTab === tab.value ? (
+            <span className="absolute inset-x-4 bottom-0 h-0.5 rounded-full bg-accent" />
+          ) : null}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ProfileTabPanel({
+  activeTab,
+  city,
+  profile,
+  sportSummary,
+  stats
+}: {
+  activeTab: ProfileTab;
+  city: string;
+  profile: OwnAthleteProfile;
+  sportSummary: string;
+  stats: ProfileStats;
+}) {
+  if (activeTab === "activity") {
+    return (
+      <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3">
+        <SectionHeader
+          action={<InlineLink href="/athlete/quests">کوئست‌ها</InlineLink>}
+          title="کوئست‌ها / فعالیت"
+        />
+        <InfoRow
+          label="کوئست‌ها"
+          value={
+            stats.quests === null
+              ? "آمار کوئست‌ها فعلا نمایشی است."
+              : `${toPersianNumber(stats.quests)} مورد ثبت شده`
+          }
+        />
+        <InfoRow
+          label="جلسات"
+          value="جلسات اخیر و تقویم تمرین از مسیرهای جداگانه قابل مشاهده است."
+        />
+        <InfoRow
+          label="حضور"
+          value="خلاصه حضور پس از ثبت جلسه‌ها کامل می‌شود."
+        />
+      </Card>
+    );
+  }
+
+  if (activeTab === "privacy") {
+    return (
+      <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3">
+        <SectionHeader
+          action={<InlineLink href="/athlete/settings">تنظیمات</InlineLink>}
+          title="تنظیمات / حریم خصوصی"
+        />
+        <InfoRow
+          label="نمایش"
+          value={visibilityLabels[profile.profileVisibility]}
+        />
+        <InfoRow
+          label="ایمنی"
+          value="اطلاعات حساس و داده‌های خصوصی در پروفایل عمومی نمایش داده نمی‌شود."
+        />
+        <InfoRow
+          label="ویرایش"
+          value="ویرایش اطلاعات پروفایل از تنظیمات ورزشکار مدیریت می‌شود."
+        />
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="grid gap-3 rounded-[1.25rem] border-border/80 p-3">
+      <SectionHeader title="نمای کلی پروفایل" />
+      <InfoRow label="رشته‌ها" value={sportSummary} />
+      <InfoRow label="شهر" value={city} />
+      <InfoRow
+        label="هدف تمرین"
+        value="هدف تمرینی و تمرکز ورزشی فعلا به شکل خلاصه و نمایشی نگهداری می‌شود."
+      />
+      <InfoRow
+        label="پیشرفت"
+        value="نشان و سطح فعلا جایگاه نمایشی دارد و منطق واقعی امتیازدهی فعال نیست."
+      />
+    </Card>
+  );
+}
+
+function SectionHeader({
+  action,
+  title
+}: {
+  action?: ReactNode;
+  title: string;
 }) {
   return (
-    <button
-      className="min-h-[5.75rem] rounded-card border border-border bg-surface-soft p-3 text-right transition-colors data-[active=true]:border-action data-[active=true]:bg-action/5"
-      data-active={active}
-      type="button"
-      onClick={onClick}
+    <div className="flex items-center justify-between gap-3">
+      {action ? <div className="shrink-0">{action}</div> : <span />}
+      <h2 className="text-ql-body font-bold text-foreground">{title}</h2>
+    </div>
+  );
+}
+
+function InfoRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-start justify-between gap-3 border-t border-border/70 pt-2 first:border-t-0 first:pt-0">
+      <p className="max-w-[70%] text-left text-ql-body leading-6 text-secondary">
+        {value}
+      </p>
+      <p className="shrink-0 text-ql-meta font-semibold text-muted">{label}</p>
+    </div>
+  );
+}
+
+function InlineLink({ children, href }: { children: ReactNode; href: string }) {
+  return (
+    <Link
+      className="inline-flex min-h-8 items-center rounded-control border border-border bg-surface px-3 text-ql-meta font-semibold text-secondary"
+      href={href}
     >
-      <span className="block text-ql-card-title text-foreground">{label}</span>
-      <span className="mt-1 block text-ql-meta leading-5 text-secondary">
-        {description}
-      </span>
-    </button>
+      {children}
+    </Link>
   );
 }
 
 function ProfileLoadingState() {
   return (
     <div className="grid gap-4">
-      <LoadingSkeleton className="h-40 w-full" />
-      <LoadingSkeleton className="h-72 w-full" />
+      <LoadingSkeleton className="h-48 w-full" />
+      <LoadingSkeleton className="h-10 w-full" />
+      <LoadingSkeleton className="h-28 w-full" />
     </div>
   );
 }
 
-function readFormFromProfile(
-  profile: OwnAthleteProfile
-): AthleteProfileFormState {
-  return {
-    displayName: profile.displayName ?? "",
-    publicName: profile.publicName ?? "",
-    city: profile.city ?? "",
-    avatarUrl: profile.avatarUrl ?? "",
-    profileVisibility: profile.profileVisibility
-  };
+function readDisplayName(profile: OwnAthleteProfile, user: SafeUser) {
+  return (
+    profile.publicName?.trim() ||
+    profile.displayName?.trim() ||
+    user.displayName?.trim() ||
+    "ورزشکار QuestLine"
+  );
 }
 
-function buildPayload(
-  form: AthleteProfileFormState
-): UpdateOwnAthleteProfilePayload {
-  return {
-    displayName: normalizeNullableText(form.displayName),
-    publicName: normalizeNullableText(form.publicName),
-    city: normalizeNullableText(form.city),
-    avatarUrl: normalizeNullableText(form.avatarUrl),
-    profileVisibility: form.profileVisibility
-  };
-}
-
-function normalizeNullableText(value: string) {
-  const trimmed = value.trim();
-
-  return trimmed || null;
-}
-
-function validateForm(form: AthleteProfileFormState) {
-  if (form.displayName.length > 80) {
-    return "نام نمایشی باید حداکثر ۸۰ کاراکتر باشد.";
-  }
-
-  if (form.publicName.length > 80) {
-    return "نام عمومی باید حداکثر ۸۰ کاراکتر باشد.";
-  }
-
-  if (form.city.length > 80) {
-    return "شهر باید حداکثر ۸۰ کاراکتر باشد.";
-  }
-
-  const avatarUrl = form.avatarUrl.trim();
-
-  if (form.avatarUrl.length > 500) {
-    return "آدرس تصویر باید حداکثر ۵۰۰ کاراکتر باشد.";
-  }
-
-  if (
-    avatarUrl &&
-    !avatarUrl.startsWith("https://") &&
-    !/^\/(?!\/)/.test(avatarUrl)
-  ) {
-    return "آدرس تصویر باید با https:// یا / شروع شود.";
-  }
-
-  return "";
+function toPersianNumber(value: number) {
+  return new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(value);
 }

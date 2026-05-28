@@ -187,7 +187,8 @@ export function AthleteAppShell({
       bottomNav={<AthleteBottomNav />}
       fallbackName="ورزشکار QuestLine"
       maxWidth="mobile"
-      settingsHref="/athlete/profile"
+      reserveBottomNavSpace
+      settingsHref="/athlete/settings"
       status={status}
       title={title}
       {...props}
