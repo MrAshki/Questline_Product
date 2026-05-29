@@ -27,3 +27,9 @@ ui-foundation-polish-review.md
 ~$*.xlsx
 ~$*.ppt
 ~$*.pptx
+
+# Graphify generated graph output
+graphify-out/
+
+# Obsidian local settings inside project memory
+Questline_memory/.obsidian/
