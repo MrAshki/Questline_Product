@@ -20,21 +20,21 @@ Index product and architecture decisions that are explicitly documented or clear
 
 ## Documented Decisions
 
-- [[MVP Scope]]: QuestLine MVP includes auth, role selection, coach verification, admin review, coach-athlete relationships, athlete management, sessions, attendance, simple payments, basic messaging, coach dashboard, athlete dashboard, and PWA-ready web app.
+- MVP scope: QuestLine MVP includes auth, role selection, coach verification, admin review, coach-athlete relationships, athlete management, sessions, attendance, simple payments, basic messaging, coach dashboard, athlete dashboard, and PWA-ready web app.
 - [[Out Of MVP]]: QP, Wallet, Cash-out, Marketplace, Guild/Anjoman, Group Quest, Guild Bank, Event Vault, ML, Wearables, native Android, native iOS, and public social feed are out of MVP.
-- [[Persian First UI]]: UI is Persian-first, RTL-ready, mobile-first, premium, clean, operational, and trustworthy.
-- [[Operations Before Decoration]]: Product UX prioritizes current status, next action, locked reason, and user task.
-- [[Simple Payments]]: backend foundation is present/source-backed; frontend/product completion remains incomplete.
-- [[Coach Dashboard Gating]]: dashboard is visible before approval; sensitive operational actions are gated behind verification CTA.
-- [[Public Quest]] and [[Private Quest]]: Quest system distinguishes public and private quest flows.
-- [[Quest Draft Publish Gate]]: Planned sessions must be created before quest publish, per taskline.
-- [[Follow Is Not Chat Permission]]: Messaging should remain consent-based; follow does not imply chat permission.
-- [[AuthShell]]: Auth pages use a separate auth layout without app navigation.
+- Persian-first UI: UI is Persian-first, RTL-ready, mobile-first, premium, clean, operational, and trustworthy.
+- Operations before decoration: Product UX prioritizes current status, next action, locked reason, and user task.
+- [[Payments]]: backend foundation is present/source-backed; frontend/product completion remains incomplete.
+- [[Coach Dashboard]] gating: dashboard is visible before approval; sensitive operational actions are gated behind verification CTA.
+- [[Quest System]] distinguishes public and private quest flows.
+- Quest draft publish gate: Planned sessions must be created before quest publish, per taskline.
+- Follow is not chat permission: Messaging should remain consent-based; follow does not imply chat permission.
+- `AuthShell`: Auth pages use a separate auth layout without app navigation.
 
 ## Implementation Decisions Observed
 
-- [[NestJS Modules]] are organized around domain features: auth, verification, admin review, athletes, quests, sessions, attendance, calendar, payments, follows, profiles, sport disciplines.
-- [[Prisma Data Model]] models relationship, quest, attendance, calendar, payment, verification, and profile domains separately.
+- NestJS modules are organized around domain features: auth, verification, admin review, athletes, quests, sessions, attendance, calendar, payments, follows, profiles, sport disciplines.
+- Prisma data model maps relationship, quest, attendance, calendar, payment, verification, and profile domains separately.
 - [[Payment Activation]] review work syncs payment status with quest participant state.
 - [[Calendar]] and attendance eligibility use active participants with paid/waived payment status in review/source evidence.
 - [[Frontend Routes Map]] uses the actual `apps/web/app` route source.

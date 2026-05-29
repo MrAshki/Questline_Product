@@ -23,19 +23,19 @@ Map the NestJS backend modules, controller surfaces, and source-backed rule boun
 
 - [[Auth]]: `AuthModule`
   - API: `POST /auth/register`, `POST /auth/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout`, `POST /auth/select-role`
-  - Connects [[User]], [[User Session]], [[Refresh Token]], [[Role Selection]].
+  - Connects user identity, user sessions, refresh tokens, and [[Role Selection]].
 
 - [[Coach Verification]]: `CoachVerificationModule`
   - API: `GET /coach/verification/status`, `POST /coach/verification`
-  - Connects [[Coach Profile]], [[Coach Verification Document]], [[Sport Discipline Approval]].
+  - Connects [[Coach Profile]], verification documents, and sport discipline approvals.
 
 - [[Admin Review]]: `AdminCoachVerificationsModule`
   - API: `GET /admin/coach-verifications`, `GET /admin/coach-verifications/:id`, `POST /admin/coach-verifications/:id/review`
-  - Connects [[Coach Verification]], [[Coach Sport Discipline Approval]], [[Audit Logs]].
+  - Connects [[Coach Verification]], sport discipline approvals, and audit logs.
 
 - [[Coach Athletes]]: `CoachAthletesModule`
   - API: `GET /coach/athletes`, `POST /coach/athletes`, `GET /coach/athletes/:id`, `PATCH /coach/athletes/:id`, `DELETE /coach/athletes/:id`
-  - Connects [[Coach-athlete Relationship]], [[Athlete Management]], [[Renewal Alerts]].
+  - Connects [[Coach-athlete Relationship]], [[Coach Athletes]], and renewal alerts.
 
 - [[Athlete Invites]]: `AthleteInvitesModule`
   - API: `GET /athlete/invites`, `POST /athlete/invites/:id/respond`
@@ -48,7 +48,7 @@ Map the NestJS backend modules, controller surfaces, and source-backed rule boun
 - [[Quest System]]: `CoachQuestsModule`, `AthleteQuestsModule`
   - Coach APIs: list/create/update/detail, publish/close/cancel, participant list/create/activate/cancel.
   - Athlete APIs: `GET /athlete/quests`, `GET /athlete/quests/:questId`, `POST /athlete/quests/:questId/terms`, `POST /athlete/quests/:questId/checkout`
-  - Connects [[Public Quest]], [[Private Quest]], [[Quest Participants]], [[Payment Activation]].
+  - Connects public/private quest behavior, quest participants, and [[Payment Activation]].
 
 - [[Sessions]]: `CoachSessionsModule`, `AthleteSessionsModule`
   - Coach private session APIs: list/create/detail/status update.
@@ -58,19 +58,19 @@ Map the NestJS backend modules, controller surfaces, and source-backed rule boun
 
 - [[Attendance]]: `AttendanceModule`
   - API: `POST /sessions/:sessionId/attendance`, `GET /sessions/:sessionId/attendance`, `GET /coach/attendance`
-  - Connects [[Training Session]], [[Attendance Record]], [[Quest Session Attendance]].
+  - Connects training sessions, attendance records, and quest session attendance.
 
 - [[Calendar]]: `CalendarModule`
   - API: `GET /coach/calendar`, `GET /athlete/calendar`
-  - Connects [[Calendar Event]], [[Quest Sessions]], [[Sessions]], [[Attendance]].
+  - Connects calendar events, [[Quest Sessions]], [[Sessions]], and [[Attendance]].
 
-- [[Simple Payments]]: `PaymentsModule`
+- [[Payments]]: `PaymentsModule`
   - API: `POST /coach/payments`, `GET /coach/payments`, `GET /athlete/payments`, `GET /payments/:id`, `POST /athlete/payments/:id/placeholder-result`, `PATCH /coach/payments/:id/status`
-  - Connects [[Athlete Payments]], [[Coach Payments]], [[Payment Activation]], [[Quest Enrollment]].
+  - Connects athlete/coach payment surfaces, [[Payment Activation]], and [[Quest Enrollment]].
 
 - [[Follow System]]: `FollowsModule`
   - API: request/accept/reject/delete follows, plus following/followers/follows lists.
-  - Connects [[Coach Profile]], [[Athlete Profile]], and future [[Messaging]] consent boundaries.
+  - Connects [[Coach Profile]], [[Athlete Profile]], and future [[Messaging Architecture]] consent boundaries.
 
 - [[Profiles]]: `ProfilesModule`
   - API: profile visibility, user preview, coach/athlete own profile get/update, public coach profile.
@@ -82,9 +82,9 @@ Map the NestJS backend modules, controller surfaces, and source-backed rule boun
 
 - [[Renewal Alerts]]: `CoachRenewalAlertsModule`
   - API: `GET /coach/renewal-alerts`
-  - Connects [[Renewal Alerts]], [[Coach Dashboard]], [[Coach Athletes]].
+  - Connects renewal alerts, [[Coach Dashboard]], and [[Coach Athletes]].
 
-- [[Health]]: `HealthController`
+- Health endpoint: `HealthController`
   - API: `GET /health`
 
 ## Backend Rule Signals

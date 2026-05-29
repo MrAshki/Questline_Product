@@ -34,6 +34,7 @@ updated: 2026-05-29
 ## Product Areas
 
 - [[Admin User Management]]
+- [[Admin Settings]]
 - [[Auth]]
 - [[Role Selection]]
 - [[Calendar]]
@@ -61,25 +62,37 @@ updated: 2026-05-29
 - [[Messaging Architecture]]
 - [[Out Of MVP]]
 
+## Profiles / Relationships
+
+- [[Profiles]]
+- [[Coach Profile]]
+- [[Athlete Profile]]
+- [[Profile Privacy]]
+- [[Follow System]]
+- [[Coach Follow Requests]]
+- [[Athlete Invites]]
+- [[Relationship Setup]]
+- [[Coach Athletes]]
+- [[Avatar Navigation]]
+
 ## Review And Scope Guardrails
 
 - [[Needs Review]]
 - [[Next Task]]
 - [[Role Access Review]]
 - [[Future Enum Placeholders]]
-- [[Group Quest]]
 - [[Avatar Navigation]]
 
 ## Hydrated Concept Pages
 
 - [[Admin User Management]] - admin coach verification review and broader admin gaps
+- [[Admin Settings]] - guarded admin settings route that remains partial
 - [[Auth]] - login, registration, sessions, refresh/logout, and current-user identity
 - [[Register]] - tokenless account creation route that returns users to login
 - [[Login]] - session creation and role-based routing
 - [[Role Selection]] - post-auth coach or athlete assignment and routing
 - [[Calendar]] - coach/athlete calendar, quest sessions, visibility, attendance summaries
 - [[Payments]] - split backend/frontend MVP status
-- [[PaymentsModule]] - backend payment module/controller/service surface
 - [[Quest System]] - public/private quests, publish gate, participants, sessions, payment activation
 - [[Quest Creation]] - coach quest draft creation, visibility, publish gate, and session planning
 - [[Quest Enrollment]] - athlete visibility, terms acceptance, checkout, and activation flow
@@ -88,6 +101,15 @@ updated: 2026-05-29
 - [[Athlete Dashboard]] - athlete home status, quests, calendar, payment/message gaps
 - [[Coach Verification]] - coach submission, admin review, discipline decisions, and sensitive action gating
 - [[Coach-athlete Relationship]] - invites, setup, sessions, renewals, payments, and access
+- [[Profiles]] - parent profile surface for coach/athlete profiles, privacy, follows, and avatars
+- [[Coach Profile]] - coach trust/professional profile surface
+- [[Athlete Profile]] - athlete owner and coach-preview profile surface
+- [[Profile Privacy]] - public/private visibility and limited preview boundaries
+- [[Follow System]] - social-adjacent follow request behavior without public feed scope
+- [[Coach Follow Requests]] - coach review surface for pending athlete follow requests
+- [[Athlete Invites]] - athlete response flow for coach invitations
+- [[Relationship Setup]] - pending athlete setup flow before relationship activation
+- [[Coach Athletes]] - coach-side athlete relationship management surface
 - [[Sessions]] - coach sessions, athlete sessions, quest sessions, calendar linkage, and attendance gating
 - [[Messaging Architecture]] - MVP-scoped messaging architecture that remains Needs Review
 - [[Out Of MVP]] - central scope guardrail for future concepts

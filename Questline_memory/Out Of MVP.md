@@ -21,19 +21,19 @@ Current QuestLine memory and project instructions keep the MVP focused on auth, 
 
 The following concepts are out of MVP:
 
-- [[QP]]
-- [[Wallet]]
-- [[Cash-out]]
-- [[Marketplace]]
-- [[Guild / Anjoman]]
+- QP
+- Wallet
+- Cash-out
+- Marketplace
+- Guild / Anjoman
 - [[Group Quest]]
-- [[Guild Bank]]
-- [[Event Vault]]
-- [[ML]]
-- [[Wearables]]
-- [[Native Android]]
-- [[Native iOS]]
-- [[Public Social Feed]]
+- Guild Bank
+- Event Vault
+- ML
+- Wearables
+- Native Android
+- Native iOS
+- Public social feed
 
 These concepts may appear in schema placeholders, old product documents, review notes, or future planning references. Their presence as links or enum values is not enough to make them MVP scope.
 
@@ -46,9 +46,6 @@ These concepts may appear in schema placeholders, old product documents, review 
 
 ## Related Product Memory
 
-- [[MVP Status Map]]
-- [[Decision Index]]
-- [[Business Rules Index]]
 - [[Quest System]]
 - [[Payments]]
 - [[Calendar]]

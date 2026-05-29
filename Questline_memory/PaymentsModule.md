@@ -45,4 +45,4 @@ PaymentsModule is the NestJS backend module for simple MVP payments. This page d
 ## Needs Review
 
 - Frontend coach/athlete payment routes remain incomplete.
-- A dedicated [[Placeholder Payment Result]] page is not yet hydrated.
+- [[Placeholder Payment Result]] remains Needs Review until frontend payment-result surfaces are finalized.

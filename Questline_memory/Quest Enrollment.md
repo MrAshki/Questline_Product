@@ -37,7 +37,7 @@ Quest Enrollment is the athlete-side join flow that connects quest visibility, t
 - [[Payments]]
 - [[Payment Activation]]
 - [[Athlete Dashboard]]
-- [[PaymentsModule]]
+- [[Payments]]
 
 ## Needs Review
 

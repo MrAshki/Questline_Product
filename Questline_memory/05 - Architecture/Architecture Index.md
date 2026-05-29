@@ -24,30 +24,30 @@ Map the current QuestLine architecture for Obsidian navigation.
 
 ## Stack
 
-- [[pnpm Workspace]]
-- [[Next.js App Router]]
-- [[TypeScript]]
-- [[TailwindCSS]]
-- [[shadcn ui]]
-- [[NestJS]]
-- [[Prisma]]
-- [[PostgreSQL]]
-- [[PWA Readiness]]
+- `pnpm` workspace
+- Next.js App Router
+- TypeScript
+- TailwindCSS
+- shadcn/ui
+- NestJS
+- Prisma
+- PostgreSQL
+- PWA readiness
 
 ## Application Layers
 
-- [[Frontend App]]
+- Frontend app
   - Mobile-first Persian/RTL UI.
-  - Shells: [[AuthShell]], [[CoachAppShell]], [[AthleteAppShell]], [[AdminShell]].
+  - Shells: `AuthShell`, `CoachAppShell`, `AthleteAppShell`, `AdminShell`.
   - Shared UI components: Button, Input, Card, Badge, Tabs, Sheet, Modal, Toast, EmptyState, LockedState, LoadingSkeleton, ErrorState, StatusBadge, ConfirmationSheet, PageHeader.
 
-- [[Backend API]]
+- Backend API
   - NestJS modular API.
   - Modules mapped in [[Backend Modules Map]].
-  - [[PaymentsModule]] documents the source-backed simple payment backend module surface.
+  - `PaymentsModule` documents the source-backed simple payment backend module surface.
   - Common response wrapper and exception filter exist in `apps/api/src/common`.
 
-- [[Database]]
+- Database
   - Prisma schema mapped in [[Prisma Data Model Map]].
   - PostgreSQL datasource through `DATABASE_URL`.
 
@@ -58,15 +58,15 @@ Map the current QuestLine architecture for Obsidian navigation.
 - [[Coach-athlete Relationship]] anchors private operations between coach and athlete.
 - [[Quest System]] anchors public/private quest flows and quest sessions.
 - [[Sessions]] and [[Attendance]] are operational records.
-- [[Simple Payments]] stays separate from future economy features.
+- [[Payments]] stays separate from future economy features.
 - [[Profiles]] and [[Follow System]] support discovery/social-adjacent surfaces without public feed behavior.
-- [[Messaging]] remains MVP-scoped but implementation is Needs Review.
+- [[Messaging Architecture]] remains MVP-scoped but implementation is Needs Review.
 - [[Role Access Review]] tracks auth/role guards and release access-control review.
 
 ## UI Architecture Rules
 
 - Persian-first, RTL-ready, mobile-first.
-- Auth pages use [[AuthShell]] and avoid app navigation shells.
+- Auth pages use `AuthShell` and avoid app navigation shells.
 - Coach/Athlete app screens use role shells and bottom navigation on mobile.
 - Locked actions must show short reasons.
 - Operational pages prioritize status, next action, locked reasons, and current user tasks.

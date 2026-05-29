@@ -20,34 +20,34 @@ Map the Prisma schema into QuestLine domain concepts and Obsidian graph links.
 
 ## Core Identity Models
 
-- [[User]]
+- `User`
   - Role: `ATHLETE`, `COACH`, `CLUB_ADMIN`, `PARENT`, `SUPER_ADMIN`, `MODERATOR`
   - Status: `PENDING_ROLE_SELECTION`, `ACTIVE`, `SUSPENDED`, `DEACTIVATED`, `DELETED`
   - Connects [[Auth]], [[Role Selection]], [[Coach Profile]], [[Athlete Profile]], [[Payments]], [[Calendar]], [[Follow System]].
 
-- [[User Session]] and [[Refresh Token]]
+- `UserSession` and `RefreshToken`
   - Connect [[Auth]], refresh-token flow, and active/revoked/expired session tracking.
 
 ## Profile And Verification Models
 
 - [[Coach Profile]]
-  - Owns [[Coach Verification]], [[Coach Sport Discipline Approval]], [[Coach Athletes]], [[Quest System]], [[Sessions]], [[Attendance]], [[Payments]], [[Calendar]].
+  - Owns [[Coach Verification]], sport discipline approvals, [[Coach Athletes]], [[Quest System]], [[Sessions]], [[Attendance]], [[Payments]], and [[Calendar]].
 
 - [[Athlete Profile]]
-  - Owns athlete-side [[Coach-athlete Relationship]], [[Quest Participants]], [[Sessions]], [[Attendance]], [[Payments]], [[Calendar]].
+  - Owns athlete-side [[Coach-athlete Relationship]], quest participants, [[Sessions]], [[Attendance]], [[Payments]], and [[Calendar]].
 
 - [[Coach Verification]]
   - Status: `DRAFT`, `PENDING_REVIEW`, `NEEDS_MORE_INFO`, `APPROVED`, `REJECTED`, `SUSPENDED`
-  - Connects [[Coach Verification Document]] and [[Admin Review]].
+  - Connects verification documents and [[Admin Review]].
 
-- [[Coach Verification Document]]
+- Coach verification documents
   - Types: `NATIONAL_ID`, `SPORT_CERTIFICATE`, `CREDENTIAL`, `BANK_INFO`, `OTHER`
 
-- [[Coach Sport Discipline Approval]]
+- Coach sport discipline approvals
   - One approval per coach profile and sport discipline.
   - Connects [[Sport Disciplines]], [[Coach Verification]], [[Quest System]], [[Sessions]].
 
-- [[Sport Discipline]]
+- [[Sport Disciplines]]
   - Active discipline catalog used by coach approvals, athlete relationships, quests, and sessions.
 
 ## Relationship Models
@@ -60,36 +60,36 @@ Map the Prisma schema into QuestLine domain concepts and Obsidian graph links.
 
 - [[Follow System]]: `Follow`
   - Status: `PENDING`, `ACCEPTED`, `REJECTED`, `BLOCKED`, `CANCELLED`
-  - Connects [[Coach Profile]], [[Athlete Profile]], and future [[Messaging]] consent boundaries.
+  - Connects [[Coach Profile]], [[Athlete Profile]], and future [[Messaging Architecture]] consent boundaries.
 
 ## Quest And Session Models
 
-- [[Coach Quest]]
+- Coach quest
   - Visibility: `PUBLIC`, `PRIVATE`
   - Status: `DRAFT`, `PUBLISHED`, `ACTIVE`, `COMPLETED`, `CLOSED`, `CANCELLED`
   - Has planned session count, optional capacity, optional price, currency, and participant list.
 
-- [[Quest Participant]]
+- Quest participant
   - Source: `PUBLIC_REGISTRATION`, `PRIVATE_INVITE`, `COACH_ADDED`
   - Status: `INVITED`, `PENDING_PAYMENT`, `ACTIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`, `REJECTED`
   - Payment status: `PENDING`, `PAID`, `WAIVED`, `CANCELLED`
   - Connects [[Quest Enrollment]], [[Payment Activation]], [[Attendance]].
 
-- [[Quest Session]]
+- [[Quest Sessions]]
   - Status: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`
-  - Links to [[Calendar Event]] and [[Quest Session Attendance]].
+  - Links to calendar events and quest session attendance.
 
-- [[Training Session]]
+- Training session
   - Status: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `NO_SHOW`
-  - Links a coach, relationship, optional quest, athlete identity, sport discipline, and [[Attendance Record]].
+  - Links a coach, relationship, optional quest, athlete identity, sport discipline, and attendance records.
 
 ## Attendance Models
 
-- [[Attendance Record]]
+- Attendance record
   - Session-based attendance for private/training sessions.
   - Unique by `sessionId` and `athleteProfileId`.
 
-- [[Quest Session Attendance]]
+- Quest session attendance
   - Quest-session attendance for participants.
   - Unique by `questSessionId` and `questParticipantId`.
   - Verification status: `PENDING`, `VERIFIED`, `DISPUTED`, `REJECTED`, `ADMIN_REVIEW`.
@@ -98,19 +98,19 @@ Map the Prisma schema into QuestLine domain concepts and Obsidian graph links.
 
 ## Payment Models
 
-- [[Payment]]
+- Payment
   - Status: `PENDING`, `PAID`, `FAILED`, `CANCELLED`, `REFUNDED`, `OVERDUE`
-  - Links to [[Coach Profile]], optional [[Athlete Profile]], optional [[Coach-athlete Relationship]], optional [[Coach Quest]], and optional [[Quest Participant]].
+  - Links to [[Coach Profile]], optional [[Athlete Profile]], optional [[Coach-athlete Relationship]], optional coach quest, and optional quest participant.
   - Amount is decimal and review notes expect it to be returned as string.
 
 ## Calendar And Audit Models
 
-- [[Calendar Event]]
+- Calendar event
   - Source type: `QUEST_SESSION`, `COACH_PRIVATE_SESSION`, `GUILD_QUEST`, `CLUB_EVENT`, `REMINDER`
   - Status: `SCHEDULED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`
   - Access scope: `OWNER_PRIVATE`, `PARTICIPANTS`, `PUBLIC`
 
-- [[Audit Log]]
+- Audit log
   - Stores actor, action, target, metadata, and timestamp.
   - Connects [[Admin Review]] and sensitive operation tracking.
 

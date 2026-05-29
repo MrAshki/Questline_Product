@@ -36,13 +36,18 @@ This is the top-level Obsidian graph map for QuestLine. It connects the implemen
 
 - [[Auth]] connects to [[Register]], [[Login]], [[Role Selection]], [[Coach Verification]], [[Athlete Dashboard]], and [[Coach Dashboard]].
 - [[Coach Verification]] connects to [[Admin Review]], [[Coach Dashboard]], [[Coach Athletes]], [[Quest System]], [[Sessions]], [[Attendance]], and [[Athlete Payments]].
-- [[Coach-athlete Relationship]] connects [[Athlete Invites]], [[Relationship Setup]], [[Sessions]], [[Attendance]], [[Payment Activation]], and [[Renewal Alerts]].
+- [[Admin User Management]] connects [[Admin Review]], [[Admin Settings]], [[Role Access Review]], and [[Coach Verification]].
+- [[Coach-athlete Relationship]] connects [[Coach Athletes]], [[Athlete Invites]], [[Relationship Setup]], [[Sessions]], [[Attendance]], [[Payment Activation]], and [[Renewal Alerts]].
 - [[Quest System]] connects [[Quest Creation]], [[Quest Enrollment]], [[Public Quest]], [[Private Quest]], [[Quest Sessions]], [[Quest Participants]], [[Attendance]], [[Calendar]], and [[Athlete Payments]].
-- [[Simple Payments]] connects [[PaymentsModule]], [[Coach Payments]], [[Athlete Payments]], [[Payment Activation]], [[Quest Enrollment]], and [[Renewal Alerts]].
-- [[Profiles]] connects [[Coach Profile]], [[Athlete Profile]], [[Follow System]], [[Profile Privacy]], and [[Avatar Navigation]].
-- [[Messaging]] is in MVP scope, but implementation status is marked [[Needs Review]].
+- [[Payments]] connects backend `PaymentsModule`, coach/athlete payment surfaces, [[Payment Activation]], [[Quest Enrollment]], and renewal-related payment context.
+- [[Profiles]] connects [[Coach Profile]], [[Athlete Profile]], [[Profile Privacy]], [[Follow System]], and [[Avatar Navigation]].
+- [[Coach Profile]] connects [[Coach Verification]], [[Sport Disciplines]], [[Coach Dashboard]], [[Follow System]], and [[Avatar Navigation]].
+- [[Athlete Profile]] connects [[Coach-athlete Relationship]], [[Profile Privacy]], [[Athlete Dashboard]], and [[Avatar Navigation]].
+- [[Follow System]] connects [[Profiles]], [[Profile Privacy]], [[Messaging Architecture]], and [[Avatar Navigation]] while remaining social-adjacent.
+- [[Coach Follow Requests]] connects [[Follow System]], [[Profiles]], [[Profile Privacy]], [[Coach Profile]], and [[Athlete Profile]] as a coach-side pending-request review surface.
+- [[Messaging Architecture]] is in MVP scope, but implementation status is marked [[Needs Review]].
 - [[PWA Readiness]] is in MVP scope and remains a later taskline phase.
-- [[Out Of MVP]] connects [[Future Enum Placeholders]] and [[Group Quest]] as future-only guardrail nodes.
+- [[Out Of MVP]] connects [[Future Enum Placeholders]] and future-only scope guardrails.
 
 ## Indexes
 
