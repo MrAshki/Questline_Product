@@ -36,6 +36,7 @@ C:\Users\ashkriz\Desktop\QL\Questline-obsidian
 - Empty root-level graph nodes hydrated for [[Register]], [[Login]], [[Quest Creation]], [[Quest Enrollment]], `PaymentsModule`, [[Role Access Review]], [[Future Enum Placeholders]], Group Quest, [[Needs Review]], [[Next Task]], and [[Avatar Navigation]].
 - Batch 2 profile/relationship memory hydration completed for [[Profiles]], [[Coach Profile]], [[Athlete Profile]], [[Profile Privacy]], [[Follow System]], [[Athlete Invites]], [[Relationship Setup]], [[Coach Athletes]], and [[Avatar Navigation]].
 - Ghost-node cleanup added canonical memory pages for [[Admin Settings]] and [[Coach Follow Requests]] inside `Questline_memory`; root ghost files outside the vault were not modified.
+- Batch 3 admin/verification/system memory hydration completed for [[Admin Review]], [[Sport Disciplines]], [[Coach Verification Documents]], [[Audit Logs]], [[Admin Reports]], [[Role Access Review]], and [[Future Enum Placeholders]].
 
 ## Created Business Rule Pages
 
@@ -68,6 +69,11 @@ C:\Users\ashkriz\Desktop\QL\Questline-obsidian
 - [[Coach Follow Requests]] remains partial for block/report/moderation and messaging-consent implications.
 - [[Avatar Navigation]] rollout remains partial across cards, participants, calendar, and future messaging surfaces.
 - [[Admin Settings]], broader admin user management, reports, audit-log UI, moderation scope, and admin navigation remain Needs Review.
+- [[Admin Reports]] remains Needs Review because no complete reports route/API was found.
+- [[Audit Logs]] remains partial because audit creation is source-backed for coach verification review, but browsing UI/API and retention policy are not mapped.
+- [[Coach Verification Documents]] storage access, retention, deletion, privacy, and additional audit behavior remain Needs Review.
+- [[Sport Disciplines]] seed/admin ownership and inactive-discipline behavior remain Needs Review.
+- [[Role Access Review]] remains partial until the route-by-route access matrix is verified before release.
 - Future enum placeholders like `GUILD_QUEST` and `CLUB_EVENT`, plus [[Out Of MVP]] concepts, must remain out of MVP unless explicitly re-scoped.
 
 ## Next Recommended Step

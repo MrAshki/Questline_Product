@@ -36,7 +36,10 @@ This is the top-level Obsidian graph map for QuestLine. It connects the implemen
 
 - [[Auth]] connects to [[Register]], [[Login]], [[Role Selection]], [[Coach Verification]], [[Athlete Dashboard]], and [[Coach Dashboard]].
 - [[Coach Verification]] connects to [[Admin Review]], [[Coach Dashboard]], [[Coach Athletes]], [[Quest System]], [[Sessions]], [[Attendance]], and [[Athlete Payments]].
-- [[Admin User Management]] connects [[Admin Review]], [[Admin Settings]], [[Role Access Review]], and [[Coach Verification]].
+- [[Admin User Management]] connects [[Admin Review]], [[Admin Settings]], [[Role Access Review]], [[Admin Reports]], [[Audit Logs]], and [[Coach Verification]].
+- [[Admin Review]] connects [[Coach Verification]], [[Coach Verification Documents]], [[Sport Disciplines]], [[Audit Logs]], and [[Admin User Management]].
+- [[Sport Disciplines]] connects [[Coach Verification]], [[Coach Verification Documents]], [[Quest System]], [[Sessions]], and [[Coach Profile]].
+- [[Role Access Review]] connects [[Auth]], [[Role Selection]], [[Admin User Management]], [[Coach Dashboard]], and [[Athlete Dashboard]].
 - [[Coach-athlete Relationship]] connects [[Coach Athletes]], [[Athlete Invites]], [[Relationship Setup]], [[Sessions]], [[Attendance]], [[Payment Activation]], and [[Renewal Alerts]].
 - [[Quest System]] connects [[Quest Creation]], [[Quest Enrollment]], [[Public Quest]], [[Private Quest]], [[Quest Sessions]], [[Quest Participants]], [[Attendance]], [[Calendar]], and [[Athlete Payments]].
 - [[Payments]] connects backend `PaymentsModule`, coach/athlete payment surfaces, [[Payment Activation]], [[Quest Enrollment]], and renewal-related payment context.
@@ -61,4 +64,5 @@ This is the top-level Obsidian graph map for QuestLine. It connects the implemen
 
 - Frontend route inspection was later completed in [[Frontend Routes Map]] using `apps/web/app` and `apps/web/components`.
 - Some docs disagree on coach dashboard gating: one UX source says dashboard stays locked until admin approval, while the V2 taskline says dashboard is visible and sensitive actions are gated. Treat this as [[Needs Review]] before turning it into a permanent rule.
-- The Prisma schema includes future-looking enum values such as `GUILD_QUEST`, `CLUB_EVENT`, and roles beyond the MVP user roles. Confirm whether these are placeholders or active product scope.
+- The Prisma schema includes future-looking enum values such as `GUILD_QUEST`, `CLUB_EVENT`, and roles beyond the MVP self-service roles. Treat these through [[Future Enum Placeholders]] and [[Out Of MVP]] unless explicitly re-scoped.
+- [[Admin Reports]] and full audit-log browsing remain Needs Review.

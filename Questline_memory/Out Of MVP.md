@@ -37,6 +37,8 @@ The following concepts are out of MVP:
 
 These concepts may appear in schema placeholders, old product documents, review notes, or future planning references. Their presence as links or enum values is not enough to make them MVP scope.
 
+Future-looking enum placeholders such as `GUILD_QUEST` and `CLUB_EVENT` must stay treated as future/system placeholders unless explicitly re-scoped.
+
 ## Related Code Areas
 
 - `Questline_memory/01 - Maps/MVP Status Map.md`
@@ -49,6 +51,7 @@ These concepts may appear in schema placeholders, old product documents, review 
 - [[Quest System]]
 - [[Payments]]
 - [[Calendar]]
+- [[Future Enum Placeholders]]
 
 ## Frontend Impact
 

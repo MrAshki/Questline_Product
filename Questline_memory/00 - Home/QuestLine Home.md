@@ -75,6 +75,16 @@ updated: 2026-05-29
 - [[Coach Athletes]]
 - [[Avatar Navigation]]
 
+## Admin / Verification / System
+
+- [[Admin Review]]
+- [[Sport Disciplines]]
+- [[Coach Verification Documents]]
+- [[Audit Logs]]
+- [[Admin Reports]]
+- [[Role Access Review]]
+- [[Future Enum Placeholders]]
+
 ## Review And Scope Guardrails
 
 - [[Needs Review]]
@@ -100,6 +110,11 @@ updated: 2026-05-29
 - [[Coach Dashboard]] - visible before approval, sensitive actions gated
 - [[Athlete Dashboard]] - athlete home status, quests, calendar, payment/message gaps
 - [[Coach Verification]] - coach submission, admin review, discipline decisions, and sensitive action gating
+- [[Admin Review]] - admin coach verification queue, detail review, discipline decisions, and audit write path
+- [[Sport Disciplines]] - active catalog and approved-discipline gates for verification, quests, athletes, and sessions
+- [[Coach Verification Documents]] - identity and credential document metadata for coach verification review
+- [[Audit Logs]] - partial backend audit model and coach verification review write path
+- [[Admin Reports]] - Needs Review reporting node with no complete source-backed route/API yet
 - [[Coach-athlete Relationship]] - invites, setup, sessions, renewals, payments, and access
 - [[Profiles]] - parent profile surface for coach/athlete profiles, privacy, follows, and avatars
 - [[Coach Profile]] - coach trust/professional profile surface
