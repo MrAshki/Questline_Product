@@ -3,7 +3,7 @@ type: product-status
 project: QuestLine
 area: payments
 status: partial
-updated: 2026-05-28
+updated: 2026-05-31
 ---
 
 # Payments MVP Status
@@ -28,14 +28,24 @@ Source-backed backend payment foundation includes:
 - Payment status and quest participant activation alignment.
 - Placeholder payment result behavior for MVP development/testing.
 
-## Frontend Incomplete
+## Frontend Status (split as of 2026-05-31)
 
-Current route inspection does not show complete dedicated payment UI routes/surfaces:
+### Athlete frontend — done (this branch)
 
-- Coach payment UI route is missing/incomplete.
-- Athlete payment UI route is missing/incomplete.
-- Payment status/result pages or surfaces need final frontend implementation.
-- Taskline/UI status still needs reconciliation after frontend work is mapped.
+The athlete-side simple payment loop is complete enough to merge on `feature/simple-payments-backend`:
+
+- Athlete sees quest payment state on quest detail.
+- Athlete can accept quest terms.
+- Athlete can continue to checkout.
+- Athlete can use the placeholder checkout success/failure result.
+- Paid/active participant state is visible on quest detail.
+
+### Coach frontend — deferred
+
+- Coach payment/subscription purchase and activation UI is deferred for now.
+- Reasons: coach subscription purchase pages do not exist yet; building coach-side activation now would run ahead of the product foundation; coach payment views/status can be handled later after subscription/fundamental updates are clarified.
+- Payment status/result pages for coach-side still need final frontend implementation when it resumes.
+- Taskline/UI status reconciliation for coach-side is pending until that work resumes.
 
 ## Route Plan
 
@@ -50,7 +60,7 @@ Athlete quest payment/checkout should probably remain connected to `/athlete/que
 
 ## Next Development Task
 
-Implement MVP payment frontend routes/surfaces for coach and athlete flows, then update [[Frontend Routes Map]], [[MVP Status Map]], and [[ADR-Frontend-Missing-Routes]].
+Athlete payment frontend is implemented on this branch. Next direction: merge `feature/simple-payments-backend` after memory/session cleanup, then make fundamental project structure/product-flow adjustments, then resume remaining MVP tasks. Coach-side payment frontend is deferred until subscription/fundamental updates are clarified. Update [[Frontend Routes Map]], [[MVP Status Map]], and [[ADR-Frontend-Missing-Routes]] when coach-side resumes.
 
 ## MVP Scope Guardrail
 

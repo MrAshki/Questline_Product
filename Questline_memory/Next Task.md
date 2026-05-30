@@ -2,7 +2,7 @@
 type: task-queue
 project: QuestLine
 status: active
-updated: 2026-05-29
+updated: 2026-05-31
 ---
 
 # Next Task
@@ -13,7 +13,13 @@ Next Task is the lightweight operational queue for the QuestLine memory graph.
 
 ## Current Recommended Development Note
 
-Current status recommends implementing or mapping the MVP payment frontend routes and surfaces next, because backend payment foundations are source-backed while coach/athlete payment UI remains incomplete.
+Athlete-side simple payment frontend is complete enough to merge on `feature/simple-payments-backend`. Next direction:
+
+1. Merge this branch after memory/session cleanup.
+2. Make fundamental project structure/product-flow adjustments.
+3. Resume remaining MVP tasks after that.
+
+Coach-side payment/subscription purchase and activation UI is deferred (see [[ADR-Payments-Backend-Status]] and [[Payments MVP Status]]) until subscription/fundamental updates are clarified.
 
 ## Recommended Memory Batches
 

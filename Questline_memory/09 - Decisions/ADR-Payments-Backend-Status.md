@@ -2,7 +2,7 @@
 type: adr
 project: QuestLine
 status: accepted
-updated: 2026-05-28
+updated: 2026-05-31
 ---
 
 # ADR — Payments Backend Status
@@ -43,7 +43,29 @@ Current split status:
 
 ## Frontend Impact
 
-Coach payment UI, athlete payment UI, checkout/result surfaces, and payment status pages remain incomplete until implemented and route-mapped.
+### Athlete frontend — implemented (2026-05-31, `feature/simple-payments-backend`)
+
+The athlete-side simple payment loop is complete enough to merge on this branch:
+
+- Athlete can see quest payment state on quest detail.
+- Athlete can accept quest terms.
+- Athlete can continue to checkout.
+- Athlete can use the placeholder checkout success/failure result.
+- Paid/active participant state is visible on quest detail.
+
+### Coach frontend — deferred
+
+Coach payment UI, checkout/result surfaces, and payment status pages remain incomplete until implemented and route-mapped. Coach-side payment/subscription purchase and activation UI is explicitly **deferred** for now (see decision below).
+
+## Coach-Side Deferral Decision (2026-05-31)
+
+Coach-side payment/subscription purchase and activation UI is deferred for now. Reasons:
+
+- Coach subscription purchase pages do not exist yet.
+- Building coach-side payment activation now would run ahead of the product foundation.
+- Coach payment views/status can be handled later, after subscription and fundamental project updates are clarified.
+
+Next direction: merge this branch after memory/session cleanup, then make fundamental project structure/product-flow adjustments, then resume remaining MVP tasks.
 
 ## Backend Impact
 
@@ -70,6 +92,7 @@ Payments remain an MVP product area, but the product area is not fully complete 
 
 ## Needs Review
 
-- Confirm final frontend payment routes for coach and athlete payment flows.
-- Confirm payment status/result surfaces and placeholder payment result UX.
-- Reconcile taskline/UI status after frontend payment surfaces are implemented.
+- Athlete payment routes/surfaces are implemented on `feature/simple-payments-backend` (no longer open).
+- Coach payment routes/surfaces remain deferred pending subscription/fundamental product updates.
+- Confirm payment status/result surfaces and placeholder payment result UX for coach-side when it resumes.
+- Reconcile taskline/UI status after coach-side payment surfaces are eventually implemented.
