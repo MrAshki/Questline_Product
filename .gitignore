@@ -31,5 +31,15 @@ ui-foundation-polish-review.md
 # Graphify generated graph output
 graphify-out/
 
+# QMD local memory search index (rebuildable: qmd init + qmd collection add)
+.qmd/
+
+# Root-level Obsidian vault config (separate from the memory vault; not committed)
+/.obsidian/
+
+# Claudian live plugin data at repo root (recreated by the plugin; chat memory is
+# archived under Questline_memory/05 - Chat Archives/claudian/ instead)
+/.claudian/
+
 # Obsidian local settings inside project memory
 Questline_memory/.obsidian/

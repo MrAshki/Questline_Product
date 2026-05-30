@@ -1,0 +1,23 @@
+{
+  "id": "conv-1780145118626-run5t9sqh",
+  "providerId": "claude",
+  "title": "Integrate chat memory to vault",
+  "titleGenerationStatus": "success",
+  "createdAt": 1780145118627,
+  "updatedAt": 1780149566699,
+  "lastResponseAt": 1780149566699,
+  "sessionId": "dd0be34f-1080-45e7-a6fd-86a6a9dbdf24",
+  "providerState": {
+    "providerSessionId": "dd0be34f-1080-45e7-a6fd-86a6a9dbdf24"
+  },
+  "usage": {
+    "model": "opus",
+    "inputTokens": 2,
+    "cacheCreationInputTokens": 496,
+    "cacheReadInputTokens": 116035,
+    "contextWindow": 1000000,
+    "contextTokens": 116533,
+    "percentage": 12,
+    "contextWindowIsAuthoritative": true
+  }
+}

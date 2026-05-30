@@ -1,4 +1,4 @@
-﻿---
+---
 type: map
 project: QuestLine
 area: data-model

@@ -1,0 +1,222 @@
+# Session Digest
+
+> **Auto-captured raw log.** هر بار که یک session بسته می‌شود، hook (`SessionEnd`) یک ورودی خام به انتهای این فایل اضافه می‌کند: timestamp، فایل‌های تغییریافته‌ی git، و وضعیت branch.
+>
+> این فایل **خام و ماشینی** است. خلاصه‌ی انسانی در `04 - Daily Logs/` نوشته می‌شود.
+>
+> Workflow:
+> 1. `SessionEnd` hook → خط خام اینجا اضافه می‌شود (خودکار).
+> 2. `/ql-wrap-up` → این خام را به یک log روزانه‌ی تمیز تبدیل می‌کند.
+> 3. `/ql-start` فردا → log روزانه را می‌خواند و پیوستگی برمی‌گردد.
+>
+> ⚠️ این فایل را دستی پاک نکنید مگر بعد از انتقال محتوا به Daily Logs.
+
+---
+<!-- digest-entries-below -->
+
+## 2026-05-30 16:35  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M CLAUDE.md
+?? .claude/
+?? .claudian/
+?? .obsidian/
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? Review/
+?? Untitled.canvas
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ CLAUDE.md | 153 +++++++++++++++++++++++++++++++++++++++++++++-----------------
+ 1 file changed, 111 insertions(+), 42 deletions(-)
+```
+
+## 2026-05-30 17:44  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M .gitignore
+ M CLAUDE.md
+?? .claude/
+?? .claudian/
+?? .mcp.json
+?? .obsidian/
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? README.zh-CN.md
+?? Review/
+?? Untitled.canvas
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ .gitignore |   3 ++
+ CLAUDE.md  | 153 ++++++++++++++++++++++++++++++++++++++++++++-----------------
+ 2 files changed, 114 insertions(+), 42 deletions(-)
+```
+
+## 2026-05-30 18:07  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M .gitignore
+ M CLAUDE.md
+ M Questline_information/README.md
+ M "Questline_memory/01 - Maps/Backend Modules Map.md"
+ M "Questline_memory/01 - Maps/Frontend Routes Map.md"
+ M "Questline_memory/01 - Maps/MVP Status Map.md"
+ M "Questline_memory/01 - Maps/Prisma Data Model Map.md"
+?? .claude/
+?? .mcp.json
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? "Questline_memory/05 - Chat Archives/"
+?? README.zh-CN.md
+?? Review/
+?? Untitled.canvas
+?? "_COMMUNITY_Community 3.md"
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ .gitignore                                         |  10 ++
+ CLAUDE.md                                          | 151 +++++++++++++++------
+ Questline_information/README.md                    |   2 +-
+ Questline_memory/01 - Maps/Backend Modules Map.md  |   2 +-
+ Questline_memory/01 - Maps/Frontend Routes Map.md  |   2 +-
+ Questline_memory/01 - Maps/MVP Status Map.md       |   2 +-
+ .../01 - Maps/Prisma Data Model Map.md             |   2 +-
+ 7 files changed, 125 insertions(+), 46 deletions(-)
+```
+
+## 2026-05-30 18:35  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M .gitignore
+ M CLAUDE.md
+ M Questline_information/README.md
+ M "Questline_memory/01 - Maps/Backend Modules Map.md"
+ M "Questline_memory/01 - Maps/Frontend Routes Map.md"
+ M "Questline_memory/01 - Maps/MVP Status Map.md"
+ M "Questline_memory/01 - Maps/Prisma Data Model Map.md"
+?? .claude/
+?? .mcp.disabled.json
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? "Questline_memory/05 - Chat Archives/"
+?? README.zh-CN.md
+?? Review/
+?? Untitled.canvas
+?? "_COMMUNITY_Community 3.md"
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ .gitignore                                          |  10 ++++
+ CLAUDE.md                                           | 151 +++++++++++++++++++++++++++++++++++++++++++-----------------
+ Questline_information/README.md                     |   2 +-
+ Questline_memory/01 - Maps/Backend Modules Map.md   |   2 +-
+ Questline_memory/01 - Maps/Frontend Routes Map.md   |   2 +-
+ Questline_memory/01 - Maps/MVP Status Map.md        |   2 +-
+ Questline_memory/01 - Maps/Prisma Data Model Map.md |   2 +-
+ 7 files changed, 125 insertions(+), 46 deletions(-)
+```
+
+## 2026-05-30 18:42  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M .gitignore
+ M CLAUDE.md
+ M Questline_information/README.md
+ M "Questline_memory/01 - Maps/Backend Modules Map.md"
+ M "Questline_memory/01 - Maps/Frontend Routes Map.md"
+ M "Questline_memory/01 - Maps/MVP Status Map.md"
+ M "Questline_memory/01 - Maps/Prisma Data Model Map.md"
+?? .claude/
+?? .mcp.json
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? "Questline_memory/05 - Chat Archives/"
+?? README.zh-CN.md
+?? Review/
+?? Untitled.canvas
+?? "_COMMUNITY_Community 3.md"
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ .gitignore                                          |  10 ++++
+ CLAUDE.md                                           | 151 +++++++++++++++++++++++++++++++++++++++++++-----------------
+ Questline_information/README.md                     |   2 +-
+ Questline_memory/01 - Maps/Backend Modules Map.md   |   2 +-
+ Questline_memory/01 - Maps/Frontend Routes Map.md   |   2 +-
+ Questline_memory/01 - Maps/MVP Status Map.md        |   2 +-
+ Questline_memory/01 - Maps/Prisma Data Model Map.md |   2 +-
+ 7 files changed, 125 insertions(+), 46 deletions(-)
+```
+
+## 2026-05-30 19:45  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M .gitignore
+ M CLAUDE.md
+ M Questline_information/README.md
+ M "Questline_memory/01 - Maps/Backend Modules Map.md"
+ M "Questline_memory/01 - Maps/Frontend Routes Map.md"
+ M "Questline_memory/01 - Maps/MVP Status Map.md"
+ M "Questline_memory/01 - Maps/Prisma Data Model Map.md"
+ M apps/api/src/payments/payments.module.ts
+?? .claude/
+?? .mcp.disabled.json
+?? 2026-05-30.md
+?? "Questline_memory/00 - System/"
+?? "Questline_memory/01 - Repo Skills/"
+?? "Questline_memory/03 - Decisions/"
+?? "Questline_memory/04 - Daily Logs/"
+?? "Questline_memory/05 - Chat Archives/"
+?? README.zh-CN.md
+?? Review/
+?? Skills.md
+?? Untitled.canvas
+?? "_COMMUNITY_Community 3.md"
+?? "_COMMUNITY_Community 33.md"
+```
+
+**Diff stat:**
+```
+ .gitignore                                          |  10 ++++
+ CLAUDE.md                                           | 185 +++++++++++++++++++++++++++++++++++++++++-------------------
+ Questline_information/README.md                     |   2 +-
+ Questline_memory/01 - Maps/Backend Modules Map.md   |   2 +-
+ Questline_memory/01 - Maps/Frontend Routes Map.md   |   2 +-
+ Questline_memory/01 - Maps/MVP Status Map.md        |   2 +-
+ Questline_memory/01 - Maps/Prisma Data Model Map.md |   2 +-
+ apps/api/src/payments/payments.module.ts            |   3 +-
+ 8 files changed, 144 insertions(+), 64 deletions(-)
+```

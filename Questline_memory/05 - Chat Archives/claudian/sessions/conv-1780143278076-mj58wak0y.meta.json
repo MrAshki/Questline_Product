@@ -1,0 +1,23 @@
+{
+  "id": "conv-1780143278076-mj58wak0y",
+  "providerId": "claude",
+  "title": "Review Questline codebase",
+  "titleGenerationStatus": "success",
+  "createdAt": 1780143278079,
+  "updatedAt": 1780145542893,
+  "lastResponseAt": 1780145542893,
+  "sessionId": "6b3c01aa-9887-4822-9c9f-13ad2a650dbd",
+  "providerState": {
+    "providerSessionId": "6b3c01aa-9887-4822-9c9f-13ad2a650dbd"
+  },
+  "usage": {
+    "model": "sonnet",
+    "inputTokens": 1,
+    "cacheCreationInputTokens": 728,
+    "cacheReadInputTokens": 41300,
+    "contextWindow": 200000,
+    "contextTokens": 42029,
+    "percentage": 21,
+    "contextWindowIsAuthoritative": true
+  }
+}

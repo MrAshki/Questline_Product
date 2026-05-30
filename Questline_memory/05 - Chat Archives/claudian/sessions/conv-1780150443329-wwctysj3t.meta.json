@@ -1,0 +1,24 @@
+{
+  "id": "conv-1780150443329-wwctysj3t",
+  "providerId": "claude",
+  "title": "Review code graph metrics",
+  "titleGenerationStatus": "success",
+  "createdAt": 1780150443329,
+  "updatedAt": 1780150476494,
+  "lastResponseAt": 1780150476494,
+  "sessionId": "a4fc07d5-879d-45eb-ae63-c026e42f9255",
+  "providerState": {
+    "providerSessionId": "a4fc07d5-879d-45eb-ae63-c026e42f9255"
+  },
+  "currentNote": "graphify-out/2026-05-29/GRAPH_REPORT.md",
+  "usage": {
+    "model": "opus",
+    "inputTokens": 2,
+    "cacheCreationInputTokens": 969,
+    "cacheReadInputTokens": 41093,
+    "contextWindow": 1000000,
+    "contextTokens": 42064,
+    "percentage": 4,
+    "contextWindowIsAuthoritative": true
+  }
+}
