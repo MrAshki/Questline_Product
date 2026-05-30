@@ -1,5 +1,7 @@
-// i18n foundation config (Track 2 pilot).
+// i18n foundation config.
 // Default locale is fa; the visible UI stays Persian and unchanged.
+export const LOCALE_STORAGE_KEY = "questline.locale";
+
 export const locales = ["fa", "en"] as const;
 
 export type Locale = (typeof locales)[number];

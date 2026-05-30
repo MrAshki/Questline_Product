@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type HTMLAttributes, type ReactNode } from "react";
+import { LanguageSwitcher } from "../i18n/LanguageSwitcher";
 import { getStoredUser } from "../../lib/auth-storage";
 import {
   AdminBottomNav,
@@ -46,10 +47,13 @@ export function AuthShell({ children, className, ...props }: ShellProps) {
     >
       <div
         className={cn(
-          "mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background md:min-h-[760px] md:overflow-hidden md:rounded-[2rem] md:shadow-surface",
+          "relative mx-auto flex min-h-dvh w-full max-w-[430px] flex-col bg-background md:min-h-[760px] md:overflow-hidden md:rounded-[2rem] md:shadow-surface",
           className
         )}
       >
+        <div className="absolute right-4 top-3 z-10">
+          <LanguageSwitcher />
+        </div>
         {children}
       </div>
     </main>
@@ -96,15 +100,18 @@ function AccountTopRow({
         <p className="min-w-0 truncate text-right font-heading text-sm font-bold text-foreground">
           {accountName}
         </p>
-        <Link
-          aria-label="تنظیمات حساب"
-          className="grid size-9 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-surface hover:text-foreground"
-          href={settingsHref}
-          title="تنظیمات حساب"
-        >
-          <NavIcon className="size-5" name="more-horizontal" />
-          <span className="sr-only">تنظیمات حساب</span>
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <LanguageSwitcher />
+          <Link
+            aria-label="تنظیمات حساب"
+            className="grid size-9 shrink-0 place-items-center rounded-full text-secondary transition-colors hover:bg-surface hover:text-foreground"
+            href={settingsHref}
+            title="تنظیمات حساب"
+          >
+            <NavIcon className="size-5" name="more-horizontal" />
+            <span className="sr-only">تنظیمات حساب</span>
+          </Link>
+        </div>
       </div>
     </header>
   );

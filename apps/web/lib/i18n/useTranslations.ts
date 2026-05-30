@@ -1,13 +1,14 @@
 "use client";
 
-import { getLocale } from "./getLocale";
+import { useLocale } from "./getLocale";
 import { messages, type Messages } from "./messages";
 
-// Returns a t(key) bound to a namespace, e.g. useTranslations("login").
-// Missing or empty values fall back to the key so a typo degrades gracefully
-// instead of throwing. In phase 1 the locale is always fa, so fa values render.
+// React hook. Returns t(key) bound to a namespace.
+// Locale is read from localStorage after mount via useLocale(); the initial
+// render always uses defaultLocale (fa) so it matches the static HTML and
+// avoids hydration mismatch. Re-renders when locale changes.
 export function useTranslations<N extends keyof Messages>(namespace: N) {
-  const locale = getLocale();
+  const locale = useLocale();
   const dict = messages[locale][namespace];
 
   return (key: keyof Messages[N]): string => {
