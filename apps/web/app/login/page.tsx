@@ -8,6 +8,7 @@ import { AuthShell } from "../../components/shells";
 import { Button, Input, Toast } from "../../components/ui";
 import { login, type AuthSession } from "../../lib/auth-client";
 import { saveAuthSession } from "../../lib/auth-storage";
+import { LocaleDir } from "../../components/i18n/LocaleDir";
 import { useTranslations } from "../../lib/i18n/useTranslations";
 
 export default function LoginPage() {
@@ -42,7 +43,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell>
-      <div className="flex min-h-dvh flex-col bg-priority text-right" dir="rtl">
+      <LocaleDir className="flex min-h-dvh flex-col bg-priority">
         <section className="relative isolate flex min-h-[45dvh] flex-col items-center overflow-hidden px-6 pb-16 pt-8 text-center text-white">
           <div className="absolute inset-0 -z-20 bg-[linear-gradient(180deg,#061120_0%,#0a1b30_58%,#061120_100%)]" />
           <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_50%_12%,rgba(16,169,154,0.35),transparent_27%),radial-gradient(circle_at_50%_82%,rgba(255,255,255,0.16),transparent_38%)]" />
@@ -143,7 +144,7 @@ export default function LoginPage() {
             </div>
           </div>
         </section>
-      </div>
+      </LocaleDir>
     </AuthShell>
   );
 }

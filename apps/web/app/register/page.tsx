@@ -7,6 +7,7 @@ import { AuthShell } from "../../components/shells";
 import { Button, Card, Input, PageHeader, Toast } from "../../components/ui";
 import { register } from "../../lib/auth-client";
 import { clearAuthSession } from "../../lib/auth-storage";
+import { LocaleDir } from "../../components/i18n/LocaleDir";
 import { useTranslations } from "../../lib/i18n/useTranslations";
 
 export default function RegisterPage() {
@@ -48,7 +49,7 @@ export default function RegisterPage() {
 
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
+      <LocaleDir className="flex flex-1 flex-col justify-center gap-4 py-3">
         <PageHeader
           description={t("subtitle")}
           kicker={t("kicker")}
@@ -130,7 +131,7 @@ export default function RegisterPage() {
           <Link href="/login">{t("hasAccount")}</Link>
           <Link href="/">{t("back")}</Link>
         </div>
-      </div>
+      </LocaleDir>
     </AuthShell>
   );
 }

@@ -12,6 +12,7 @@ import {
   type UserRole
 } from "../../lib/auth-client";
 import { updateStoredUser } from "../../lib/auth-storage";
+import { LocaleDir } from "../../components/i18n/LocaleDir";
 import { useTranslations } from "../../lib/i18n/useTranslations";
 
 type SelectableRole = Extract<UserRole, "COACH" | "ATHLETE">;
@@ -21,7 +22,7 @@ export default function RoleSelectionPage() {
 
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
+      <LocaleDir className="flex flex-1 flex-col justify-center gap-4 py-3">
         <PageHeader
           description={t("subtitle")}
           kicker={t("kicker")}
@@ -38,7 +39,7 @@ export default function RoleSelectionPage() {
           <Link href="/login">{t("login")}</Link>
           <Link href="/">{t("back")}</Link>
         </div>
-      </div>
+      </LocaleDir>
     </AuthShell>
   );
 }
