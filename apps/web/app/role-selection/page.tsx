@@ -12,50 +12,21 @@ import {
   type UserRole
 } from "../../lib/auth-client";
 import { updateStoredUser } from "../../lib/auth-storage";
+import { LocaleDir } from "../../components/i18n/LocaleDir";
+import { useTranslations } from "../../lib/i18n/useTranslations";
 
 type SelectableRole = Extract<UserRole, "COACH" | "ATHLETE">;
 
-const copy = {
-  kicker: "انتخاب نقش",
-  title: "نقش خودت را انتخاب کن",
-  subtitle: "این انتخاب مسیر اولیه حساب تو را مشخص می‌کند.",
-  submitLoading: "در حال ثبت نقش...",
-  successTitle: "نقش ثبت شد",
-  coachSuccess: "مسیر مربی آماده است. احراز هویت از داخل مرکز مربی پیگیری می‌شود.",
-  athleteSuccess: "مسیر ورزشکار آماده است.",
-  coachAction: "رفتن به مرکز مربی",
-  athleteAction: "رفتن به خانه ورزشکار",
-  login: "رفتن به ورود",
-  back: "بازگشت به خانه",
-  errorTitle: "خطا",
-  roleError: "ثبت نقش انجام نشد."
-};
-
-const roles: Array<{
-  value: SelectableRole;
-  title: string;
-  description: string;
-}> = [
-  {
-    value: "COACH",
-    title: "مربی",
-    description: "برای مدیریت ورزشکاران، جلسات و حضور و غیاب."
-  },
-  {
-    value: "ATHLETE",
-    title: "ورزشکار",
-    description: "برای دیدن دعوت‌ها، جلسات، پرداخت‌ها و پیام‌های مربی."
-  }
-];
-
 export default function RoleSelectionPage() {
+  const t = useTranslations("roleSelection");
+
   return (
     <AuthShell>
-      <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
+      <LocaleDir className="flex flex-1 flex-col justify-center gap-4 py-3">
         <PageHeader
-          description={copy.subtitle}
-          kicker={copy.kicker}
-          title={copy.title}
+          description={t("subtitle")}
+          kicker={t("kicker")}
+          title={t("title")}
         />
 
         <RoleSelectionGuard>
@@ -65,10 +36,10 @@ export default function RoleSelectionPage() {
         </RoleSelectionGuard>
 
         <div className="flex items-center justify-between gap-3 text-ql-body font-medium text-secondary">
-          <Link href="/login">{copy.login}</Link>
-          <Link href="/">{copy.back}</Link>
+          <Link href="/login">{t("login")}</Link>
+          <Link href="/">{t("back")}</Link>
         </div>
-      </div>
+      </LocaleDir>
     </AuthShell>
   );
 }
@@ -80,6 +51,7 @@ function RoleSelectionContent({
   accessToken: string;
   user: SafeUser | null;
 }) {
+  const t = useTranslations("roleSelection");
   const router = useRouter();
   const [selectedRole, setSelectedRole] = useState<SelectableRole | null>(null);
   const [successRole, setSuccessRole] = useState<UserRole | null>(
@@ -87,6 +59,17 @@ function RoleSelectionContent({
   );
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const roles: Array<{ value: SelectableRole; title: string; description: string }> = [
+    { value: "COACH", title: t("coachRoleTitle"), description: t("coachRoleDescription") },
+    { value: "ATHLETE", title: t("athleteRoleTitle"), description: t("athleteRoleDescription") }
+  ];
+
+  function roleSuccessMessage(role: UserRole | null | undefined): string {
+    if (role === "COACH") return t("coachSuccess");
+    if (role === "ATHLETE") return t("athleteSuccess");
+    return "";
+  }
 
   async function handleSelectRole(role: SelectableRole) {
     setSelectedRole(role);
@@ -107,7 +90,7 @@ function RoleSelectionContent({
         router.replace("/athlete/dashboard");
       }
     } catch (roleError) {
-      setError(roleError instanceof Error ? roleError.message : copy.roleError);
+      setError(roleError instanceof Error ? roleError.message : t("roleError"));
     } finally {
       setIsSubmitting(false);
     }
@@ -116,14 +99,14 @@ function RoleSelectionContent({
   return (
     <>
       {error ? (
-        <Toast description={error} title={copy.errorTitle} tone="danger" />
+        <Toast description={error} title={t("errorTitle")} tone="danger" />
       ) : null}
 
       {successRole ? (
         <Card className="border-success/30 bg-success/10">
-          <Badge tone="success">{copy.successTitle}</Badge>
+          <Badge tone="success">{t("successTitle")}</Badge>
           <p className="mt-3 text-ql-card-title text-foreground">
-            {readRoleSuccessMessage(successRole)}
+            {roleSuccessMessage(successRole)}
           </p>
           {successRole === "COACH" ? (
             <div className="mt-4">
@@ -132,7 +115,7 @@ function RoleSelectionContent({
                 disabled={isSubmitting}
                 onClick={() => router.push("/coach/dashboard")}
               >
-                {copy.coachAction}
+                {t("coachAction")}
               </Button>
             </div>
           ) : null}
@@ -143,7 +126,7 @@ function RoleSelectionContent({
                 disabled={isSubmitting}
                 onClick={() => router.push("/athlete/dashboard")}
               >
-                {copy.athleteAction}
+                {t("athleteAction")}
               </Button>
             </div>
           ) : null}
@@ -168,9 +151,7 @@ function RoleSelectionContent({
                   {role.title}
                 </span>
                 <span className="mt-2 block text-ql-body text-secondary">
-                  {isSubmitting && isSelected
-                    ? copy.submitLoading
-                    : role.description}
+                  {isSubmitting && isSelected ? t("submitLoading") : role.description}
                 </span>
               </button>
             );
@@ -181,14 +162,3 @@ function RoleSelectionContent({
   );
 }
 
-function readRoleSuccessMessage(role: UserRole | null | undefined) {
-  if (role === "COACH") {
-    return copy.coachSuccess;
-  }
-
-  if (role === "ATHLETE") {
-    return copy.athleteSuccess;
-  }
-
-  return "";
-}

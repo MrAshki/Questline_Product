@@ -812,6 +812,7 @@ export type AthleteQuestParticipantSummary = {
   source: QuestParticipantSource;
   invitedAt: string | null;
   acceptedAt: string | null;
+  termsAcceptedAt: string | null;
   activatedAt: string | null;
   cancelledAt: string | null;
 };
@@ -958,6 +959,149 @@ export type UpdateCoachAthletePayload = {
     CoachAthleteConnectionStatus,
     "ACTIVE" | "PAUSED" | "ENDED" | "CANCELLED"
   >;
+};
+
+export type PaymentStatus =
+  | "PENDING"
+  | "PAID"
+  | "FAILED"
+  | "OVERDUE"
+  | "CANCELLED"
+  | "REFUNDED";
+
+export type Payment = {
+  id: string;
+  coachProfileId: string;
+  athleteUserId: string | null;
+  athleteProfileId: string | null;
+  coachAthleteConnectionId: string | null;
+  coachQuestId: string | null;
+  questParticipantId: string | null;
+  amount: string;
+  currencyCode: string;
+  status: PaymentStatus;
+  dueAt: string | null;
+  settledAt: string | null;
+  cancelledAt: string | null;
+  statusUpdatedAt: string | null;
+  note: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  athleteUser: {
+    id: string;
+    displayName: string | null;
+  } | null;
+  athleteProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+  } | null;
+  relationship: {
+    id: string;
+    localDisplayName: string;
+    status: CoachAthleteConnectionStatus;
+    accessStatus: AccessStatus;
+    renewalStatus: RenewalStatus;
+    sportDisciplineId: string;
+    sportDiscipline: SportDisciplineOption;
+  } | null;
+  quest: {
+    id: string;
+    title: string;
+    status: CoachQuestStatus;
+    visibility: CoachQuestVisibility;
+    priceAmount: string | null;
+    currencyCode: string;
+    startsAt: string | null;
+    endsAt: string | null;
+    sportDiscipline: SportDisciplineOption;
+  } | null;
+  questParticipant: {
+    id: string;
+    coachQuestId: string;
+    coachAthleteConnectionId: string | null;
+    athleteUserId: string | null;
+    athleteProfileId: string | null;
+    localDisplayName: string | null;
+    source: QuestParticipantSource;
+    status: QuestParticipantStatus;
+    paymentStatus: QuestParticipantPaymentStatus;
+    acceptedAt: string | null;
+    termsAcceptedAt: string | null;
+  } | null;
+};
+
+export type PaymentListResponse = {
+  items: Payment[];
+  page: number;
+  limit: number;
+  total: number;
+};
+
+export type AcceptQuestTermsResponse = {
+  quest: {
+    id: string;
+    title: string;
+    priceAmount: string | null;
+    currencyCode: string;
+  };
+  participant: {
+    id: string;
+    status: QuestParticipantStatus;
+    paymentStatus: QuestParticipantPaymentStatus;
+    acceptedAt: string | null;
+    termsAcceptedAt: string | null;
+    activatedAt: string | null;
+  };
+  paymentRequired: boolean;
+  checkoutUrl: string | null;
+};
+
+export type CheckoutPayment = {
+  id: string;
+  amount: string;
+  currencyCode: string;
+  status: PaymentStatus;
+  dueAt: string | null;
+  settledAt: string | null;
+  statusUpdatedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  coach: {
+    id: string;
+    publicName: string | null;
+    displayName: string | null;
+  };
+  athleteUser: {
+    id: string;
+    displayName: string | null;
+  } | null;
+  athleteProfile: {
+    id: string;
+    userId: string;
+    publicName: string | null;
+  } | null;
+  quest: {
+    id: string;
+    title: string;
+    priceAmount: string | null;
+    currencyCode: string;
+  } | null;
+  questParticipant: {
+    id: string;
+    status: QuestParticipantStatus;
+    paymentStatus: QuestParticipantPaymentStatus;
+  } | null;
+};
+
+export type StartQuestCheckoutResponse = {
+  payment: CheckoutPayment;
+  checkoutUrl: string;
 };
 
 type ApiSuccess<T> = {
@@ -1955,6 +2099,109 @@ export async function submitAthleteRelationshipSetup(
       body: payload
     }
   );
+}
+
+export async function acceptQuestTerms(accessToken: string, questId: string) {
+  return request<AcceptQuestTermsResponse>(
+    `/athlete/quests/${questId}/terms`,
+    { method: "POST", accessToken }
+  );
+}
+
+export async function startQuestCheckout(accessToken: string, questId: string) {
+  return request<StartQuestCheckoutResponse>(
+    `/athlete/quests/${questId}/checkout`,
+    { method: "POST", accessToken }
+  );
+}
+
+export async function listAthletePayments(
+  accessToken: string,
+  query: {
+    status?: PaymentStatus;
+    coachQuestId?: string;
+    questParticipantId?: string;
+    page?: number;
+    limit?: number;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) searchParams.set("status", query.status);
+  if (query.coachQuestId) searchParams.set("coachQuestId", query.coachQuestId);
+  if (query.questParticipantId) {
+    searchParams.set("questParticipantId", query.questParticipantId);
+  }
+  if (query.page) searchParams.set("page", String(query.page));
+  if (query.limit) searchParams.set("limit", String(query.limit));
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<PaymentListResponse>(`/athlete/payments${suffix}`, {
+    accessToken
+  });
+}
+
+export async function getPayment(accessToken: string, id: string) {
+  return request<Payment>(`/payments/${id}`, { accessToken });
+}
+
+export async function applyPlaceholderResult(
+  accessToken: string,
+  paymentId: string,
+  result: "SUCCESS" | "FAILED"
+) {
+  return request<Payment>(
+    `/athlete/payments/${paymentId}/placeholder-result`,
+    { method: "POST", accessToken, body: { result } }
+  );
+}
+
+export async function listCoachPayments(
+  accessToken: string,
+  query: {
+    status?: PaymentStatus;
+    coachAthleteConnectionId?: string;
+    coachQuestId?: string;
+    questParticipantId?: string;
+    page?: number;
+    limit?: number;
+    from?: string;
+    to?: string;
+  } = {}
+) {
+  const searchParams = new URLSearchParams();
+
+  if (query.status) searchParams.set("status", query.status);
+  if (query.coachAthleteConnectionId) {
+    searchParams.set("coachAthleteConnectionId", query.coachAthleteConnectionId);
+  }
+  if (query.coachQuestId) searchParams.set("coachQuestId", query.coachQuestId);
+  if (query.questParticipantId) {
+    searchParams.set("questParticipantId", query.questParticipantId);
+  }
+  if (query.page) searchParams.set("page", String(query.page));
+  if (query.limit) searchParams.set("limit", String(query.limit));
+  if (query.from) searchParams.set("from", query.from);
+  if (query.to) searchParams.set("to", query.to);
+
+  const suffix = searchParams.toString() ? `?${searchParams.toString()}` : "";
+
+  return request<PaymentListResponse>(`/coach/payments${suffix}`, {
+    accessToken
+  });
+}
+
+export async function updateCoachPaymentStatus(
+  accessToken: string,
+  id: string,
+  payload: { status: PaymentStatus; note?: string }
+) {
+  return request<Payment>(`/coach/payments/${id}/status`, {
+    method: "PATCH",
+    accessToken,
+    body: payload
+  });
 }
 
 async function request<T>(

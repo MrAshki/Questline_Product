@@ -1,4 +1,4 @@
-﻿# QuestLine Information
+# QuestLine Information
 
 This folder contains reference documentation for the QuestLine product.
 

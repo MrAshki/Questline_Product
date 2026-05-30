@@ -7,6 +7,7 @@ import {
   AttendanceStatus,
   CalendarEventSourceType,
   Prisma,
+  QuestParticipantPaymentStatus,
   QuestParticipantStatus,
   UserRole
 } from "@prisma/client";
@@ -34,7 +35,13 @@ const calendarEventInclude = {
               participants: {
                 where: {
                   deletedAt: null,
-                  status: QuestParticipantStatus.ACTIVE
+                  status: QuestParticipantStatus.ACTIVE,
+                  paymentStatus: {
+                    in: [
+                      QuestParticipantPaymentStatus.PAID,
+                      QuestParticipantPaymentStatus.WAIVED
+                    ]
+                  }
                 }
               }
             }

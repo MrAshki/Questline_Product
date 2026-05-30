@@ -3,6 +3,7 @@ import {
   Get,
   Param,
   ParseUUIDPipe,
+  Post,
   Query,
   UseGuards
 } from "@nestjs/common";
@@ -32,5 +33,25 @@ export class AthleteQuestsController {
     @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string
   ) {
     return apiSuccess(await this.athleteQuestsService.getById(user, questId));
+  }
+
+  @Post(":questId/terms")
+  async acceptTerms(
+    @CurrentUser() user: SafeUser,
+    @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string
+  ) {
+    return apiSuccess(
+      await this.athleteQuestsService.acceptTerms(user, questId)
+    );
+  }
+
+  @Post(":questId/checkout")
+  async startCheckout(
+    @CurrentUser() user: SafeUser,
+    @Param("questId", new ParseUUIDPipe({ version: "4" })) questId: string
+  ) {
+    return apiSuccess(
+      await this.athleteQuestsService.startCheckout(user, questId)
+    );
   }
 }

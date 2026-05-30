@@ -535,17 +535,22 @@ export class CoachQuestsService {
     );
 
     this.assertParticipantMutationAllowed(quest);
+    this.assertParticipantCanBeActivated(quest, participant);
     await this.assertCapacityAvailable(quest, participant.id);
 
     const now = new Date();
+    const isPaymentRequired = this.isPaymentRequired(quest);
     const updatedParticipant = await this.prisma.questParticipant.update({
       where: {
         id: participant.id
       },
       data: {
         status: QuestParticipantStatus.ACTIVE,
-        paymentStatus: QuestParticipantPaymentStatus.WAIVED,
+        paymentStatus: isPaymentRequired
+          ? QuestParticipantPaymentStatus.PAID
+          : QuestParticipantPaymentStatus.WAIVED,
         acceptedAt: participant.acceptedAt ?? now,
+        termsAcceptedAt: participant.termsAcceptedAt ?? now,
         activatedAt: participant.activatedAt ?? now,
         cancelledAt: null
       },
@@ -850,6 +855,24 @@ export class CoachQuestsService {
     }
   }
 
+  private assertParticipantCanBeActivated(
+    quest: QuestWithRelations,
+    participant: ParticipantWithRelations
+  ) {
+    if (
+      this.isPaymentRequired(quest) &&
+      participant.paymentStatus !== QuestParticipantPaymentStatus.PAID
+    ) {
+      throw new ForbiddenException(
+        "Paid quest participants must complete payment before activation"
+      );
+    }
+  }
+
+  private isPaymentRequired(quest: QuestWithRelations) {
+    return Boolean(quest.priceAmount && !quest.priceAmount.equals(0));
+  }
+
   private assertPublishable(quest: QuestWithRelations) {
     if (!quest.title.trim()) {
       throw new BadRequestException("Quest title is required");
@@ -1035,6 +1058,7 @@ export class CoachQuestsService {
       paymentStatus: participant.paymentStatus,
       invitedAt: participant.invitedAt,
       acceptedAt: participant.acceptedAt,
+      termsAcceptedAt: participant.termsAcceptedAt,
       activatedAt: participant.activatedAt,
       cancelledAt: participant.cancelledAt,
       createdAt: participant.createdAt,
