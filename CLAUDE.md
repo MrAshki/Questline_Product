@@ -28,9 +28,10 @@ Promote durable items from daily logs to their canonical nodes (`09 - Decisions/
 - Before starting any implementation task, first produce a clear implementation plan and wait for user approval.
 - Do not edit files, run destructive commands, commit, push, or create broad refactors without explicit user approval.
 - Work one small task at a time. If a task is large, propose a split first and wait for approval before breaking into subtasks.
-- After implementation, always support review before commit.
-- Review files must be created under `C:\Users\ashkriz\Desktop\QL\Questline_Product\Review`.
-- Review files must never be committed.
+- After implementation and validation, agents may stage all intended changed files for review.
+- Agents must never commit or push unless the user explicitly approves after manual review.
+- Review/ files are NOT created by default. Create one only when the user explicitly asks. If they exist, keep them unstaged and never stage or commit them. Path if created: `C:\Users\ashkriz\Desktop\QL\Questline_Product\Review`.
+- Agent final output after implementation is a short report only: Done, Changed files, Validation, Blockers/Issues, Git status.
 - Preserve Persian UTF-8 text. Use Unicode escapes in PowerShell to avoid mojibake when editing Persian UI strings.
 - Do not introduce out-of-scope future features such as wallet, marketplace, guild/anjoman, ML, native mobile, or public social feed unless explicitly requested.
 - Prefer minimal, focused changes that follow the existing architecture and naming.
@@ -52,7 +53,7 @@ Promote durable items from daily logs to their canonical nodes (`09 - Decisions/
 ## Workflow
 
 ```
-plan -> approval -> implementation -> review -> validation -> commit
+plan -> approval -> implementation -> validation -> stage -> user review -> commit
 ```
 
 ## PowerShell Commands

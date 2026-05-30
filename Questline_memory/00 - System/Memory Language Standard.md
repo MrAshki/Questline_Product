@@ -89,6 +89,22 @@ keywords. Add them only to nodes you are already editing.
 This applies to agent responses, not to vault documents (a memory doc may still
 use a table where it genuinely helps).
 
+## Agent workflow (staging, commits, and output)
+
+- After implementation and validation, agents may stage all intended changed
+  files for review.
+- Agents must never commit or push unless the user explicitly approves after
+  manual review.
+- Review/ files are NOT created by default. Create one only when the user
+  explicitly asks. If they exist, keep them unstaged -- never stage or commit
+  Review/ files.
+- Agent final output after implementation is a short report only:
+  - Done
+  - Changed files
+  - Validation
+  - Blockers / Issues
+  - Git status
+
 ## Scope boundaries (this standard does NOT)
 - Does **not** rewrite existing Persian memory nodes.
 - Does **not** translate any product or UI copy.

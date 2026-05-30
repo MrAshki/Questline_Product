@@ -7,27 +7,10 @@ import { AuthShell } from "../../components/shells";
 import { Button, Card, Input, PageHeader, Toast } from "../../components/ui";
 import { register } from "../../lib/auth-client";
 import { clearAuthSession } from "../../lib/auth-storage";
-
-const copy = {
-  kicker: "ثبت‌نام",
-  title: "ساخت حساب اولیه",
-  subtitle: "ایمیل برای ورود لازم است. شماره موبایل هم برای هویت حساب و تاییدهای بعدی نگه داشته می‌شود.",
-  email: "ایمیل",
-  mobile: "شماره موبایل",
-  mobileHint: "فعلا برای هویت حساب و تاییدهای آینده ثبت می‌شود.",
-  password: "رمز عبور",
-  displayName: "نام نمایشی اختیاری",
-  submit: "ساخت حساب",
-  loading: "در حال ثبت‌نام...",
-  successTitle: "حساب ساخته شد",
-  successText: "برای ادامه وارد حساب شو.",
-  hasAccount: "حساب داری؟ ورود",
-  back: "بازگشت به خانه",
-  errorTitle: "خطا",
-  registerError: "ثبت‌نام انجام نشد."
-};
+import { useTranslations } from "../../lib/i18n/useTranslations";
 
 export default function RegisterPage() {
+  const t = useTranslations("register");
   const router = useRouter();
   const [mobile, setMobile] = useState("");
   const [password, setPassword] = useState("");
@@ -55,8 +38,8 @@ export default function RegisterPage() {
     } catch (registerError) {
       setError(
         registerError instanceof Error
-          ? readFriendlyRegisterError(registerError.message)
-          : copy.registerError
+          ? readFriendlyRegisterError(registerError.message, t("emailExists"), t("mobileExists"))
+          : t("registerError")
       );
     } finally {
       setIsSubmitting(false);
@@ -67,98 +50,102 @@ export default function RegisterPage() {
     <AuthShell>
       <div className="flex flex-1 flex-col justify-center gap-4 py-3" dir="rtl">
         <PageHeader
-          description={copy.subtitle}
-          kicker={copy.kicker}
-          title={copy.title}
+          description={t("subtitle")}
+          kicker={t("kicker")}
+          title={t("title")}
         />
 
         {isSuccess ? (
           <Toast
-            description={copy.successText}
-            title={copy.successTitle}
+            description={t("successText")}
+            title={t("successTitle")}
             tone="success"
           />
         ) : null}
 
         {error ? (
-          <Toast description={error} title={copy.errorTitle} tone="danger" />
+          <Toast description={error} title={t("errorTitle")} tone="danger" />
         ) : null}
 
         <Card>
           <form className="space-y-3" onSubmit={handleSubmit}>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.email}
+              {t("email")}
               <Input
                 autoComplete="email"
                 disabled={isSubmitting}
                 inputMode="email"
                 onChange={(event) => setEmail(event.target.value)}
-                placeholder="name@example.com"
+                placeholder={t("emailPlaceholder")}
                 required
                 type="email"
                 value={email}
               />
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.mobile}
+              {t("mobile")}
               <Input
                 autoComplete="tel"
                 disabled={isSubmitting}
                 inputMode="tel"
                 onChange={(event) => setMobile(event.target.value)}
-                placeholder="09xxxxxxxxx"
+                placeholder={t("mobilePlaceholder")}
                 required
                 type="tel"
                 value={mobile}
               />
-              <span className="text-ql-meta text-muted">{copy.mobileHint}</span>
+              <span className="text-ql-meta text-muted">{t("mobileHint")}</span>
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.password}
+              {t("password")}
               <Input
                 autoComplete="new-password"
                 disabled={isSubmitting}
                 minLength={8}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="حداقل ۸ کاراکتر"
+                placeholder={t("passwordPlaceholder")}
                 required
                 type="password"
                 value={password}
               />
             </label>
             <label className="grid gap-2 text-ql-body font-medium text-foreground">
-              {copy.displayName}
+              {t("displayName")}
               <Input
                 autoComplete="name"
                 disabled={isSubmitting}
                 onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="نامی که نمایش داده می‌شود"
+                placeholder={t("displayNamePlaceholder")}
                 type="text"
                 value={displayName}
               />
             </label>
             <Button className="w-full" disabled={isSubmitting} type="submit">
-              {isSubmitting ? copy.loading : copy.submit}
+              {isSubmitting ? t("loading") : t("submit")}
             </Button>
           </form>
         </Card>
 
         <div className="flex items-center justify-between gap-3 text-ql-body font-medium text-secondary">
-          <Link href="/login">{copy.hasAccount}</Link>
-          <Link href="/">{copy.back}</Link>
+          <Link href="/login">{t("hasAccount")}</Link>
+          <Link href="/">{t("back")}</Link>
         </div>
       </div>
     </AuthShell>
   );
 }
 
-function readFriendlyRegisterError(message: string) {
+function readFriendlyRegisterError(
+  message: string,
+  emailExists: string,
+  mobileExists: string
+) {
   if (message.includes("Email already exists")) {
-    return "این ایمیل قبلا ثبت شده است.";
+    return emailExists;
   }
 
   if (message.includes("Mobile already exists")) {
-    return "این شماره موبایل قبلا ثبت شده است.";
+    return mobileExists;
   }
 
   return message;
