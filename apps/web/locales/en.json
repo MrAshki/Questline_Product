@@ -1,0 +1,22 @@
+{
+  "login": {
+    "title": "",
+    "subtitle": "",
+    "brandSubtitle": "",
+    "brandNote": "",
+    "identifier": "",
+    "password": "",
+    "submit": "",
+    "loading": "",
+    "registerPrefix": "",
+    "register": "",
+    "back": "",
+    "errorTitle": "",
+    "loginError": "",
+    "notReadyTitle": "",
+    "notReadyText": "",
+    "emailPlaceholder": "",
+    "passwordPlaceholder": "",
+    "rememberMe": ""
+  }
+}

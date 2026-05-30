@@ -1,0 +1,22 @@
+{
+  "login": {
+    "title": "ورود به حساب کاربری",
+    "subtitle": "برای ادامه، وارد حساب خود شوید",
+    "brandSubtitle": "مدیریت حرفه‌ای رابطه مربی و ورزشکار",
+    "brandNote": "برنامه، پیگیری و ارتباط کاری در یک فضای امن.",
+    "identifier": "ایمیل یا شماره موبایل",
+    "password": "رمز عبور",
+    "submit": "ورود",
+    "loading": "در حال ورود...",
+    "registerPrefix": "حساب کاربری ندارید؟",
+    "register": "ثبت‌نام",
+    "back": "بازگشت به خانه",
+    "errorTitle": "خطا",
+    "loginError": "ورود انجام نشد.",
+    "notReadyTitle": "این نقش هنوز آماده نیست",
+    "notReadyText": "مسیر این نقش در نسخه‌های بعدی QuestLine فعال می‌شود.",
+    "emailPlaceholder": "name@example.com یا 09xxxxxxxxx",
+    "passwordPlaceholder": "رمز عبور",
+    "rememberMe": "مرا به خاطر بسپار"
+  }
+}
