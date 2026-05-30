@@ -812,6 +812,7 @@ export type AthleteQuestParticipantSummary = {
   source: QuestParticipantSource;
   invitedAt: string | null;
   acceptedAt: string | null;
+  termsAcceptedAt: string | null;
   activatedAt: string | null;
   cancelledAt: string | null;
 };
@@ -2102,7 +2103,7 @@ export async function submitAthleteRelationshipSetup(
 
 export async function acceptQuestTerms(accessToken: string, questId: string) {
   return request<AcceptQuestTermsResponse>(
-    `/athlete/quests/${questId}/accept-terms`,
+    `/athlete/quests/${questId}/terms`,
     { method: "POST", accessToken }
   );
 }

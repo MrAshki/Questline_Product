@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { RequireRole } from "../../../../components/auth";
 import { AthleteAppShell } from "../../../../components/shells";
@@ -14,7 +14,9 @@ import {
   PageHeader
 } from "../../../../components/ui";
 import {
+  acceptQuestTerms,
   getAthleteQuest,
+  startQuestCheckout,
   type AthleteQuest,
   type CoachQuestStatus,
   type CoachQuestVisibility,
@@ -141,14 +143,11 @@ function AthleteQuestDetailContent({ accessToken }: { accessToken: string }) {
           <QuestOverviewCard quest={quest} />
           <QuestDescriptionCard quest={quest} />
           {quest.participant ? <ParticipantCard quest={quest} /> : null}
-          <Card className="border-border/70 bg-surface-soft opacity-80">
-            <p className="text-ql-card-title text-foreground">
-              ثبت‌نام و پرداخت
-            </p>
-            <p className="mt-2 text-ql-body text-secondary">
-              ثبت‌نام و پرداخت در مرحله بعد فعال می‌شود.
-            </p>
-          </Card>
+          <EnrollmentCard
+            accessToken={accessToken}
+            onReload={() => void loadQuest()}
+            quest={quest}
+          />
         </>
       ) : null}
     </div>
@@ -236,6 +235,165 @@ function ParticipantCard({ quest }: { quest: AthleteQuest }) {
       </div>
     </Card>
   );
+}
+
+function EnrollmentCard({
+  accessToken,
+  onReload,
+  quest
+}: {
+  accessToken: string;
+  onReload: () => void;
+  quest: AthleteQuest;
+}) {
+  const router = useRouter();
+  const [isWorking, setIsWorking] = useState(false);
+  const [enrollError, setEnrollError] = useState("");
+
+  const participant = quest.participant;
+  const isPaidQuest = Boolean(quest.priceAmount && quest.priceAmount !== "0");
+
+  async function handleAcceptTerms() {
+    setIsWorking(true);
+    setEnrollError("");
+    try {
+      const result = await acceptQuestTerms(accessToken, quest.id);
+      if (!result.paymentRequired) {
+        setIsWorking(false);
+        onReload();
+        return;
+      }
+      const checkout = await startQuestCheckout(accessToken, quest.id);
+      router.push(checkout.checkoutUrl);
+    } catch (err) {
+      setEnrollError(
+        err instanceof Error
+          ? readFriendlyEnrollmentError(err.message)
+          : "مشکلی پیش آمد. دوباره تلاش کن."
+      );
+      setIsWorking(false);
+    }
+  }
+
+  async function handleContinuePayment() {
+    setIsWorking(true);
+    setEnrollError("");
+    try {
+      const checkout = await startQuestCheckout(accessToken, quest.id);
+      router.push(checkout.checkoutUrl);
+    } catch (err) {
+      setEnrollError(
+        err instanceof Error
+          ? readFriendlyEnrollmentError(err.message)
+          : "مشکلی پیش آمد. دوباره تلاش کن."
+      );
+      setIsWorking(false);
+    }
+  }
+
+  if (!participant || participant.status === "INVITED") {
+    return (
+      <Card>
+        <p className="text-ql-card-title text-foreground">ثبت‌نام و پرداخت</p>
+        <p className="mt-2 text-ql-body text-secondary">
+          {isPaidQuest
+            ? "برای شرکت در این کوئست، ابتدا شرایط را بپذیر و سپس پرداخت را کامل کن."
+            : "برای شرکت در این کوئست، شرایط را بپذیر."}
+        </p>
+        {enrollError ? (
+          <p className="mt-3 text-ql-meta text-danger">{enrollError}</p>
+        ) : null}
+        <Button
+          className="mt-4 w-full"
+          disabled={isWorking}
+          onClick={() => void handleAcceptTerms()}
+        >
+          {isWorking
+            ? "در حال پردازش..."
+            : isPaidQuest
+              ? "قبول شرایط و ادامه به پرداخت"
+              : "قبول شرایط"}
+        </Button>
+      </Card>
+    );
+  }
+
+  if (participant.status === "PENDING_PAYMENT") {
+    return (
+      <Card>
+        <p className="text-ql-card-title text-foreground">پرداخت</p>
+        <p className="mt-2 text-ql-body text-secondary">
+          شرایط پذیرفته شده. برای فعال‌سازی شرکت در کوئست، پرداخت را تکمیل کن.
+        </p>
+        {enrollError ? (
+          <p className="mt-3 text-ql-meta text-danger">{enrollError}</p>
+        ) : null}
+        <Button
+          className="mt-4 w-full"
+          disabled={isWorking}
+          onClick={() => void handleContinuePayment()}
+        >
+          {isWorking ? "در حال پردازش..." : "ادامه به پرداخت"}
+        </Button>
+      </Card>
+    );
+  }
+
+  if (participant.status === "ACTIVE") {
+    return (
+      <Card className="border-success/20 bg-success/5">
+        <p className="text-ql-card-title text-success">فعال</p>
+        <p className="mt-2 text-ql-body text-secondary">
+          {participant.paymentStatus === "WAIVED"
+            ? "شرکت در این کوئست فعال است (معاف از پرداخت)."
+            : "شرکت در این کوئست فعال و پرداخت تکمیل شده است."}
+        </p>
+      </Card>
+    );
+  }
+
+  if (participant.status === "CANCELLED" || participant.status === "REJECTED") {
+    return (
+      <Card className="border-border/70 bg-surface-soft opacity-80">
+        <p className="text-ql-card-title text-foreground">ثبت‌نام</p>
+        <p className="mt-2 text-ql-body text-secondary">
+          {participant.status === "CANCELLED"
+            ? "شرکت در این کوئست لغو شده است."
+            : "درخواست شرکت در این کوئست رد شده است."}
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-border/70 bg-surface-soft">
+      <p className="text-ql-card-title text-foreground">وضعیت شرکت</p>
+      <p className="mt-2 text-ql-body text-secondary">
+        {participant.status === "COMPLETED"
+          ? "این کوئست برای شما تکمیل شده است."
+          : "شرکت در این کوئست موقتاً متوقف است."}
+      </p>
+    </Card>
+  );
+}
+
+function readFriendlyEnrollmentError(message: string) {
+  if (message.includes("capacity")) {
+    return "ظرفیت این کوئست تکمیل شده است.";
+  }
+  if (message.includes("already paid")) {
+    return "پرداخت این کوئست قبلاً انجام شده است.";
+  }
+  if (message.includes("Athlete profile")) {
+    return "برای ادامه، پروفایل ورزشکار لازم است.";
+  }
+  if (message.includes("terms must be accepted")) {
+    return "ابتدا باید شرایط کوئست را بپذیری.";
+  }
+  if (message.includes("Unauthorized")) {
+    return "دوباره وارد حساب شو.";
+  }
+  return "مشکلی پیش آمد. دوباره تلاش کن.";
 }
 
 function InfoLine({ label, value }: { label: string; value: string }) {
