@@ -24,7 +24,9 @@ CLI. **Prefer querying it over bulk-reading the vault** — that is the whole po
 - **Language note:** keyword search is reliable for **English** terms. Persian
   works only partially (exact standalone words); Persian affixes + ZWNJ
   (نیم‌فاصله) make some Persian queries miss. Prefer English/technical keywords,
-  or try multiple Persian word forms.
+  or try multiple Persian word forms. Durable technical memory is written
+  English-first to keep BM25 reliable -- see
+  `Questline_memory/00 - System/Memory Language Standard.md`.
 
 ## Index facts
 - Project-local index at `.qmd/` (gitignored, rebuildable).

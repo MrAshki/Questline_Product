@@ -35,6 +35,7 @@ Promote durable items from daily logs to their canonical nodes (`09 - Decisions/
 - Do not introduce out-of-scope future features such as wallet, marketplace, guild/anjoman, ML, native mobile, or public social feed unless explicitly requested.
 - Prefer minimal, focused changes that follow the existing architecture and naming.
 - For UI work, do not run browser screenshot/visual verification unless the user explicitly asks.
+- Avoid markdown tables in agent/Claude Code output by default. Use plain headings and bullet lists instead (plain text is easier to copy). Tables are allowed only when the user explicitly asks for one.
 - When changing Prisma schema, run Prisma validate/generate and mention any required database action.
 - After code changes, validate with the relevant commands: `pnpm lint`, `pnpm typecheck`, and build only when appropriate.
 - Open files with `cursor <path>`, not `code <path>`.
@@ -228,3 +229,5 @@ Knowledge graph at `graphify-out/`. Use `graphify query`, `graphify path`, `grap
 ## Project Memory Vault
 
 Read when needed: `@Questline_memory/00 - System/Claude Memory Entry.md`
+
+Durable technical memory, agent docs, decisions, daily logs, patterns, gotchas, and implementation notes are written English-first; Persian UI copy stays Persian and byte-preserved. See `Questline_memory/00 - System/Memory Language Standard.md`.

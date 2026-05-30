@@ -5,6 +5,7 @@ Use this file as the navigation index for durable QuestLine memory.
 ## Core system memory
 - [[North Star]]
 - [[Claude Memory Entry]]
+- [[Memory Language Standard]] -- English-first technical memory; Persian UI copy byte-preserved
 - [[Patterns]]
 - [[Gotchas]]
 - Review/commit rules: see `CLAUDE.md` (canonical execution rules)
