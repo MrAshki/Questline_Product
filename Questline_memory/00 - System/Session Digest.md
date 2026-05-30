@@ -245,3 +245,33 @@
  Questline_memory/04 - Daily Logs/2026-05-30.md | 88 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++
  1 file changed, 88 insertions(+)
 ```
+
+## 2026-05-30 23:55  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+(no uncommitted changes)
+```
+
+**Diff stat:**
+```
+
+```
+
+## 2026-05-31 01:02  |  branch: feature/simple-payments-backend
+
+**Changed files (git status --short):**
+```
+ M "Questline_memory/00 - System/Session Digest.md"
+ M apps/web/app/athlete/quests/[id]/page.tsx
+ M apps/web/lib/auth-client.ts
+?? apps/web/app/athlete/payments/
+```
+
+**Diff stat:**
+```
+ Questline_memory/00 - System/Session Digest.md |  12 ++++
+ apps/web/app/athlete/quests/[id]/page.tsx      | 176 ++++++++++++++++++++++++++++++++++++++++++++++++++++---
+ apps/web/lib/auth-client.ts                    |   1 +
+ 3 files changed, 180 insertions(+), 9 deletions(-)
+```
