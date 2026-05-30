@@ -18,3 +18,18 @@ After implementation:
 
 ## Scope pattern
 MVP work must not accidentally introduce future modules such as wallet, marketplace, guild/anjoman, ML, native mobile, or public social feed.
+
+## i18n pattern
+
+Do not create new UI pages or components with hardcoded user-facing text.
+
+For every new page or significant UI surface:
+- Create or extend the appropriate locale namespace in `apps/web/locales/fa.json` and `apps/web/locales/en.json` first.
+- Put all user-facing copy in the locale catalogs.
+- Use `useTranslations(namespace)` and `t("key")` in the page or component.
+- fa.json is the current Persian UI source of truth; en.json must keep the same key shape.
+- Build each page or component once and read copy from locale files -- no per-language duplication.
+
+Temporary exceptions are allowed only for non-user-facing debug text or with explicit user approval.
+
+See [[Memory Language Standard]] for vault-level language rules.

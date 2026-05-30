@@ -22,6 +22,7 @@ real payment gateway, escrow, commission logic.
 ## Persian-first, RTL, mobile-first
 All user-facing copy is Persian. Root HTML uses `lang="fa" dir="rtl"`.
 Pages target ~375–430px screens and use the shell component pattern.
+All user-facing copy must live in locale catalogs (`fa.json`, `en.json`); no hardcoded strings in pages or components. See [[Patterns]] -- i18n pattern.
 
 ## Auth storage
 Client-side only via `localStorage`. No server-side sessions.
