@@ -31,6 +31,9 @@ jobs:
       - name: Validate Prisma schema
         run: pnpm --filter @questline/api prisma:validate
 
+      - name: Generate Prisma client
+        run: pnpm --filter @questline/api prisma:generate
+
       - name: Lint
         run: pnpm lint
 
