@@ -1,4 +1,4 @@
-﻿---
+---
 type: business-rule
 project: QuestLine
 status: mapped
